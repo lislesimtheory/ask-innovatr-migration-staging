@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Client Service Specialist — Innovatr</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --violet: #3B2E8A;
+    --violet-dark: #241b5e;
+    --violet-light: #ede9fa;
+    --coral: #E84B3A;
+    --coral-light: #fef0ee;
+    --amber: #F0A500;
+    --cream: #FAF7F2;
+    --ink: #1A1714;
+    --muted: #7A7570;
+    --border: rgba(59,46,138,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 0 80px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--violet-dark);
+    padding: 52px 56px 44px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: rgba(232,75,58,0.15);
+  }
+
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -80px; left: 40%;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: rgba(240,165,0,0.08);
+  }
+
+  .header-tag {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(36px, 5.5vw, 52px);
+    line-height: 1.1;
+    color: #ffffff;
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .header h1 em {
+    color: var(--coral);
+    font-style: italic;
+  }
+
+  .header-sub {
+    font-size: 15px;
+    color: rgba(255,255,255,0.55);
+    font-weight: 300;
+    margin-top: 16px;
+    position: relative;
+    z-index: 1;
+    letter-spacing: 0.01em;
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 32px;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+  }
+
+  .meta-chip {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 40px;
+    padding: 7px 16px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .meta-chip .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+    flex-shrink: 0;
+  }
+
+  /* ── SPLIT INTRO ── */
+  .intro-band {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .intro-cell {
+    padding: 36px 48px;
+  }
+
+  .intro-divider {
+    background: var(--border);
+  }
+
+  .intro-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .intro-number {
+    font-family: 'DM Serif Display', serif;
+    font-size: 44px;
+    color: var(--violet);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .intro-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-top: 6px;
+  }
+
+  /* ── BODY ── */
+  .body {
+    padding: 0 48px;
+  }
+
+  /* ── SECTION ── */
+  .section {
+    padding: 44px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 44px;
+  }
+
+  .section:first-child {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 44px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--coral);
+    margin-bottom: 18px;
+  }
+
+  .section h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 26px;
+    color: var(--violet-dark);
+    line-height: 1.25;
+    margin-bottom: 20px;
+  }
+
+  .section p {
+    font-size: 15px;
+    line-height: 1.75;
+    color: #3a3632;
+  }
+
+  /* ── TWO COL ── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  /* ── CRITERIA CARDS ── */
+  .criteria-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+  }
+
+  .criteria-card.accent {
+    background: var(--violet-light);
+    border-color: rgba(59,46,138,0.2);
+  }
+
+  .criteria-card.accent-coral {
+    background: var(--coral-light);
+    border-color: rgba(232,75,58,0.15);
+  }
+
+  .card-icon {
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--violet-dark);
+    margin-bottom: 6px;
+    letter-spacing: 0.01em;
+  }
+
+  .card-body {
+    font-size: 13.5px;
+    color: #5a554f;
+    line-height: 1.65;
+  }
+
+  /* ── SPLIT SECTION ── */
+  .split-section {
+    display: grid;
+    grid-template-columns: 5fr 4fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  /* ── PERCENTAGE BLOCK ── */
+  .pct-block {
+    background: var(--violet-dark);
+    border-radius: 16px;
+    padding: 32px 28px;
+    color: #fff;
+  }
+
+  .pct-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .pct-row:last-child { margin-bottom: 0; }
+
+  .pct-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 38px;
+    line-height: 1;
+    min-width: 72px;
+  }
+
+  .pct-num.coral { color: var(--coral); }
+  .pct-num.amber { color: var(--amber); }
+
+  .pct-text {
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.55;
+  }
+
+  .pct-divider {
+    height: 1px;
+    background: rgba(255,255,255,0.1);
+    margin: 16px 0;
+  }
+
+  /* ── SALARY CALLOUT ── */
+  .salary-block {
+    background: var(--ink);
+    border-radius: 16px;
+    padding: 32px 36px;
+    margin-top: 40px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .salary-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 8px;
+  }
+
+  .salary-headline {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    color: #fff;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .salary-sub {
+    font-size: 13px;
+    color: rgba(255,255,255,0.5);
+    line-height: 1.6;
+  }
+
+  .salary-badge {
+    background: var(--coral);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 40px;
+    white-space: nowrap;
+  }
+
+  /* ── DEAL BREAKER ── */
+  .dealbreaker {
+    background: var(--coral);
+    border-radius: 16px;
+    padding: 36px 40px;
+    margin-top: 44px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dealbreaker::before {
+    content: '✗';
+    position: absolute;
+    right: 36px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 120px;
+    color: rgba(255,255,255,0.08);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .dealbreaker-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 10px;
+  }
+
+  .dealbreaker h3 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 24px;
+    color: #fff;
+    margin-bottom: 12px;
+    line-height: 1.3;
+    max-width: 520px;
+  }
+
+  .dealbreaker p {
+    font-size: 14px;
+    color: rgba(255,255,255,0.8);
+    line-height: 1.7;
+    max-width: 520px;
+  }
+
+  /* ── HOW TO APPLY ── */
+  .apply-block {
+    margin-top: 44px;
+    border-top: 1px solid var(--border);
+    padding-top: 44px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .apply-step {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--violet-light);
+    color: var(--violet);
+    font-weight: 600;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-family: 'DM Serif Display', serif;
+  }
+
+  .step-content h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--violet-dark);
+    margin-bottom: 4px;
+  }
+
+  .step-content p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .step-content a {
+    color: var(--coral);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .step-content a:hover {
+    text-decoration: underline;
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    margin-top: 48px;
+    padding: 0 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 28px;
+  }
+
+  .footer-brand {
+    font-family: 'DM Serif Display', serif;
+    font-size: 18px;
+    color: var(--violet-dark);
+  }
+
+  .footer-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .footer-link {
+    font-size: 13px;
+    color: var(--violet);
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  /* ── PILL LIST ── */
+  .pill-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .pill {
+    background: var(--violet-light);
+    color: var(--violet-dark);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 13px;
+    border-radius: 40px;
+    border: 1px solid rgba(59,46,138,0.15);
+  }
+
+  .pill.coral {
+    background: var(--coral-light);
+    color: #9c2516;
+    border-color: rgba(232,75,58,0.2);
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 640px) {
+    .header { padding: 36px 28px 32px; }
+    .body { padding: 0 24px; }
+    .intro-band { grid-template-columns: 1fr; }
+    .intro-divider { display: none; }
+    .intro-cell { padding: 24px 28px; border-bottom: 1px solid var(--border); }
+    .two-col { grid-template-columns: 1fr; }
+    .split-section { grid-template-columns: 1fr; }
+    .salary-block { grid-template-columns: 1fr; }
+    .apply-block { grid-template-columns: 1fr; }
+    .footer { flex-direction: column; gap: 12px; align-items: flex-start; }
+    .dealbreaker { padding: 28px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header">
+    <span class="header-tag">Open Role · Johannesburg, South Africa</span>
+    <h1>Client Service<br><em>Specialist</em></h1>
+    <p class="header-sub">innovatr.co.za &nbsp;·&nbsp; AI-Powered Market Research &amp; Insights</p>
+    <div class="header-meta">
+      <div class="meta-chip"><span class="dot"></span> 1–3 Years Experience</div>
+      <div class="meta-chip"><span class="dot"></span> 20% Above Market Rate</div>
+      <div class="meta-chip"><span class="dot"></span> 6-Month Package Review</div>
+      <div class="meta-chip"><span class="dot"></span> Hybrid · Hyde Park, JHB · 3 Days In-Office</div>
+    </div>
+  </div>
+
+  <!-- INTRO STATS -->
+  <div class="intro-band">
+    <div class="intro-cell">
+      <div class="intro-label">Role split</div>
+      <div class="intro-number">70<span style="font-size:22px">%</span></div>
+      <div class="intro-desc">Client service — owning relationships, managing briefs, delivering insights with confidence.</div>
+    </div>
+    <div class="intro-divider"></div>
+    <div class="intro-cell">
+      <div class="intro-label">Growth opportunity</div>
+      <div class="intro-number">30<span style="font-size:22px">%</span></div>
+      <div class="intro-desc">Live innovation project management — this is where you grow beyond traditional CS into something bigger.</div>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- WHO WE'RE LOOKING FOR -->
+    <div class="section">
+      <div class="section-label">Who we want</div>
+      <h2>Sharp. Curious. <br>A little impatient with the status quo.</h2>
+      <p>Innovatr is not a traditional research agency — we're building an autonomous intelligence platform that replaces the old model entirely. We need someone who gets that, and who's hungry enough to grow with it. This is a tight brief. Read it carefully.</p>
+    </div>
+
+    <!-- CRITERIA SPLIT -->
+    <div class="split-section" style="margin-top: 32px;">
+      <div>
+        <div class="section-label" style="margin-bottom: 14px;">The non-negotiables</div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+
+          <div class="criteria-card accent">
+            <div class="card-title">1–3 years, and not a day more</div>
+            <div class="card-body">Agency-side or client brand team. You've worked on real consumer-facing brands — Tier 1 or Tier 2. You're still hungry, not comfortable. We specifically don't want someone who has been around long enough to think they've seen it all.</div>
+          </div>
+
+          <div class="criteria-card">
+            <div class="card-title">You've used AI tools that aren't ChatGPT</div>
+            <div class="card-body">We mean it. Real AI marketing, sales, or CRM tooling — automation workflows, AI-driven insight platforms, prompt-to-output production pipelines. If your only AI experience is "I've been using ChatGPT since 2023," we appreciate the honesty, but this isn't the role for you yet.</div>
+          </div>
+
+          <div class="criteria-card">
+            <div class="card-title">Client service is your foundation</div>
+            <div class="card-body">You know how to hold a client relationship, manage up, write a tight brief, and turn complexity into clarity. You've done it on real accounts for real brands under real pressure.</div>
+          </div>
+
+          <div class="criteria-card accent-coral">
+            <div class="card-title">Ambition is not optional</div>
+            <div class="card-body">We're looking for someone who sees this role as a launchpad, not a landing spot. Entrepreneurial thinking. Comfort with ambiguity. A genuine interest in building something that doesn't exist yet.</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- RIGHT: ROLE SPLIT VISUAL -->
+      <div>
+        <div class="section-label" style="margin-bottom: 14px;">Role breakdown</div>
+        <div class="pct-block">
+          <div class="pct-row">
+            <div class="pct-num coral">70%</div>
+            <div class="pct-text">Client Service<br>Managing accounts, briefs, timelines, and deliverables across Innovatr's growing client base.</div>
+          </div>
+          <div class="pct-divider"></div>
+          <div class="pct-row">
+            <div class="pct-num amber">30%</div>
+            <div class="pct-text">Innovation PM<br>Learning end-to-end project management on live innovation research projects — real stakes, real learning.</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 20px;">
+          <div class="section-label" style="margin-bottom: 12px;">We'd love if you also had</div>
+          <div class="pill-list">
+            <span class="pill">Research or insights background</span>
+            <span class="pill">Strong written communication</span>
+            <span class="pill coral">Consumer brand obsession</span>
+            <span class="pill">Notion / project tools</span>
+            <span class="pill coral">Startup mindset</span>
+            <span class="pill">Data literacy</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABOUT INNOVATR -->
+    <div class="section">
+      <div class="section-label">What you're joining</div>
+      <h2>We're building what's missing.</h2>
+      <p>Innovatr is a South African AI-powered market research and insights platform in active transition — from traditional agency to autonomous intelligence business. We work with consumer-facing brands to surface smarter insight, faster, using tooling most research firms aren't even close to deploying. This team is small, serious, and building something that matters. You'd be joining at the moment that counts.</p>
+      <div style="margin-top: 20px; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; display: flex; align-items: center; gap: 16px;">
+        <div style="width: 40px; height: 40px; background: var(--violet-light); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B2E8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <div>
+          <div style="font-size: 13px; font-weight: 600; color: var(--violet-dark); margin-bottom: 2px;">Hybrid working · Hyde Park, Johannesburg</div>
+          <div style="font-size: 13px; color: var(--muted); line-height: 1.55;">3 days in the office, 2 days remote. You'll be based at our Hyde Park office — a proper workspace, not a hotdesk situation.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALARY -->
+    <div class="salary-block">
+      <div>
+        <div class="salary-label">Compensation</div>
+        <div class="salary-headline">20% above market rate<br>for entry-level CS</div>
+        <div class="salary-sub">Full salary &amp; package review at 6 months — not a year. We believe in rewarding performance fast, not managing it slowly.</div>
+      </div>
+      <div>
+        <div class="salary-badge">6-Month Review</div>
+      </div>
+    </div>
+
+    <!-- DEALBREAKER -->
+    <div class="dealbreaker">
+      <div class="dealbreaker-label">Important — please read</div>
+      <h3>If you don't fit this brief precisely, please don't apply.</h3>
+      <p>We've been specific for a reason. If you have 5+ years experience, no AI tooling background, or you're looking for a large corporate environment — this isn't your role right now, and that's completely fine. We'd rather be honest upfront than waste your time or ours.</p>
+    </div>
+
+    <!-- HOW TO APPLY -->
+    <div class="apply-block">
+      <div class="apply-step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <h4>Send your CV</h4>
+          <p>Keep it clean, current, and honest. No fluff. Email to <a href="mailto:richard@innovatr.co.za">richard@innovatr.co.za</a></p>
+        </div>
+      </div>
+      <div class="apply-step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <h4>Record a 30-second Loom</h4>
+          <p>Tell us who you are, what AI tools you actually use, and why Innovatr. Max 30 seconds. Send the link with your CV.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div>
+      <div class="footer-brand">Innovatr</div>
+      <div class="footer-sub">innovatr.co.za &nbsp;·&nbsp; richard@innovatr.co.za</div>
+    </div>
+    <a class="footer-link" href="https://innovatr.co.za" target="_blank">innovatr.co.za ↗</a>
+  </div>
+
+</div>
+</body>
+</html>
