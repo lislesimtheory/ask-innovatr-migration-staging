@@ -24,6 +24,7 @@ const CaseStudyDetail = lazy(() => import("@/pages/CaseStudyDetail"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const TermsOfUse = lazy(() => import("@/pages/TermsOfUse"));
 const CookiePolicy = lazy(() => import("@/pages/CookiePolicy"));
+const CareersClientServiceSpecialist = lazy(() => import("@/pages/CareersClientServiceSpecialist"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const CheckoutBasicPAYG = lazy(() => import("@/pages/CheckoutBasicPAYG"));
 const CheckoutProPAYG = lazy(() => import("@/pages/CheckoutProPAYG"));
@@ -86,6 +87,7 @@ function Router() {
           <Route path="/privacy-policy" component={PrivacyPolicy} />
           <Route path="/terms-of-use" component={TermsOfUse} />
           <Route path="/cookie-policy" component={CookiePolicy} />
+          <Route path="/careers/client-service-specialist" component={CareersClientServiceSpecialist} />
           <Route path="/innovatr-intelligence">{() => <Redirect to="/#membership" />}</Route>
           <Route path="/checkout/basic-payg" component={CheckoutBasicPAYG} />
           <Route path="/checkout/pro-payg" component={CheckoutProPAYG} />
