@@ -443,6 +443,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateSession(session.id, { companyId: tenantContext.activeCompany.id });
       }
 
+      // Roll session expiry forward on each visit (at most once per day to limit DB writes).
+      // If less than 29 days remain on the session it means > 1 day has passed since the
+      // last refresh, so we extend it back to a full 30 days and resend the cookie.
+      const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const msRemaining = new Date(session.expiresAt).getTime() - Date.now();
+      if (msRemaining < SESSION_DURATION_MS - ONE_DAY_MS) {
+        const newExpiry = getSessionExpiry(30);
+        await storage.updateSession(session.id, { expiresAt: newExpiry });
+        res.cookie("session", sessionToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: SESSION_DURATION_MS,
+          path: "/",
+        });
+      }
+
       // Compute showWelcome for session restore (same 7-day rule as login)
       const SEVEN_DAYS_MS_ME = 7 * 24 * 60 * 60 * 1000;
       const showWelcomeMe = !user.lastLoginAt ||
