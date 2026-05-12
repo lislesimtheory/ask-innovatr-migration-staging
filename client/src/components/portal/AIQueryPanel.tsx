@@ -1,7 +1,5 @@
-import { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, RefreshCw } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote } from "lucide-react";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#3A2FBF";
@@ -27,21 +25,50 @@ type Source = "trends" | "research" | "combined";
 
 interface AIFinding { text: string; sourceTitle: string; series: string; }
 interface AICitation { id: string; title: string; series: string; excerpt: string; url: string; score: number; }
-interface AIResponse {
+
+interface AIMeta {
   query: string;
   sources: Source;
-  summary: string;
   findings: AIFinding[];
   citations: AICitation[];
   recommendations: string[];
   reportsAnalysed: number;
   sectionsReviewed: number;
+  /** Full-context summary recomputed once client data is available */
+  summaryFinal?: string;
+}
+
+// ── SSE event protocol types ───────────────────────────────────────────────
+type SSETokenEvent  = { type: "token"; text: string };
+type SSEMetaEvent   = { type: "meta" } & AIMeta;
+type SSEDoneEvent   = { type: "done" };
+type SSEErrorEvent  = { type: "error"; message: string };
+type SSEEvent       = SSETokenEvent | SSEMetaEvent | SSEDoneEvent | SSEErrorEvent;
+
+function parseSSEEvent(raw: string): SSEEvent | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed !== null &&
+      typeof parsed === "object" &&
+      "type" in parsed &&
+      typeof (parsed as Record<string, unknown>).type === "string"
+    ) {
+      return parsed as SSEEvent;
+    }
+  } catch { /* malformed JSON — skip */ }
+  return null;
 }
 
 interface ChatMessage {
   role: "user" | "ai";
   text?: string;
-  response?: AIResponse;
+  /** Fully assembled meta from the stream */
+  meta?: AIMeta;
+  /** Summary text accumulated from token events */
+  summary?: string;
+  /** True while stream is still open */
+  streaming?: boolean;
   error?: string;
 }
 
@@ -50,8 +77,6 @@ interface Props {
   suggestedPrompts?: string[];
   label?: string;
   defaultSource?: Source;
-  // companyId is deliberately excluded — the server resolves the company
-  // from the authenticated session, preventing cross-client data leakage
 }
 
 const SOURCE_OPTIONS: { value: Source; label: string; icon: any; desc: string }[] = [
@@ -110,99 +135,140 @@ function CitationCard({ c }: { c: AICitation }) {
   );
 }
 
-function AIResponseCard({ response }: { response: AIResponse }) {
+function StreamingCursor() {
   return (
-    <div className="flex flex-col gap-3 mt-2">
-      {/* Meta banner */}
-      <div
-        className="flex items-center gap-2 px-3 py-2 rounded-md text-[11px]"
-        style={{ background: VIO + "10", border: `1px solid ${VIO}25` }}
-      >
-        <Sparkles className="w-3.5 h-3.5 flex-shrink-0" style={{ color: VIO }} />
-        <span style={{ color: VIO }}>
-          <strong>{response.reportsAnalysed}</strong> {response.reportsAnalysed === 1 ? "report" : "reports"} analysed ·{" "}
-          <strong>{response.sectionsReviewed}+</strong> sections reviewed
-        </span>
-        <span className="ml-auto rounded-full px-2 py-0.5 font-semibold" style={{ background: SERIES_COLOR[response.sources === "trends" ? "IRL" : response.sources === "research" ? "My Research" : "IRL"] + "20", color: SERIES_COLOR[response.sources === "trends" ? "IRL" : response.sources === "research" ? "My Research" : "IRL"] }}>
-          {response.sources === "trends" ? "Trend Library" : response.sources === "research" ? "My Research" : "Combined"}
-        </span>
-      </div>
+    <span
+      className="inline-block w-0.5 h-3.5 ml-0.5 align-middle animate-pulse rounded-sm"
+      style={{ background: "rgba(255,255,255,0.7)" }}
+    />
+  );
+}
 
-      {/* Summary */}
-      <div
-        className="rounded-md px-4 py-3"
-        style={{ background: `linear-gradient(135deg, ${VDK} 0%, #2D2660 100%)` }}
-      >
-        <div className="flex items-center gap-1.5 mb-2">
-          <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Summary</span>
-        </div>
-        <p className="text-sm leading-relaxed text-white/90">{response.summary}</p>
-      </div>
+function AIMessageBubble({ msg }: { msg: ChatMessage }) {
+  const meta = msg.meta;
+  // Once meta arrives it carries the full-context summary; prefer it over
+  // the early streamed version which was built without client report/CSV data.
+  const summary = meta?.summaryFinal ?? msg.summary ?? "";
+  const isStreaming = msg.streaming ?? false;
 
-      {/* Key findings */}
-      {response.findings.length > 0 && (
-        <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
-          <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: `1px solid ${N200}` }}>
-            <ListChecks className="w-3.5 h-3.5" style={{ color: VIO }} />
-            <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Key Findings</span>
+  if (msg.error) {
+    return (
+      <div
+        className="px-3 py-2 rounded-xl text-xs"
+        style={{ background: "#FDECEA", color: "#E8503A", border: "1px solid #FBBEBE" }}
+      >
+        {msg.error}
+      </div>
+    );
+  }
+
+  const sourcesLabel = meta
+    ? meta.sources === "trends" ? "Trend Library" : meta.sources === "research" ? "My Research" : "Combined"
+    : "—";
+  const sourcesKey = meta?.sources === "trends" ? "IRL" : meta?.sources === "research" ? "My Research" : "IRL";
+
+  return (
+    <div className="flex flex-col gap-3 mt-2" data-testid="ai-response-card">
+      {/* Summary — streams in token by token first (before meta arrives) */}
+      {(summary.length > 0 || isStreaming) && (
+        <div
+          className="rounded-md px-4 py-3"
+          style={{ background: `linear-gradient(135deg, ${VDK} 0%, #2D2660 100%)` }}
+        >
+          <div className="flex items-center gap-1.5 mb-2">
+            <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
+            <span className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Summary</span>
           </div>
-          <div className="flex flex-col divide-y" style={{ "--tw-divide-opacity": 1 } as any}>
-            {response.findings.map((f, i) => (
-              <div key={i} className="flex gap-2.5 px-3 py-2.5 items-start">
-                <div
-                  className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
-                  style={{ background: SERIES_COLOR[f.series] ?? VIO }}
-                >
-                  {i + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs leading-snug" style={{ color: VDK }}>{f.text}</p>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <SourceBadge series={f.series} />
-                    <span className="text-[10px]" style={{ color: N400 }}>{f.sourceTitle}</span>
+          <p className="text-sm leading-relaxed text-white/90">
+            {summary || <span className="opacity-40">Analysing sources…</span>}
+            {isStreaming && <StreamingCursor />}
+          </p>
+        </div>
+      )}
+
+      {/* Structured sections — appear once meta event arrives (after summary streams) */}
+      {meta && (
+        <>
+          {/* Meta banner */}
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-md text-[11px]"
+            style={{ background: VIO + "10", border: `1px solid ${VIO}25` }}
+          >
+            <Sparkles className="w-3.5 h-3.5 flex-shrink-0" style={{ color: VIO }} />
+            <span style={{ color: VIO }}>
+              <strong>{meta.reportsAnalysed}</strong> {meta.reportsAnalysed === 1 ? "report" : "reports"} analysed ·{" "}
+              <strong>{meta.sectionsReviewed}+</strong> sections reviewed
+            </span>
+            <span className="ml-auto rounded-full px-2 py-0.5 font-semibold" style={{ background: SERIES_COLOR[sourcesKey] + "20", color: SERIES_COLOR[sourcesKey] }}>
+              {sourcesLabel}
+            </span>
+          </div>
+
+          {/* Key findings */}
+          {meta.findings.length > 0 && (
+            <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
+              <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: `1px solid ${N200}` }}>
+                <ListChecks className="w-3.5 h-3.5" style={{ color: VIO }} />
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Key Findings</span>
+              </div>
+              <div className="flex flex-col divide-y" style={{ "--tw-divide-opacity": 1 } as any}>
+                {meta.findings.map((f, i) => (
+                  <div key={i} className="flex gap-2.5 px-3 py-2.5 items-start">
+                    <div
+                      className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
+                      style={{ background: SERIES_COLOR[f.series] ?? VIO }}
+                    >
+                      {i + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs leading-snug" style={{ color: VDK }}>{f.text}</p>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <SourceBadge series={f.series} />
+                        <span className="text-[10px]" style={{ color: N400 }}>{f.sourceTitle}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Source citations */}
-      {response.citations.length > 0 && (
-        <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}` }}>
-          <div className="flex items-center gap-2 px-3 py-2" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
-            <BookOpen className="w-3.5 h-3.5" style={{ color: CORAL }} />
-            <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Source Reports</span>
-            <span className="ml-auto text-[10px]" style={{ color: N400 }}>{response.citations.length} matched</span>
-          </div>
-          <div className="flex flex-col gap-1 p-2">
-            {response.citations.map(c => <CitationCard key={c.id} c={c} />)}
-          </div>
-        </div>
-      )}
-
-      {/* Recommendations */}
-      {response.recommendations.length > 0 && (
-        <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
-          <div className="flex items-center gap-2 px-3 py-2" style={{ background: "#FFF8F0", borderBottom: `1px solid ${N200}` }}>
-            <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>Recommendations</span>
-          </div>
-          <div className="flex flex-col gap-2 p-3">
-            {response.recommendations.map((r, i) => (
-              <div key={i} className="flex gap-2.5 items-start">
-                <span
-                  className="text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 text-white"
-                  style={{ background: CORAL }}
-                >
-                  {i + 1}
-                </span>
-                <p className="text-xs leading-relaxed" style={{ color: VDK }}>{r}</p>
+          {/* Source citations */}
+          {meta.citations.length > 0 && (
+            <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}` }}>
+              <div className="flex items-center gap-2 px-3 py-2" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
+                <BookOpen className="w-3.5 h-3.5" style={{ color: CORAL }} />
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Source Reports</span>
+                <span className="ml-auto text-[10px]" style={{ color: N400 }}>{meta.citations.length} matched</span>
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="flex flex-col gap-1 p-2">
+                {meta.citations.map(c => <CitationCard key={c.id} c={c} />)}
+              </div>
+            </div>
+          )}
+
+          {/* Recommendations */}
+          {meta.recommendations.length > 0 && (
+            <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
+              <div className="flex items-center gap-2 px-3 py-2" style={{ background: "#FFF8F0", borderBottom: `1px solid ${N200}` }}>
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>Recommendations</span>
+              </div>
+              <div className="flex flex-col gap-2 p-3">
+                {meta.recommendations.map((r, i) => (
+                  <div key={i} className="flex gap-2.5 items-start">
+                    <span
+                      className="text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 text-white"
+                      style={{ background: CORAL }}
+                    >
+                      {i + 1}
+                    </span>
+                    <p className="text-xs leading-relaxed" style={{ color: VDK }}>{r}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -218,37 +284,128 @@ export default function AIQueryPanel({
   const [input, setInput]         = useState("");
   const [messages, setMessages]   = useState<ChatMessage[]>([]);
   const [showSources, setShowSources] = useState(false);
+  const [isPending, setIsPending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  const query = useMutation({
-    mutationFn: async ({ q, src }: { q: string; src: Source }) => {
-      const res = await apiRequest("POST", "/api/ai/query", {
-        query: q,
-        sources: src,
-      });
-      return res.json() as Promise<AIResponse>;
-    },
-  });
+  const abortRef  = useRef<AbortController | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = async (text?: string) => {
+  // Abort any in-flight SSE request when the panel unmounts
+  useEffect(() => {
+    return () => { abortRef.current?.abort(); };
+  }, []);
+
+  const handleSend = useCallback(async (text?: string) => {
     const q = (text ?? input).trim();
-    if (!q) return;
+    if (!q || isPending) return;
     setInput("");
 
-    const userMsg: ChatMessage = { role: "user", text: q };
-    setMessages(prev => [...prev, userMsg]);
+    // Cancel any in-flight request
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    // Add user message
+    setMessages(prev => [...prev, { role: "user", text: q }]);
+
+    // Add placeholder AI message that will be filled in via the stream
+    setMessages(prev => [...prev, { role: "ai", streaming: true }]);
+    setIsPending(true);
 
     try {
-      const response = await query.mutateAsync({ q, src: source });
-      setMessages(prev => [...prev, { role: "ai", response }]);
-    } catch (e: any) {
-      setMessages(prev => [...prev, { role: "ai", error: e?.message ?? "Something went wrong." }]);
+      const res = await fetch("/api/ai/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ query: q, sources: source }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        const errJson: unknown = await res.json().catch(() => ({}));
+        const errMsg =
+          typeof errJson === "object" && errJson !== null && "message" in errJson
+            ? String((errJson as { message: unknown }).message)
+            : `Request failed: ${res.status}`;
+        throw new Error(errMsg);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE lines are separated by \n\n
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data: ")) continue;
+          const event = parseSSEEvent(line.slice("data: ".length));
+          if (!event) continue;
+
+          if (event.type === "meta") {
+            const metaPayload: AIMeta = event;
+            setMessages(prev => {
+              const next = [...prev];
+              const idx = next.length - 1;
+              next[idx] = { ...next[idx], meta: metaPayload };
+              return next;
+            });
+          } else if (event.type === "token") {
+            const tokenText = event.text;
+            setMessages(prev => {
+              const next = [...prev];
+              const idx = next.length - 1;
+              next[idx] = { ...next[idx], summary: (next[idx].summary ?? "") + tokenText };
+              return next;
+            });
+          } else if (event.type === "error") {
+            const errorMsg = event.message;
+            setMessages(prev => {
+              const next = [...prev];
+              const idx = next.length - 1;
+              next[idx] = { role: "ai", error: errorMsg };
+              return next;
+            });
+          } else if (event.type === "done") {
+            setMessages(prev => {
+              const next = [...prev];
+              const idx = next.length - 1;
+              next[idx] = { ...next[idx], streaming: false };
+              return next;
+            });
+          }
+        }
+      }
+
+      // Ensure streaming flag is cleared even if "done" event was in the last chunk
+      setMessages(prev => {
+        const next = [...prev];
+        const idx = next.length - 1;
+        if (next[idx]?.streaming) next[idx] = { ...next[idx], streaming: false };
+        return next;
+      });
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === "AbortError") return;
+      const msg = e instanceof Error ? e.message : "Something went wrong.";
+      setMessages(prev => {
+        const next = [...prev];
+        const idx = next.length - 1;
+        next[idx] = { role: "ai", error: msg };
+        return next;
+      });
+    } finally {
+      setIsPending(false);
     }
-  };
+  }, [input, source, isPending]);
 
   const currentOption = SOURCE_OPTIONS.find(s => s.value === source)!;
   const Icon = currentOption.icon;
@@ -274,7 +431,6 @@ export default function AIQueryPanel({
 
       {/* Source selector */}
       <div className="flex-shrink-0" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
-
         <button
           className="w-full flex items-center gap-2 px-3 py-2 text-left"
           onClick={() => setShowSources(o => !o)}
@@ -348,27 +504,23 @@ export default function AIQueryPanel({
               </div>
             ) : (
               <div className="w-full">
-                {msg.error ? (
+                {msg.streaming && !msg.meta && !msg.summary ? (
+                  /* Initial loading state before first SSE event */
                   <div
-                    className="px-3 py-2 rounded-xl text-xs"
-                    style={{ background: "#FDECEA", color: "#E8503A", border: "1px solid #FBBEBE" }}
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl w-fit"
+                    style={{ background: "#fff", border: `1px solid ${N200}` }}
+                    data-testid="ai-loading-indicator"
                   >
-                    {msg.error}
+                    <Sparkles className="w-3.5 h-3.5 animate-pulse" style={{ color: accentColor }} />
+                    <span className="text-xs" style={{ color: N500 }}>Analysing reports…</span>
                   </div>
-                ) : msg.response ? (
-                  <AIResponseCard response={msg.response} />
-                ) : null}
+                ) : (
+                  <AIMessageBubble msg={msg} />
+                )}
               </div>
             )}
           </div>
         ))}
-
-        {query.isPending && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl w-fit" style={{ background: "#fff", border: `1px solid ${N200}` }}>
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" style={{ color: accentColor }} />
-            <span className="text-xs" style={{ color: N500 }}>Analysing reports…</span>
-          </div>
-        )}
 
         <div ref={bottomRef} />
       </div>
@@ -404,13 +556,13 @@ export default function AIQueryPanel({
           placeholder={`Ask ${label}…`}
           value={input}
           onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && !query.isPending && handleSend()}
-          disabled={query.isPending}
+          onKeyDown={e => e.key === "Enter" && !isPending && handleSend()}
+          disabled={isPending}
           data-testid="input-ai-query"
         />
         <button
           onClick={() => handleSend()}
-          disabled={!input.trim() || query.isPending}
+          disabled={!input.trim() || isPending}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0 transition-opacity disabled:opacity-40"
           style={{ background: accentColor }}
           data-testid="button-send-ai-query"

@@ -6,7 +6,9 @@ import { z } from "zod";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
-import { insertCouponClaimSchema, insertMailerSubscriptionSchema, insertOrderSchema, insertOrderItemWithoutOrderIdSchema, insertReportSchema, insertDealSchema, insertCaseStudySchema, insertInquirySchema, insertSandboxRunSchema, type BriefSubmission } from "@shared/schema";
+import { insertCouponClaimSchema, insertMailerSubscriptionSchema, insertOrderSchema, insertOrderItemWithoutOrderIdSchema, insertReportSchema, insertDealSchema, insertCaseStudySchema, insertInquirySchema, insertSandboxRunSchema, type BriefSubmission, type Study, type ClientReport, type ClientReportDataFile } from "@shared/schema";
+import type { ResearchStudy, ClientReportContext, CsvDataSummary } from "./ai-query-handler";
+import type { SearchResult } from "./pdf-library";
 import { PaymentService } from "./payments/service";
 import type { PaymentConfig } from "./payments/types";
 import * as emailService from "./emails/email-service";
@@ -5927,87 +5929,160 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const { query, sources } = parsed.data;
+      const companyId = req.user?.companyId;
 
-      // Research is ALWAYS scoped to the authenticated user's own company.
-      // We never trust a client-supplied companyId — this prevents one client
-      // from requesting another client's private research data.
-      const studies: any[] = [];
-      if ((sources === "research" || sources === "combined") && req.user?.companyId) {
-        try {
-          const rawStudies = await storage.getStudiesByCompanyId(req.user.companyId);
-          for (const s of rawStudies.slice(0, 8)) {
-            studies.push({
-              title: s.title,
-              status: s.status,
-              type: s.studyType ?? undefined,
-              description: s.description ?? undefined,
-              scores: (s as any).scores as Record<string, number> | undefined,
-            });
-          }
-        } catch { /* studies remain empty */ }
-      }
+      // Switch to Server-Sent Events immediately so the client can start rendering
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders();
 
-      // Resolve which trend-report industry groups this client may access.
-      // We look up the company's industry from the DB (never from the client)
-      // and map it to permitted report groups via resolveIndustryGroups().
+      // Typed flush helper for compression-middleware compatibility
+      type FlushableResponse = Response & { flush?: () => void };
+      const sendEvent = (data: object) => {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+        (res as FlushableResponse).flush?.();
+      };
+
+      const {
+        buildSummary,
+        extractFindings,
+        buildRecommendations,
+        buildCitations,
+        fetchAndSummarizeCsv,
+      } = await import("./ai-query-handler");
+
+      // ── Phase 1 (parallel): gather studies + company/industry info ─────────
+      // These fast DB lookups run concurrently so neither blocks the other.
+      const [studiesRaw, company] = await Promise.all([
+        (companyId && (sources === "research" || sources === "combined"))
+          ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
+          : Promise.resolve([] as Study[]),
+        companyId
+          ? storage.getCompany(companyId).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
+        title: s.title,
+        status: s.status,
+        type: s.studyType ?? undefined,
+        description: s.description ?? undefined,
+        // scores is a JSON column not yet reflected in the TS type; safe cast
+        scores: (s as Study & { scores?: Record<string, number> }).scores,
+      }));
+
       let allowedIndustries: string[] | null = null;
-      if (req.user?.companyId) {
-        try {
-          const { resolveIndustryGroups } = await import("./pdf-library");
-          const company = await storage.getCompany(req.user.companyId);
-          allowedIndustries = resolveIndustryGroups(company?.industry ?? null);
-        } catch { /* fall back to no restriction */ }
+      try {
+        const { resolveIndustryGroups } = await import("./pdf-library");
+        allowedIndustries = resolveIndustryGroups(company?.industry ?? null);
+      } catch { /* no restriction */ }
+
+      // ── Phase 2 (parallel): PDF search AND client-data gathering ───────────
+      // These two pipelines run concurrently. PDF search is the primary source
+      // for "trends"/"combined" modes; client reports + CSV parsing is the slow
+      // I/O path for "research"/"combined" modes. By running them in parallel
+      // we can start emitting summary tokens as soon as PDFs are ready, while
+      // client data finishes loading in the background.
+
+      const { searchPDFs } = await import("./pdf-library");
+
+      const pdfSearchPromise: Promise<SearchResult[]> =
+        (sources === "trends" || sources === "combined")
+          ? searchPDFs(query, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
+          : Promise.resolve([] as SearchResult[]);
+
+      const clientDataPromise: Promise<{ clientReportContext: ClientReportContext[]; csvDataContext: CsvDataSummary[] }> =
+        (companyId && (sources === "research" || sources === "combined"))
+          ? (async () => {
+              try {
+                // DB queries in parallel
+                const [companyReports, dataFiles] = await Promise.all([
+                  storage.getClientReportsByCompanyId(companyId),
+                  storage.getDataFilesByCompanyId(companyId),
+                ]);
+
+                const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
+                  title: cr.title,
+                  description: cr.description ?? undefined,
+                  studyType: cr.studyType ?? undefined,
+                  industry: cr.industry ?? undefined,
+                  verbatim1: cr.verbatim1 ?? undefined,
+                  verbatim2: cr.verbatim2 ?? undefined,
+                  topIdeaLabel: cr.topIdeaLabel ?? undefined,
+                  topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
+                  topIdeaInterest: cr.topIdeaInterest ?? undefined,
+                }));
+
+                // CSV file downloads all in parallel (previously sequential)
+                const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
+                const csvResults = await Promise.all(
+                  dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
+                    fetchAndSummarizeCsv(
+                      df.fileUrl,
+                      df.filename,
+                      reportIdToTitle.get(df.clientReportId) ?? "Client Report"
+                    ).catch(() => null)
+                  )
+                );
+                const csvDataContext = csvResults.filter((s): s is CsvDataSummary => s !== null);
+                return { clientReportContext, csvDataContext };
+              } catch {
+                return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };
+              }
+            })()
+          : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
+
+      // ── Phase 3: stream summary tokens as soon as PDF search resolves ──────
+      // Client data may still be loading. We build a summary from the PDF
+      // results we already have and begin streaming immediately, so the user
+      // sees text well before the full response is assembled.
+      const trendResults = await pdfSearchPromise;
+
+      const earlySummary = buildSummary(query, trendResults, studies, sources, [], []);
+      for (const chunk of earlySummary.split(/(\s+)/)) {
+        if (!chunk) continue;
+        sendEvent({ type: "token", text: chunk });
+        // Small yield so Node can flush and serve other requests between tokens
+        await new Promise(r => setImmediate(r));
       }
 
-      const { processAIQuery, fetchAndSummarizeCsv } = await import("./ai-query-handler");
+      // ── Phase 4: wait for client data, then send structured meta ───────────
+      // By the time streaming finishes the client data is often already done
+      // (they ran in parallel). If not, we wait here briefly.
+      const { clientReportContext, csvDataContext } = await clientDataPromise;
 
-      // Fetch company's client reports as context (title, description, study type, verbatims)
-      const clientReportContext: any[] = [];
-      if ((sources === "research" || sources === "combined") && req.user?.companyId) {
-        try {
-          const companyReports = await storage.getClientReportsByCompanyId(req.user.companyId);
-          for (const cr of companyReports.slice(0, 6)) {
-            clientReportContext.push({
-              title: cr.title,
-              description: cr.description ?? undefined,
-              studyType: cr.studyType ?? undefined,
-              industry: cr.industry ?? undefined,
-              verbatim1: cr.verbatim1 ?? undefined,
-              verbatim2: cr.verbatim2 ?? undefined,
-              topIdeaLabel: cr.topIdeaLabel ?? undefined,
-              topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
-              topIdeaInterest: cr.topIdeaInterest ?? undefined,
-            });
-          }
-        } catch { /* context remains empty */ }
-      }
+      const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
+      const recommendations = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
+      const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
+      const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
+      const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
 
-      // Fetch and summarise CSV data files attached to this company's reports
-      const csvDataContext: any[] = [];
-      if ((sources === "research" || sources === "combined") && req.user?.companyId) {
-        try {
-          const dataFiles = await storage.getDataFilesByCompanyId(req.user.companyId);
+      // Recompute summary with full context so structured sections stay coherent
+      // with the displayed text (early summary used PDF results only).
+      const finalSummary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
 
-          // Build report id→title map for context label
-          const companyReports = await storage.getClientReportsByCompanyId(req.user.companyId);
-          const reportIdToTitle = new Map(companyReports.map(r => [r.id, r.title]));
+      sendEvent({
+        type: "meta",
+        query,
+        sources,
+        summaryFinal: finalSummary,
+        findings,
+        citations,
+        recommendations,
+        reportsAnalysed,
+        sectionsReviewed,
+      });
 
-          for (const df of dataFiles.slice(0, 6)) {
-            const summary = await fetchAndSummarizeCsv(
-              df.fileUrl,
-              df.filename,
-              reportIdToTitle.get(df.clientReportId) ?? "Client Report"
-            );
-            if (summary) csvDataContext.push(summary);
-          }
-        } catch { /* context remains empty */ }
-      }
-
-      const response = await processAIQuery(query, sources, studies, allowedIndustries, clientReportContext, csvDataContext);
-      res.json(response);
+      sendEvent({ type: "done" });
+      res.end();
     } catch (error: any) {
       console.error("AI query error:", error);
-      res.status(500).json({ error: "Query processing failed", message: error.message });
+      try {
+        res.write(`data: ${JSON.stringify({ type: "error", message: error.message ?? "Query processing failed" })}\n\n`);
+      } catch { /* headers already sent */ }
+      res.end();
     }
   });
 

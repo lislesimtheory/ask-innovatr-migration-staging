@@ -220,7 +220,7 @@ export function formatCsvSummariesForContext(summaries: CsvDataSummary[]): strin
   return parts.join("\n");
 }
 
-function buildSummary(
+export function buildSummary(
   query: string,
   results: SearchResult[],
   studies: ResearchStudy[],
@@ -283,7 +283,7 @@ function buildSummary(
   return `A combined analysis of Innovatr trend reports and your linked research surfaces strong signals around "${queryShort}". The pattern is consistent across proprietary trend data and your own consumer studies.`;
 }
 
-function extractFindings(
+export function extractFindings(
   results: SearchResult[],
   studies: ResearchStudy[],
   clientReports: ClientReportContext[],
@@ -385,7 +385,7 @@ function extractFindings(
   return findings.slice(0, 6);
 }
 
-function buildRecommendations(
+export function buildRecommendations(
   query: string,
   results: SearchResult[],
   studies: ResearchStudy[],
@@ -444,26 +444,12 @@ function buildRecommendations(
   return recs.slice(0, 4);
 }
 
-export async function processAIQuery(
-  query: string,
-  sources: AISource,
-  studies: ResearchStudy[] = [],
-  /** Industry groups allowed for this client. null = no restriction. */
-  allowedIndustries: string[] | null = null,
-  /** Strategic context from the company's client PDF reports. */
-  clientReportContext: ClientReportContext[] = [],
-  /** Summarised CSV respondent data files — never sent to the client. */
-  csvDataContext: CsvDataSummary[] = []
-): Promise<AIQueryResponse> {
-  const trendResults = (sources === "trends" || sources === "combined")
-    ? await searchPDFs(query, "trends", 8, allowedIndustries)
-    : [];
-
-  const summary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
-  const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
-  const recommendations = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
-
-  // Build citations from all four source layers with explicit series labels
+export function buildCitations(
+  csvDataContext: CsvDataSummary[],
+  clientReportContext: ClientReportContext[],
+  trendResults: SearchResult[],
+  studies: ResearchStudy[]
+): AICitation[] {
   const citations: AICitation[] = [];
 
   // Layer 1: Raw data / supporting assets (no filename, no URL — admin-internal only)
@@ -521,6 +507,28 @@ export async function processAIQuery(
     score: hasProprietary ? 50 : 60,
   });
 
+  return citations;
+}
+
+export async function processAIQuery(
+  query: string,
+  sources: AISource,
+  studies: ResearchStudy[] = [],
+  /** Industry groups allowed for this client. null = no restriction. */
+  allowedIndustries: string[] | null = null,
+  /** Strategic context from the company's client PDF reports. */
+  clientReportContext: ClientReportContext[] = [],
+  /** Summarised CSV respondent data files — never sent to the client. */
+  csvDataContext: CsvDataSummary[] = []
+): Promise<AIQueryResponse> {
+  const trendResults = (sources === "trends" || sources === "combined")
+    ? await searchPDFs(query, "trends", 8, allowedIndustries)
+    : [];
+
+  const summary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
+  const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
+  const recommendations = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
+  const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
   const totalSections = trendResults.reduce(() => 1, 0) * 12;
 
   return {
