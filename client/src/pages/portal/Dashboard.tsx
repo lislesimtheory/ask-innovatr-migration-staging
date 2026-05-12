@@ -87,17 +87,22 @@ function formatStudyStatus(status: string) {
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
-  const { user, isPaidMember } = useAuth();
+  const { user, isPaidMember, isLoading: authLoading } = useAuth();
   const [studySearch, setStudySearch] = useState("");
   const [selectedClient, setSelectedClient] = useState("all");
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => { logActivity("view_dashboard"); }, []);
-  // Show the onboarding modal when the server flags this as a first-login
-  // or a return after more than 7 days — server-driven, no localStorage needed.
+  // Derive onboarding visibility from the server-side showWelcome flag.
+  // We wait until auth restoration is complete (authLoading === false) so a
+  // stale cached user from localStorage can't cause a ghost modal for users
+  // who logged in recently. Setting both true and false ensures stale true
+  // is actively cleared once the real server response arrives.
   useEffect(() => {
-    if (user?.showWelcome) setShowOnboarding(true);
-  }, [user?.showWelcome]);
+    if (!authLoading) {
+      setShowOnboarding(Boolean(user?.showWelcome));
+    }
+  }, [user?.showWelcome, authLoading]);
 
   const { data: company, isLoading: loadingCompany } = useQuery<Company | null>({
     queryKey: ["/api/member/company", user?.companyId],
