@@ -342,6 +342,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
       });
       
+      // Compute showWelcome BEFORE updating lastLoginAt
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      const showWelcome = !user.lastLoginAt ||
+        (Date.now() - new Date(user.lastLoginAt).getTime()) > SEVEN_DAYS_MS;
+
       // Update last login
       await storage.updateUser(user.id, { 
         lastLoginAt: new Date(),
@@ -366,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Return user without password fields
       const { password: _, passwordHash: __, ...safeUser } = user;
-      res.json(applyTenantContextToUser(safeUser, tenantContext));
+      res.json({ ...applyTenantContextToUser(safeUser, tenantContext), showWelcome });
     } catch (error: any) {
       console.error("Login error:", error);
       res.status(400).json({ message: error.message });
@@ -438,9 +443,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateSession(session.id, { companyId: tenantContext.activeCompany.id });
       }
 
+      // Compute showWelcome for session restore (same 7-day rule as login)
+      const SEVEN_DAYS_MS_ME = 7 * 24 * 60 * 60 * 1000;
+      const showWelcomeMe = !user.lastLoginAt ||
+        (Date.now() - new Date(user.lastLoginAt).getTime()) > SEVEN_DAYS_MS_ME;
+
       // Return user without password fields
       const { password: _, passwordHash: __, ...safeUser } = user;
-      res.json(applyTenantContextToUser(safeUser, tenantContext));
+      res.json({ ...applyTenantContextToUser(safeUser, tenantContext), showWelcome: showWelcomeMe });
     } catch (error: any) {
       console.error("Auth check error:", error);
       res.status(400).json({ message: error.message });

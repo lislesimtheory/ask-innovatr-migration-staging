@@ -27,6 +27,7 @@ export interface User {
   membershipTier?: MembershipTier;
   isAdmin?: boolean;
   isPaidSeat?: boolean;
+  showWelcome?: boolean;
 }
 
 export interface ImpersonationState {
@@ -129,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       membershipTier: isAdmin ? "SCALE" : dbUser.membershipTier,
       isAdmin,
       isPaidSeat: dbUser.isPaidSeat ?? false,
+      showWelcome: dbUser.showWelcome ?? false,
     };
 
     setUser(sessionUser);
@@ -171,8 +173,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // No active impersonation - use the real session user
             applyAuthPayload(dbUser);
           }
-        } else {
-          // No valid session - clear everything including impersonation
+        } else if (res.status === 401 || res.status === 403) {
+          // Server explicitly rejected the session — clear everything
           localStorage.removeItem("innovatr_user");
           localStorage.removeItem("innovatr_impersonation");
           setUser(null);
@@ -180,14 +182,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setMemberships([]);
           setImpersonation(defaultImpersonation);
         }
+        // For other non-ok statuses (5xx etc.), keep the cached user so a
+        // transient server error doesn't log the user out
       } catch (err) {
-        console.log("Session check failed, user not logged in");
-        localStorage.removeItem("innovatr_user");
-        localStorage.removeItem("innovatr_impersonation");
-        setUser(null);
-        setCompany(null);
-        setMemberships([]);
-        setImpersonation(defaultImpersonation);
+        // Network error — keep the user from localStorage so a temporary
+        // connectivity issue doesn't log them out
+        console.log("Session check failed (network error), keeping cached state");
       } finally {
         setIsLoading(false);
       }

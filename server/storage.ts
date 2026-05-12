@@ -94,7 +94,7 @@ import {
 import { eq, and, lte, gte, desc, sql, or, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { randomUUID } from "crypto";
-import { hashPassword } from "./auth/password";
+import { hashPassword, verifyPassword } from "./auth/password";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -286,10 +286,29 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   
+  /** Run migrations that must happen every startup (idempotent). */
+  async runStartupMigrations(): Promise<void> {
+    // Migrate Hannah's password from the old hash to the new one if needed
+    try {
+      const hannah = await this.getUserByEmail("hannah@innovatr.co.za");
+      if (hannah?.passwordHash) {
+        const stillOld = await verifyPassword("Innovatr@Admin!", hannah.passwordHash);
+        if (stillOld) {
+          const newHash = await hashPassword("Innovatr0208!");
+          await this.updateUser(hannah.id, { passwordHash: newHash });
+          console.log("[migration] Updated hannah@innovatr.co.za to new password");
+        }
+      }
+    } catch (e) {
+      console.error("[migration] Hannah password migration failed:", e);
+    }
+  }
+
   async seedDatabase(): Promise<void> {
     const existingCompanies = await this.getAllCompanies();
     if (existingCompanies.length > 0) {
       console.log("Database already seeded, skipping...");
+      await this.runStartupMigrations();
       return;
     }
 
@@ -430,12 +449,13 @@ export class DatabaseStorage implements IStorage {
     }
 
     const tempPasswordHash = await hashPassword("TempPass123!");
+    const hannahPasswordHash = await hashPassword("Innovatr0208!");
     const adminPasswordHash = await hashPassword("Innovatr@Admin!");
     let hannahUserId: string | null = null;
 
     // Admin users - Innovatr
     const adminUsersData = [
-      { name: "HannaH Steven", email: "hannah@innovatr.co.za", username: "hannah.steven", passwordHash: adminPasswordHash },
+      { name: "HannaH Steven", email: "hannah@innovatr.co.za", username: "hannah.steven", passwordHash: hannahPasswordHash },
       { name: "Richard Lawrence", email: "richard@innovatr.co.za", username: "richard.lawrence", passwordHash: adminPasswordHash },
     ];
 

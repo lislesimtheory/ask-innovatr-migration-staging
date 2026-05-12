@@ -48,7 +48,6 @@ const CARD: React.CSSProperties = {
 };
 
 const LIVE_STUDY_STATUSES = new Set(["NEW", "AUDIENCE_LIVE", "ANALYSING_DATA"]);
-const ONBOARDING_STORAGE_KEY = "innovatr_dashboard_onboarding_seen";
 
 type PortalClientReport = ClientReport & { companyName?: string };
 type PhasePreviewItem = {
@@ -94,11 +93,11 @@ export default function Dashboard() {
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => { logActivity("view_dashboard"); }, []);
+  // Show the onboarding modal when the server flags this as a first-login
+  // or a return after more than 7 days — server-driven, no localStorage needed.
   useEffect(() => {
-    if (!window.localStorage.getItem(ONBOARDING_STORAGE_KEY)) {
-      setShowOnboarding(true);
-    }
-  }, []);
+    if (user?.showWelcome) setShowOnboarding(true);
+  }, [user?.showWelcome]);
 
   const { data: company, isLoading: loadingCompany } = useQuery<Company | null>({
     queryKey: ["/api/member/company", user?.companyId],
@@ -327,7 +326,6 @@ export default function Dashboard() {
   }, [availableGaps, availableNextSteps, loadingPortalFeed, setLocation, sortedClientReports.length, studiesDone]);
 
   const dismissOnboarding = () => {
-    window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "true");
     setShowOnboarding(false);
   };
 
