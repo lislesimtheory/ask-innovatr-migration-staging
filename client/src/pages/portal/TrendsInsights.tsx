@@ -161,8 +161,8 @@ function getAccessIndicator(report: Report, userTier?: string, isLoggedIn?: bool
   // Logged-in FREE tier members: all content is locked (show lock on every report)
   if (isLoggedIn) {
     return (
-      <div className="absolute top-2 right-2 bg-background/90 rounded-full p-1.5 shadow-sm" title="Members only">
-        <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+      <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(63,52,198,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
+        <Lock className="w-3.5 h-3.5" style={{ color: '#3F34C6' }} />
       </div>
     );
   }
@@ -180,8 +180,8 @@ function getAccessIndicator(report: Report, userTier?: string, isLoggedIn?: bool
   }
   
   return (
-    <div className="absolute top-2 right-2 bg-background/90 rounded-full p-1.5 shadow-sm" title="Members only">
-      <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+    <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(63,52,198,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
+      <Lock className="w-3.5 h-3.5" style={{ color: '#3F34C6' }} />
     </div>
   );
 }
@@ -311,7 +311,7 @@ function ReportCard({ report, userTier, isLoggedIn, userCompanyId, isPaidSeat, o
   return (
     <article 
       onClick={handleClick}
-      className="group bg-card rounded-lg shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer overflow-hidden border border-border hover:-translate-y-1 flex flex-col h-full"
+      className="group portal-card-lg cursor-pointer overflow-hidden flex flex-col h-full"
       data-testid={`report-card-${report.id}`}
     >
       <div className="p-4 pb-0">
@@ -897,13 +897,12 @@ export default function TrendsInsights() {
                     className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                       isActive
                         ? cat.value === "all"
-                          ? "text-white border-[#5B6EF7]"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : colors
                             ? `${colors.bg} ${colors.text} border-current`
-                            : "bg-[#5B6EF7] text-white border-[#5B6EF7]"
+                            : "bg-primary text-primary-foreground border-primary"
                         : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
                     }`}
-                    style={isActive && cat.value === "all" ? { backgroundColor: '#5B6EF7' } : undefined}
                     data-testid={`pill-category-${cat.value.toLowerCase()}`}
                   >
                     {cat.label}
@@ -1037,7 +1036,7 @@ export default function TrendsInsights() {
                   <div 
                     key={report.id} 
                     onClick={() => isLocked ? handleLockedClick(report) : handleUnlockedClick(report)}
-                    className="flex items-center gap-4 p-4 border rounded-lg hover-elevate bg-card cursor-pointer" 
+                    className="flex items-center gap-4 p-4 portal-card cursor-pointer" 
                     data-testid={`list-report-${report.id}`}
                   >
                     <div 
