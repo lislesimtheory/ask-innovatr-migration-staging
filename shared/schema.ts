@@ -661,6 +661,7 @@ export const clientReports = pgTable("client_reports", {
   // Consumer verbatims
   verbatim1: text("verbatim_1"),
   verbatim2: text("verbatim_2"),
+  csvFiles: jsonb("csv_files").$type<Array<{ id: string; fileName: string; url: string; uploadedAt: string }>>().default(sql`'[]'::jsonb`).notNull(),
   isArchived: boolean("is_archived").notNull().default(false),
   uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),

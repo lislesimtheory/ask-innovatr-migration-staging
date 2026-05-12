@@ -3671,6 +3671,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Client report CSV upload
+  app.post("/api/admin/client-reports/:id/csv", requireAdmin, fileUpload.single("csv"), async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const report = await storage.getClientReport(id);
+      if (!report) return res.status(404).json({ error: "Client report not found" });
+      if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+      const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `client_reports/${report.companyId}/csv/${id}_${Date.now()}_${safeName}`;
+      await uploadFile(req.file.buffer, filePath);
+
+      const fileUrl = `/api/files/${filePath}`;
+      const newEntry = { id: `${Date.now()}`, fileName: req.file.originalname, url: fileUrl, uploadedAt: new Date().toISOString() };
+      const existing: Array<{ id: string; fileName: string; url: string; uploadedAt: string }> = Array.isArray(report.csvFiles) ? report.csvFiles : [];
+      await storage.updateClientReport(id, { csvFiles: [...existing, newEntry] } as any);
+
+      const updated = await storage.getClientReport(id);
+      res.json(updated);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Delete a CSV file from a client report
+  app.delete("/api/admin/client-reports/:id/csv/:csvId", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id, csvId } = req.params;
+      const report = await storage.getClientReport(id);
+      if (!report) return res.status(404).json({ error: "Client report not found" });
+
+      const existing: Array<{ id: string; fileName: string; url: string; uploadedAt: string }> = Array.isArray(report.csvFiles) ? report.csvFiles : [];
+      await storage.updateClientReport(id, { csvFiles: existing.filter(f => f.id !== csvId) } as any);
+
+      res.json({ ok: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   // Generate placeholder PDF for a client report
   app.post("/api/admin/client-reports/:id/generate-pdf", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
