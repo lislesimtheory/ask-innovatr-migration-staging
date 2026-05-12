@@ -81,11 +81,11 @@ export function validatePasswordStrength(password: string): { valid: boolean; er
 }
 
 /**
- * Calculate password reset token expiry (7 days from now)
+ * Calculate password reset token expiry (24 hours from now)
  */
 export function getResetTokenExpiry(): Date {
   const expiry = new Date();
-  expiry.setDate(expiry.getDate() + 7);
+  expiry.setHours(expiry.getHours() + 24);
   return expiry;
 }
 
