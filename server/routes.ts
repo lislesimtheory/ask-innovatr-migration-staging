@@ -449,7 +449,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
       const ONE_DAY_MS = 24 * 60 * 60 * 1000;
       const msRemaining = new Date(session.expiresAt).getTime() - Date.now();
-      if (msRemaining < SESSION_DURATION_MS - ONE_DAY_MS) {
+      if (msRemaining <= SESSION_DURATION_MS - ONE_DAY_MS) {
         const newExpiry = getSessionExpiry(30);
         await storage.updateSession(session.id, { expiresAt: newExpiry });
         res.cookie("session", sessionToken, {
