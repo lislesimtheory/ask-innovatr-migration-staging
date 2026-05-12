@@ -680,9 +680,13 @@ app.use((req, res, next) => {
       const todayUTC = new Date().toISOString().slice(0, 10);
       if (lastCleanupDate !== todayUTC) {
         const deleted = await storage.deleteExpiredSessions();
+        const deletedResets = await storage.deleteExpiredPasswordResets();
         lastCleanupDate = todayUTC;
         if (deleted > 0) {
           log(`Expired session cleanup: removed ${deleted} expired session(s).`);
+        }
+        if (deletedResets > 0) {
+          log(`Password reset cleanup: removed ${deletedResets} stale reset token(s).`);
         }
       }
     } catch (err) {

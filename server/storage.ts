@@ -91,7 +91,7 @@ import {
   adminPreferences,
   sandboxRuns,
 } from "@shared/schema";
-import { eq, and, lte, gte, desc, sql, or, inArray } from "drizzle-orm";
+import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull } from "drizzle-orm";
 import { db } from "./db";
 import { randomUUID } from "crypto";
 import { hashPassword, verifyPassword } from "./auth/password";
@@ -210,6 +210,7 @@ export interface IStorage {
   deleteSession(id: string): Promise<void>;
   deleteUserSessions(userId: string): Promise<void>;
   deleteExpiredSessions(): Promise<number>;
+  deleteExpiredPasswordResets(): Promise<number>;
   
   createCreditLedgerEntry(entry: InsertCreditLedger): Promise<CreditLedgerEntry>;
   getCreditLedgerByCompanyId(companyId: string): Promise<CreditLedgerEntry[]>;
@@ -1813,6 +1814,19 @@ export class DatabaseStorage implements IStorage {
       .delete(sessions)
       .where(lte(sessions.expiresAt, new Date()))
       .returning({ id: sessions.id });
+    return deleted.length;
+  }
+
+  async deleteExpiredPasswordResets(): Promise<number> {
+    const deleted = await db
+      .delete(passwordResets)
+      .where(
+        or(
+          isNotNull(passwordResets.usedAt),
+          lte(passwordResets.expiresAt, new Date())
+        )
+      )
+      .returning({ id: passwordResets.id });
     return deleted.length;
   }
 
