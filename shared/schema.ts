@@ -703,6 +703,26 @@ export const insertClientReportSchema = createInsertSchema(clientReports)
 export type InsertClientReport = z.infer<typeof insertClientReportSchema>;
 export type ClientReport = typeof clientReports.$inferSelect;
 
+export const clientReportDataFiles = pgTable("client_report_data_files", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  clientReportId: varchar("client_report_id").notNull(),
+  companyId: varchar("company_id").notNull(),
+  filename: text("filename").notNull(),
+  fileUrl: text("file_url").notNull(),
+  mimeType: varchar("mime_type", { length: 100 }).notNull().default("text/csv"),
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+});
+
+export const insertClientReportDataFileSchema = createInsertSchema(clientReportDataFiles).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export type InsertClientReportDataFile = z.infer<typeof insertClientReportDataFileSchema>;
+export type ClientReportDataFile = typeof clientReportDataFiles.$inferSelect;
+
 export const inquiries = pgTable("inquiries", {
   id: varchar("id")
     .primaryKey()

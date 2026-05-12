@@ -31,6 +31,8 @@ import {
   type InsertCompanyInvite,
   type ClientReport,
   type InsertClientReport,
+  type ClientReportDataFile,
+  type InsertClientReportDataFile,
   type BriefSubmission,
   type InsertBriefSubmission,
   type BriefFile,
@@ -76,6 +78,7 @@ import {
   deals,
   caseStudies,
   clientReports,
+  clientReportDataFiles,
   inquiries,
   subscriptions,
   briefSubmissions,
@@ -271,6 +274,13 @@ export interface IStorage {
   // Sandbox Runs
   createSandboxRun(run: InsertSandboxRun): Promise<SandboxRun>;
   getSandboxRunsByCompanyId(companyId: string): Promise<SandboxRun[]>;
+
+  // Client Report Data Files (CSV)
+  createClientReportDataFile(file: InsertClientReportDataFile): Promise<ClientReportDataFile>;
+  getDataFilesByReportId(reportId: string): Promise<ClientReportDataFile[]>;
+  getDataFilesByCompanyId(companyId: string): Promise<ClientReportDataFile[]>;
+  getClientReportDataFile(id: string): Promise<ClientReportDataFile | undefined>;
+  deleteClientReportDataFile(id: string): Promise<void>;
 
 }
 
@@ -2316,6 +2326,40 @@ export class DatabaseStorage implements IStorage {
       .where(eq(sandboxRuns.companyId, companyId))
       .orderBy(desc(sandboxRuns.createdAt))
       .limit(20);
+  }
+
+  async createClientReportDataFile(file: InsertClientReportDataFile): Promise<ClientReportDataFile> {
+    const id = randomUUID();
+    const [created] = await db.insert(clientReportDataFiles).values({
+      id,
+      clientReportId: file.clientReportId,
+      companyId: file.companyId,
+      filename: file.filename,
+      fileUrl: file.fileUrl,
+      mimeType: file.mimeType ?? "text/csv",
+    }).returning();
+    return created;
+  }
+
+  async getDataFilesByReportId(reportId: string): Promise<ClientReportDataFile[]> {
+    return db.select().from(clientReportDataFiles)
+      .where(eq(clientReportDataFiles.clientReportId, reportId))
+      .orderBy(desc(clientReportDataFiles.uploadedAt));
+  }
+
+  async getDataFilesByCompanyId(companyId: string): Promise<ClientReportDataFile[]> {
+    return db.select().from(clientReportDataFiles)
+      .where(eq(clientReportDataFiles.companyId, companyId))
+      .orderBy(desc(clientReportDataFiles.uploadedAt));
+  }
+
+  async getClientReportDataFile(id: string): Promise<ClientReportDataFile | undefined> {
+    const [result] = await db.select().from(clientReportDataFiles).where(eq(clientReportDataFiles.id, id));
+    return result;
+  }
+
+  async deleteClientReportDataFile(id: string): Promise<void> {
+    await db.delete(clientReportDataFiles).where(eq(clientReportDataFiles.id, id));
   }
 
 }

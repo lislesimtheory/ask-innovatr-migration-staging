@@ -79,6 +79,28 @@ const reportFileUpload = multer({
   },
 });
 
+// Multer for report asset uploads (admin-only, per client report)
+// Accepts CSV data, PPTX decks, PDFs, images, videos, and infographics
+const ALLOWED_ASSET_EXTENSIONS = new Set([
+  ".csv", ".xlsx", ".xls",
+  ".pptx", ".ppt",
+  ".pdf",
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
+  ".mp4", ".mov", ".avi", ".webm",
+]);
+const reportAssetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB max (videos need headroom)
+  fileFilter: (_req, file, cb) => {
+    const ext = file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+    if (ALLOWED_ASSET_EXTENSIONS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type "${ext}" is not supported. Accepted types: CSV, XLSX, PPTX, PDF, images (PNG/JPG/GIF/WEBP/SVG), videos (MP4/MOV).`));
+    }
+  },
+});
+
 // Helper to check if user is admin
 const isAdminUser = (email?: string) => {
   return (
@@ -3850,6 +3872,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ── CSV Data File Routes (admin-only) ────────────────────────────────────
+
+  // Upload one or more CSV files to a client report
+  app.post(
+    "/api/admin/client-reports/:reportId/data-files",
+    requireAdmin,
+    reportAssetUpload.array("files", 20),
+    async (req: AuthenticatedRequest, res) => {
+      try {
+        const { reportId } = req.params;
+        const report = await storage.getClientReport(reportId);
+        if (!report) return res.status(404).json({ error: "Client report not found" });
+
+        const files = req.files as Express.Multer.File[];
+        if (!files || files.length === 0) return res.status(400).json({ error: "No files uploaded" });
+
+        const created = [];
+        for (const file of files) {
+          const timestamp = Date.now();
+          const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const storagePath = `client_report_data_files/${report.companyId}/${reportId}/${timestamp}-${safeName}`;
+          const uploadResult = await uploadFile(file.buffer, storagePath);
+          if (!uploadResult.ok || !uploadResult.path) {
+            console.error(`Failed to upload asset: ${file.originalname}`, uploadResult.error);
+            continue;
+          }
+          const record = await storage.createClientReportDataFile({
+            clientReportId: reportId,
+            companyId: report.companyId,
+            filename: file.originalname,
+            fileUrl: `/api/files/${uploadResult.path}`,
+            mimeType: file.mimetype || "application/octet-stream",
+          });
+          created.push(record);
+        }
+
+        res.json({ success: true, files: created });
+      } catch (error: any) {
+        console.error("Asset upload error:", error);
+        res.status(500).json({ error: error.message });
+      }
+    }
+  );
+
+  // List report asset files for a client report
+  app.get("/api/admin/client-reports/:reportId/data-files", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { reportId } = req.params;
+      const files = await storage.getDataFilesByReportId(reportId);
+      res.json(files);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Delete a CSV data file
+  app.delete("/api/admin/client-reports/data-files/:fileId", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { fileId } = req.params;
+      const file = await storage.getClientReportDataFile(fileId);
+      if (!file) return res.status(404).json({ error: "File not found" });
+
+      // Delete from storage
+      if (file.fileUrl.startsWith("/api/files/")) {
+        const storagePath = file.fileUrl.slice("/api/files/".length);
+        await deleteFile(storagePath).catch(() => {});
+      }
+
+      await storage.deleteClientReportDataFile(fileId);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("CSV delete error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get company for the authenticated user (for member portal)
   app.get("/api/member/company", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
@@ -4292,6 +4390,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // CSV data files: admin-only — members are never allowed access
+      if (filePath.startsWith("client_report_data_files/")) {
+        const isAdmin = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
+        if (!isAdmin) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
       if (filePath.startsWith("briefs/")) {
         const briefFile = await storage.getBriefFileByStoragePath(filePath);
         if (!briefFile) {
@@ -4312,7 +4418,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const allowedFilePrefixes = ["client_reports/", "briefs/", "reports/", "company_logos/"];
+      const allowedFilePrefixes = ["client_reports/", "client_report_data_files/", "briefs/", "reports/", "company_logos/"];
       if (!allowedFilePrefixes.some((prefix) => filePath.startsWith(prefix))) {
         return res.status(403).json({ error: "Access denied" });
       }
@@ -5778,8 +5884,51 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         } catch { /* fall back to no restriction */ }
       }
 
-      const { processAIQuery } = await import("./ai-query-handler");
-      const response = await processAIQuery(query, sources, studies, allowedIndustries);
+      const { processAIQuery, fetchAndSummarizeCsv } = await import("./ai-query-handler");
+
+      // Fetch company's client reports as context (title, description, study type, verbatims)
+      const clientReportContext: any[] = [];
+      if ((sources === "research" || sources === "combined") && req.user?.companyId) {
+        try {
+          const companyReports = await storage.getClientReportsByCompanyId(req.user.companyId);
+          for (const cr of companyReports.slice(0, 6)) {
+            clientReportContext.push({
+              title: cr.title,
+              description: cr.description ?? undefined,
+              studyType: cr.studyType ?? undefined,
+              industry: cr.industry ?? undefined,
+              verbatim1: cr.verbatim1 ?? undefined,
+              verbatim2: cr.verbatim2 ?? undefined,
+              topIdeaLabel: cr.topIdeaLabel ?? undefined,
+              topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
+              topIdeaInterest: cr.topIdeaInterest ?? undefined,
+            });
+          }
+        } catch { /* context remains empty */ }
+      }
+
+      // Fetch and summarise CSV data files attached to this company's reports
+      const csvDataContext: any[] = [];
+      if ((sources === "research" || sources === "combined") && req.user?.companyId) {
+        try {
+          const dataFiles = await storage.getDataFilesByCompanyId(req.user.companyId);
+
+          // Build report id→title map for context label
+          const companyReports = await storage.getClientReportsByCompanyId(req.user.companyId);
+          const reportIdToTitle = new Map(companyReports.map(r => [r.id, r.title]));
+
+          for (const df of dataFiles.slice(0, 6)) {
+            const summary = await fetchAndSummarizeCsv(
+              df.fileUrl,
+              df.filename,
+              reportIdToTitle.get(df.clientReportId) ?? "Client Report"
+            );
+            if (summary) csvDataContext.push(summary);
+          }
+        } catch { /* context remains empty */ }
+      }
+
+      const response = await processAIQuery(query, sources, studies, allowedIndustries, clientReportContext, csvDataContext);
       res.json(response);
     } catch (error: any) {
       console.error("AI query error:", error);

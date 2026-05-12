@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useRoute, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,10 @@ import {
   Zap,
   Paperclip,
   Target,
-  Lightbulb
+  Lightbulb,
+  Video,
+  Presentation,
+  FileSpreadsheet,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -311,6 +314,21 @@ export default function AdminCompanyDetail() {
   const [deleteCompanyOpen, setDeleteCompanyOpen] = useState(false);
   const [deletingCompany, setDeletingCompany] = useState(false);
 
+  // CSV data files per report
+  interface DataFile {
+    id: string;
+    clientReportId: string;
+    companyId: string;
+    filename: string;
+    fileUrl: string;
+    mimeType: string;
+    uploadedAt: string;
+  }
+  const [dataFilesByReport, setDataFilesByReport] = useState<Record<string, DataFile[]>>({});
+  const [uploadingCsvForReport, setUploadingCsvForReport] = useState<string | null>(null);
+  const [deletingCsvFileId, setDeletingCsvFileId] = useState<string | null>(null);
+  const csvFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
   // Activity tracking
   const [activitySummary, setActivitySummary] = useState<any>(null);
   const [activityEvents, setActivityEvents] = useState<any[]>([]);
@@ -388,6 +406,54 @@ export default function AdminCompanyDetail() {
     setActivityLoading(false);
   };
 
+  const fetchDataFilesForReport = useCallback(async (reportId: string) => {
+    try {
+      const res = await fetch(`/api/admin/client-reports/${reportId}/data-files`);
+      if (!res.ok) throw new Error("Failed to fetch data files");
+      const data = await res.json();
+      setDataFilesByReport(prev => ({ ...prev, [reportId]: data }));
+    } catch (err) {
+      console.error("Failed to fetch data files:", err);
+    }
+  }, []);
+
+  const handleCsvUpload = async (reportId: string, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingCsvForReport(reportId);
+    try {
+      const formData = new FormData();
+      for (let i = 0; i < files.length; i++) formData.append("files", files[i]);
+      const res = await fetch(`/api/admin/client-reports/${reportId}/data-files`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      await fetchDataFilesForReport(reportId);
+      toast({ title: "Files Uploaded", description: `${files.length} CSV file(s) attached to report` });
+    } catch (err) {
+      toast({ title: "Upload Failed", description: "Could not upload CSV files", variant: "destructive" });
+    } finally {
+      setUploadingCsvForReport(null);
+    }
+  };
+
+  const handleDeleteCsvFile = async (fileId: string, reportId: string) => {
+    setDeletingCsvFileId(fileId);
+    try {
+      const res = await fetch(`/api/admin/client-reports/data-files/${fileId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      setDataFilesByReport(prev => ({
+        ...prev,
+        [reportId]: (prev[reportId] ?? []).filter(f => f.id !== fileId),
+      }));
+      toast({ title: "File Deleted" });
+    } catch (err) {
+      toast({ title: "Error", description: "Failed to delete file", variant: "destructive" });
+    } finally {
+      setDeletingCsvFileId(null);
+    }
+  };
+
   const fetchAllData = async () => {
     setLoading(true);
     setError(null);
@@ -400,6 +466,13 @@ export default function AdminCompanyDetail() {
       fetchAllData();
     }
   }, [companyId]);
+
+  // Auto-load CSV data files for all reports once they're fetched
+  useEffect(() => {
+    if (reports.length > 0) {
+      reports.forEach(r => fetchDataFilesForReport(r.id));
+    }
+  }, [reports, fetchDataFilesForReport]);
 
   useEffect(() => {
     if (companyId) {
@@ -1405,142 +1478,150 @@ export default function AdminCompanyDetail() {
                   <p className="text-sm text-muted-foreground text-center py-4">No reports yet</p>
                 ) : (
                   <div className="space-y-3">
-                    {/* Hidden file input for attaching CSV to existing reports */}
-                    <input
-                      type="file"
-                      ref={attachCsvInputRef}
-                      accept=".csv"
-                      multiple
-                      className="hidden"
-                      onChange={async (e) => {
-                        if (!attachingCsvForReport) return;
-                        const files = Array.from(e.target.files || []);
-                        for (const f of files) {
-                          await handleAttachCsvToReport(attachingCsvForReport, f);
-                        }
-                        if (attachCsvInputRef.current) attachCsvInputRef.current.value = "";
-                      }}
-                    />
-                    {reports.map((report) => (
-                      <div
-                        key={report.id}
-                        className="rounded-lg border overflow-hidden"
-                        data-testid={`card-report-${report.id}`}
-                      >
-                        {/* Report header row */}
-                        <div className="flex items-center justify-between p-3">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1 flex-wrap">
-                              <h4 className="font-medium truncate">{report.title}</h4>
-                              {report.studyType && (
-                                <Badge variant="secondary" className="text-xs">
-                                  {formatStudyType(report.studyType)}
-                                </Badge>
-                              )}
-                              {report.status && (
-                                <Badge
-                                  variant="outline"
-                                  className={`text-xs ${report.status === "Completed" ? "bg-green-50 text-green-700 border-green-200" : ""}`}
-                                >
-                                  {report.status}
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              {report.description || "No description"}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1 ml-4 flex-shrink-0">
-                            {report.upsiideUrl && (
-                              <Button variant="ghost" size="icon" onClick={() => window.open(report.upsiideUrl!, "_blank")} title="Open Upsiide">
-                                <ExternalLink className="w-4 h-4" />
-                              </Button>
-                            )}
-                            {report.pdfUrl && (
-                              <Button variant="ghost" size="icon" onClick={() => window.open(report.pdfUrl!, "_blank")} title="Download PDF">
-                                <Download className="w-4 h-4" />
-                              </Button>
-                            )}
-                            <Button variant="ghost" size="icon" onClick={() => setLocation("/portal/test")} title="View studies">
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => { setReportToDelete(report); setDeleteReportOpen(true); }}
-                              title="Delete report"
-                            >
-                              <Trash2 className="w-4 h-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </div>
-
-                        {/* RAW DATA FILES (CSV) section */}
-                        <div className="border-t bg-muted/20 px-3 py-2">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <p className="text-xs font-medium flex items-center gap-1.5 text-muted-foreground">
-                              <FileText className="w-3.5 h-3.5" />
-                              RAW DATA FILES (CSV)
-                            </p>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-xs"
-                              disabled={attachingCsvForReport === report.id}
-                              onClick={() => {
-                                setAttachingCsvForReport(report.id);
-                                attachCsvInputRef.current?.click();
-                              }}
-                              data-testid={`button-attach-csv-${report.id}`}
-                            >
-                              {attachingCsvForReport === report.id ? (
-                                <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                              ) : (
-                                <Upload className="w-3 h-3 mr-1" />
-                              )}
-                              Attach CSV
-                            </Button>
-                          </div>
-                          {(!report.csvFiles || report.csvFiles.length === 0) ? (
-                            <p className="text-xs text-muted-foreground italic">
-                              No data files yet — attach CSV exports to power the AI Research Assistant.
-                            </p>
-                          ) : (
-                            <div className="space-y-1">
-                              {report.csvFiles.map((csv) => (
-                                <div key={csv.id} className="flex items-center justify-between p-1.5 rounded-md bg-background border gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <FileText className="w-3.5 h-3.5 text-primary flex-shrink-0" />
-                                    <a
-                                      href={csv.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-xs text-primary truncate hover:underline"
-                                      title={csv.fileName}
-                                    >
-                                      {csv.fileName}
-                                    </a>
-                                  </div>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-6 w-6 flex-shrink-0"
-                                    disabled={deletingCsvId === csv.id}
-                                    onClick={() => handleDeleteCsv(report.id, csv.id)}
-                                    data-testid={`button-delete-csv-${csv.id}`}
+                    {reports.map((report) => {
+                      const csvFiles = dataFilesByReport[report.id] ?? [];
+                      return (
+                        <div
+                          key={report.id}
+                          className="rounded-lg border overflow-hidden"
+                          data-testid={`card-report-${report.id}`}
+                        >
+                          {/* Report header row */}
+                          <div className="flex items-center justify-between p-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                <h4 className="font-medium truncate">{report.title}</h4>
+                                {report.studyType && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    {formatStudyType(report.studyType)}
+                                  </Badge>
+                                )}
+                                {report.status && (
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-xs ${report.status === "Completed" ? "bg-green-50 text-green-700 border-green-200" : ""}`}
                                   >
-                                    {deletingCsvId === csv.id
-                                      ? <Loader2 className="w-3 h-3 animate-spin" />
-                                      : <Trash2 className="w-3 h-3 text-destructive" />
-                                    }
-                                  </Button>
-                                </div>
-                              ))}
+                                    {report.status}
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {report.description || "No description"}
+                              </p>
                             </div>
-                          )}
+                            <div className="flex items-center gap-1 ml-4 flex-shrink-0">
+                              {report.upsiideUrl && (
+                                <Button variant="ghost" size="icon" onClick={() => window.open(report.upsiideUrl!, "_blank")} title="Open Upsiide">
+                                  <ExternalLink className="w-4 h-4" />
+                                </Button>
+                              )}
+                              {report.pdfUrl && (
+                                <Button variant="ghost" size="icon" onClick={() => window.open(report.pdfUrl!, "_blank")} title="Download PDF">
+                                  <Download className="w-4 h-4" />
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="icon" onClick={() => setLocation("/portal/test")} title="View studies">
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => { setReportToDelete(report); setDeleteReportOpen(true); }}
+                                title="Delete report"
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Report assets — always visible below each report */}
+                          <div className="border-t bg-muted/20 px-4 py-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                                <Paperclip className="w-3.5 h-3.5" />
+                                Report Assets
+                              </span>
+                              <div>
+                                <input
+                                  ref={el => { csvFileInputRefs.current[report.id] = el; }}
+                                  type="file"
+                                  accept=".csv,.xlsx,.xls,.pptx,.ppt,.pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.mov,.avi,.webm"
+                                  multiple
+                                  className="hidden"
+                                  data-testid={`input-asset-file-${report.id}`}
+                                  onChange={e => {
+                                    handleCsvUpload(report.id, e.target.files);
+                                    e.target.value = "";
+                                  }}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={uploadingCsvForReport === report.id}
+                                  onClick={() => {
+                                    if (!dataFilesByReport[report.id]) fetchDataFilesForReport(report.id);
+                                    csvFileInputRefs.current[report.id]?.click();
+                                  }}
+                                  data-testid={`button-upload-asset-${report.id}`}
+                                >
+                                  {uploadingCsvForReport === report.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                  ) : (
+                                    <Upload className="w-3.5 h-3.5 mr-1.5" />
+                                  )}
+                                  Attach Files
+                                </Button>
+                              </div>
+                            </div>
+
+                            {!dataFilesByReport[report.id] ? (
+                              <p className="text-xs text-muted-foreground italic">Attach CSV data, PPTX decks, PDFs, images, videos or infographics to power the AI Research Assistant.</p>
+                            ) : csvFiles.length === 0 ? (
+                              <p className="text-xs text-muted-foreground italic">No assets yet — attach files to enrich the AI Research Assistant with your study materials.</p>
+                            ) : (
+                              <div className="space-y-1.5">
+                                {csvFiles.map(file => {
+                                  const ext = file.filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+                                  const FileIcon = [".png",".jpg",".jpeg",".gif",".webp",".svg"].includes(ext) ? ImageIcon
+                                    : [".mp4",".mov",".avi",".webm"].includes(ext) ? Video
+                                    : [".pptx",".ppt"].includes(ext) ? Presentation
+                                    : [".xlsx",".xls",".csv"].includes(ext) ? FileSpreadsheet
+                                    : FileText;
+                                  return (
+                                    <div
+                                      key={file.id}
+                                      className="flex items-center justify-between gap-2 rounded-md bg-background px-3 py-2 text-sm"
+                                      data-testid={`row-asset-file-${file.id}`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <FileIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                                        <span className="truncate text-xs font-medium">{file.filename}</span>
+                                        <span className="text-xs text-muted-foreground shrink-0">
+                                          {new Date(file.uploadedAt).toLocaleDateString()}
+                                        </span>
+                                      </div>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled={deletingCsvFileId === file.id}
+                                        onClick={() => handleDeleteCsvFile(file.id, report.id)}
+                                        data-testid={`button-delete-asset-${file.id}`}
+                                      >
+                                        {deletingCsvFileId === file.id ? (
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                          <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                        )}
+                                      </Button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>

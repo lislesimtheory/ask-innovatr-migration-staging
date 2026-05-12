@@ -18,6 +18,9 @@ const SERIES_COLOR: Record<string, string> = {
   Launch: "#E8503A",
   Public: "#1A8FAD",
   "My Research": "#B8911A",
+  "Raw Data": "#0E7C6A",
+  "Client Report": "#7C3E8F",
+  "AI": "#5A6B7C",
 };
 
 type Source = "trends" | "research" | "combined";
@@ -53,7 +56,7 @@ interface Props {
 
 const SOURCE_OPTIONS: { value: Source; label: string; icon: any; desc: string }[] = [
   { value: "trends",   label: "Trend Library",  icon: BookOpen,     desc: "All IRL, Insights & Launch reports" },
-  { value: "research", label: "My Research",     icon: FlaskConical, desc: "Your linked studies & results" },
+  { value: "research", label: "My Research",     icon: FlaskConical, desc: "Your reports, raw study data & linked studies" },
   { value: "combined", label: "Combined",        icon: Layers,       desc: "Trend + research sources" },
 ];
 
@@ -90,15 +93,17 @@ function CitationCard({ c }: { c: AICitation }) {
       {open && (
         <div className="px-3 pb-3" style={{ borderTop: `1px solid ${N200}` }}>
           <p className="text-xs leading-relaxed mt-2" style={{ color: N500 }}>{c.excerpt}</p>
-          <a
-            href={c.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold"
-            style={{ color: VIO }}
-          >
-            View Full Report <ExternalLink className="w-3 h-3" />
-          </a>
+          {c.url ? (
+            <a
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold"
+              style={{ color: VIO }}
+            >
+              View Full Report <ExternalLink className="w-3 h-3" />
+            </a>
+          ) : null}
         </div>
       )}
     </div>

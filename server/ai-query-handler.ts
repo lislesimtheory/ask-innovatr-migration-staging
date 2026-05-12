@@ -1,4 +1,5 @@
 import { searchPDFs, PDF_CATALOG, type SearchResult } from "./pdf-library";
+import { downloadFile } from "./app-storage";
 
 export type AISource = "trends" | "research" | "combined";
 
@@ -36,11 +37,203 @@ export interface ResearchStudy {
   scores?: Record<string, number>;
 }
 
-function buildSummary(query: string, results: SearchResult[], studies: ResearchStudy[], sources: AISource): string {
+export interface ClientReportContext {
+  title: string;
+  description?: string;
+  studyType?: string;
+  industry?: string;
+  verbatim1?: string;
+  verbatim2?: string;
+  topIdeaLabel?: string;
+  topIdeaIdeaScore?: number | null;
+  topIdeaInterest?: number | null;
+}
+
+export interface CsvDataSummary {
+  filename: string;
+  reportTitle: string;
+  rowCount: number;
+  columns: string[];
+  numericStats: Record<string, { min: number; max: number; mean: number }>;
+  categoricalStats: Record<string, { topValues: Array<{ value: string; count: number }> }>;
+  /** For non-CSV assets: a short human-readable description of what was attached */
+  assetNote?: string;
+}
+
+/**
+ * Parse a CSV buffer into a compact summary object.
+ * Column headers, row count, numeric min/max/mean, and top-5 categorical values.
+ * Cap total summary to avoid oversizing the LLM context.
+ */
+export function parseCsvToSummary(csvText: string, filename: string, reportTitle: string): CsvDataSummary {
+  const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length === 0) {
+    return { filename, reportTitle, rowCount: 0, columns: [], numericStats: {}, categoricalStats: {} };
+  }
+
+  const headers = parseCSVLine(lines[0]);
+  const dataLines = lines.slice(1);
+  const rowCount = dataLines.length;
+
+  const columnData: Record<string, string[]> = {};
+  for (const h of headers) columnData[h] = [];
+
+  for (const line of dataLines.slice(0, 2000)) {
+    const cells = parseCSVLine(line);
+    headers.forEach((h, i) => {
+      if (cells[i] !== undefined) columnData[h].push(cells[i].trim());
+    });
+  }
+
+  const numericStats: Record<string, { min: number; max: number; mean: number }> = {};
+  const categoricalStats: Record<string, { topValues: Array<{ value: string; count: number }> }> = {};
+
+  // Cap to first 20 columns to avoid context explosion
+  const cappedHeaders = headers.slice(0, 20);
+  for (const col of cappedHeaders) {
+    const vals = columnData[col] ?? [];
+    const nums = vals.map(v => parseFloat(v)).filter(n => !isNaN(n) && isFinite(n));
+    const numericRatio = nums.length / Math.max(vals.filter(v => v !== "").length, 1);
+
+    if (numericRatio > 0.7 && nums.length > 0) {
+      const sorted = [...nums].sort((a, b) => a - b);
+      numericStats[col] = {
+        min: sorted[0],
+        max: sorted[sorted.length - 1],
+        mean: Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 100) / 100,
+      };
+    } else {
+      const freq: Record<string, number> = {};
+      for (const v of vals) {
+        if (v !== "") freq[v] = (freq[v] ?? 0) + 1;
+      }
+      const topValues = Object.entries(freq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([value, count]) => ({ value, count }));
+      if (topValues.length > 0) {
+        categoricalStats[col] = { topValues };
+      }
+    }
+  }
+
+  return { filename, reportTitle, rowCount, columns: cappedHeaders, numericStats, categoricalStats };
+}
+
+function parseCSVLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+/** Map a filename extension to a human-readable asset type label. */
+function assetTypeLabel(filename: string): string {
+  const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+  if ([".csv", ".xlsx", ".xls"].includes(ext)) return "data spreadsheet";
+  if ([".pptx", ".ppt"].includes(ext)) return "presentation deck";
+  if (ext === ".pdf") return "PDF document";
+  if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(ext)) return "image";
+  if ([".mp4", ".mov", ".avi", ".webm"].includes(ext)) return "video";
+  return "supporting file";
+}
+
+/**
+ * Fetch a report asset file and return a summary suitable for AI context.
+ * CSV/spreadsheet files are parsed for statistics; all other types get a
+ * metadata-only note so the model knows they exist without reading binary data.
+ * Returns null if the file cannot be fetched.
+ */
+export async function fetchAndSummarizeCsv(
+  fileUrl: string,
+  filename: string,
+  reportTitle: string
+): Promise<CsvDataSummary | null> {
+  const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+  const isTabular = [".csv", ".xlsx", ".xls"].includes(ext);
+
+  // Non-tabular assets: return a metadata note without fetching binary content
+  if (!isTabular) {
+    return {
+      filename,
+      reportTitle,
+      rowCount: 0,
+      columns: [],
+      numericStats: {},
+      categoricalStats: {},
+      assetNote: `${assetTypeLabel(filename)} attached to "${reportTitle}"`,
+    };
+  }
+
+  try {
+    const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
+    const buffer = await downloadFile(storagePath);
+    if (!buffer) return null;
+    const text = buffer.toString("utf-8");
+    return parseCsvToSummary(text, filename, reportTitle);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build a short text representation of CSV summaries for the LLM context.
+ * This is entirely internal — never sent to the client.
+ */
+export function formatCsvSummariesForContext(summaries: CsvDataSummary[]): string {
+  if (summaries.length === 0) return "";
+  const parts = summaries.map(s => {
+    // Non-tabular supporting asset — emit a simple note so the model knows it exists
+    if (s.assetNote) {
+      return `[SUPPORTING MATERIAL] ${s.assetNote}`;
+    }
+    const lines: string[] = [
+      `[RAW DATA] File: ${s.filename} | Report: ${s.reportTitle} | Rows: ${s.rowCount} | Columns: ${s.columns.join(", ")}`,
+    ];
+    const numericCols = Object.entries(s.numericStats).slice(0, 8);
+    if (numericCols.length > 0) {
+      lines.push("Numeric columns: " + numericCols.map(([col, st]) =>
+        `${col}(min=${st.min}, max=${st.max}, mean=${st.mean})`
+      ).join("; "));
+    }
+    const catCols = Object.entries(s.categoricalStats).slice(0, 8);
+    if (catCols.length > 0) {
+      lines.push("Categorical columns: " + catCols.map(([col, st]) =>
+        `${col}[${st.topValues.map(v => `${v.value}:${v.count}`).join(",")}]`
+      ).join("; "));
+    }
+    return lines.join(" | ");
+  });
+  return parts.join("\n");
+}
+
+function buildSummary(
+  query: string,
+  results: SearchResult[],
+  studies: ResearchStudy[],
+  sources: AISource,
+  clientReports: ClientReportContext[],
+  csvSummaries: CsvDataSummary[]
+): string {
   const hasTrends = results.length > 0;
   const hasResearch = studies.length > 0;
+  const hasClientReports = clientReports.length > 0;
+  const hasCsvData = csvSummaries.length > 0;
 
-  if (!hasTrends && !hasResearch) {
+  if (!hasTrends && !hasResearch && !hasClientReports && !hasCsvData) {
     return `No directly matching insights found for "${query}". Try broadening your query or selecting a different source.`;
   }
 
@@ -48,17 +241,29 @@ function buildSummary(query: string, results: SearchResult[], studies: ResearchS
   const topSeries = results[0]?.entry.series ?? "";
   const queryShort = query.length > 60 ? query.slice(0, 60) + "…" : query;
 
+  if (hasCsvData || hasClientReports) {
+    const csvNote = hasCsvData
+      ? ` Cross-referenced against ${csvSummaries.length} raw data file${csvSummaries.length > 1 ? "s" : ""} from your studies.`
+      : "";
+    const trendNote = hasTrends
+      ? ` Validated against ${results.length} Innovatr trend report${results.length > 1 ? "s" : ""}.`
+      : "";
+    const reportNote = hasClientReports
+      ? `Drawing on ${clientReports.length} client report${clientReports.length > 1 ? "s" : ""} specific to your company.`
+      : "";
+    return `${reportNote}${csvNote}${trendNote} The analysis below synthesises proprietary respondent-level data, strategic conclusions from your PDF reports, and broader market trend signals — all contextualised around "${queryShort}".`;
+  }
+
   if (sources === "trends" || (sources === "combined" && hasTrends)) {
     const seriesCount = Array.from(new Set(results.map(r => r.entry.series))).length;
     const reportWord = results.length === 1 ? "report" : "reports";
-    const seriesWord = seriesCount === 1 ? "series" : "series";
 
     const leadSentence = topTitle
       ? `Across ${results.length} ${reportWord} — led by our ${topSeries} report "${topTitle}" — the evidence around "${queryShort}" points to a consistent consumer tension.`
       : `The ${results.length} most relevant trend ${reportWord} surface a consistent pattern around "${queryShort}".`;
 
     const midSentence = results.length >= 3
-      ? `Insights from our ${topSeries} and ${results[1].entry.series} ${seriesWord} converge on emerging shifts in consumer expectations and brand response.`
+      ? `Insights from our ${topSeries} and ${results[1].entry.series} series converge on emerging shifts in consumer expectations and brand response.`
       : `The evidence highlights a meaningful opportunity for brands willing to act with clarity and intent.`;
 
     const closeSentence =
@@ -70,18 +275,80 @@ function buildSummary(query: string, results: SearchResult[], studies: ResearchS
   }
 
   if (sources === "research") {
-    if (studies.length === 0) return `No linked research studies found. Ensure your studies are connected in the portal.`;
+    if (studies.length === 0 && !hasClientReports) return `No linked research studies found. Ensure your studies are connected in the portal.`;
     const studyList = studies.slice(0, 2).map(s => `"${s.title}"`).join(" and ");
-    return `Based on ${studies.length} linked research ${studies.length === 1 ? "study" : "studies"} — including ${studyList} — here are the key signals relevant to "${queryShort}". The data reflects actual consumer responses from your category and target segments.`;
+    return `Based on ${studies.length} linked research ${studies.length === 1 ? "study" : "studies"}${studyList ? ` — including ${studyList}` : ""} — here are the key signals relevant to "${queryShort}". The data reflects actual consumer responses from your category and target segments.`;
   }
 
   return `A combined analysis of Innovatr trend reports and your linked research surfaces strong signals around "${queryShort}". The pattern is consistent across proprietary trend data and your own consumer studies.`;
 }
 
-function extractFindings(results: SearchResult[], studies: ResearchStudy[]): AIFinding[] {
+function extractFindings(
+  results: SearchResult[],
+  studies: ResearchStudy[],
+  clientReports: ClientReportContext[],
+  csvSummaries: CsvDataSummary[]
+): AIFinding[] {
   const findings: AIFinding[] = [];
 
-  for (const result of results.slice(0, 5)) {
+  // 1. Raw data / supporting asset findings — filenames are never surfaced to members
+  for (const csv of csvSummaries.slice(0, 3)) {
+    // Non-tabular asset (image, video, PPTX, PDF, infographic): note its presence
+    if (csv.assetNote) {
+      findings.push({
+        text: `Supporting material: ${csv.assetNote} — this asset provides additional visual or presentation context for the research conclusions.`,
+        sourceTitle: csv.reportTitle,
+        series: "Raw Data",
+      });
+      continue;
+    }
+
+    const numericCols = Object.entries(csv.numericStats).slice(0, 2);
+    const catCols = Object.entries(csv.categoricalStats).slice(0, 2);
+
+    if (numericCols.length > 0) {
+      const [col, st] = numericCols[0];
+      findings.push({
+        text: `Raw study data from "${csv.reportTitle}": "${col}" scores range from ${st.min} to ${st.max} with a mean of ${st.mean} across ${csv.rowCount} respondents — indicating ${st.mean >= 70 ? "strong positive consumer response" : st.mean >= 50 ? "moderate consumer engagement" : "areas requiring strategic attention"}.`,
+        sourceTitle: csv.reportTitle,
+        series: "Raw Data",
+      });
+    } else if (catCols.length > 0) {
+      const [col, st] = catCols[0];
+      const top = st.topValues[0];
+      findings.push({
+        text: `Respondent-level data from "${csv.reportTitle}" (${csv.rowCount} records): The most frequent response for "${col}" is "${top.value}" (${top.count} occurrences), pointing to a dominant consumer preference worth building strategy around.`,
+        sourceTitle: csv.reportTitle,
+        series: "Raw Data",
+      });
+    }
+  }
+
+  // 2. Client PDF report findings
+  for (const cr of clientReports.slice(0, 2)) {
+    if (cr.topIdeaLabel && cr.topIdeaIdeaScore != null) {
+      findings.push({
+        text: `${cr.title}: The top-performing concept "${cr.topIdeaLabel}" achieved an IDEA score of ${cr.topIdeaIdeaScore}${cr.topIdeaInterest != null ? ` with ${cr.topIdeaInterest}% consumer interest` : ""} — ${cr.topIdeaIdeaScore >= 70 ? "a strong validation signal" : "a result pointing to refinement opportunities"}.`,
+        sourceTitle: cr.title,
+        series: "Client Report",
+      });
+    } else if (cr.verbatim1) {
+      findings.push({
+        text: `Consumer verbatim from ${cr.title}: "${cr.verbatim1}"`,
+        sourceTitle: cr.title,
+        series: "Client Report",
+      });
+    } else if (cr.description) {
+      findings.push({
+        text: cr.description.slice(0, 200),
+        sourceTitle: cr.title,
+        series: "Client Report",
+      });
+    }
+  }
+
+  // 3. Trend library findings
+  for (const result of results.slice(0, 4)) {
     const sentences = result.excerpt
       .split(/(?<=[.!?])\s+/)
       .filter(s => s.length > 40 && s.length < 250);
@@ -96,6 +363,7 @@ function extractFindings(results: SearchResult[], studies: ResearchStudy[]): AIF
     }
   }
 
+  // 4. Linked studies
   for (const study of studies.slice(0, 2)) {
     const scores = study.scores ? Object.entries(study.scores) : [];
     if (scores.length > 0) {
@@ -117,9 +385,26 @@ function extractFindings(results: SearchResult[], studies: ResearchStudy[]): AIF
   return findings.slice(0, 6);
 }
 
-function buildRecommendations(query: string, results: SearchResult[], studies: ResearchStudy[]): string[] {
+function buildRecommendations(
+  query: string,
+  results: SearchResult[],
+  studies: ResearchStudy[],
+  clientReports: ClientReportContext[],
+  csvSummaries: CsvDataSummary[]
+): string[] {
   const recs: string[] = [];
   const q = query.toLowerCase();
+
+  if (csvSummaries.length > 0) {
+    recs.push(`The raw respondent data across ${csvSummaries.reduce((a, s) => a + s.rowCount, 0)} survey responses provides a statistically grounded baseline — prioritise hypotheses that align with the dominant patterns in your data files before exploring new research directions.`);
+  }
+
+  if (clientReports.length > 0) {
+    const topReport = clientReports[0];
+    if (topReport.topIdeaLabel) {
+      recs.push(`Your "${topReport.topIdeaLabel}" concept has the strongest existing validation — use it as the strategic anchor when evaluating adjacent opportunities.`);
+    }
+  }
 
   if (q.includes("position") || q.includes("brand")) {
     recs.push("Anchor your positioning on a clear, singular value — consumers increasingly reward brands that stand for one thing done brilliantly.");
@@ -164,24 +449,77 @@ export async function processAIQuery(
   sources: AISource,
   studies: ResearchStudy[] = [],
   /** Industry groups allowed for this client. null = no restriction. */
-  allowedIndustries: string[] | null = null
+  allowedIndustries: string[] | null = null,
+  /** Strategic context from the company's client PDF reports. */
+  clientReportContext: ClientReportContext[] = [],
+  /** Summarised CSV respondent data files — never sent to the client. */
+  csvDataContext: CsvDataSummary[] = []
 ): Promise<AIQueryResponse> {
   const trendResults = (sources === "trends" || sources === "combined")
     ? await searchPDFs(query, "trends", 8, allowedIndustries)
     : [];
 
-  const summary = buildSummary(query, trendResults, studies, sources);
-  const findings = extractFindings(trendResults, studies);
-  const recommendations = buildRecommendations(query, trendResults, studies);
+  const summary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
+  const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
+  const recommendations = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
 
-  const citations: AICitation[] = trendResults.slice(0, 5).map(r => ({
-    id: r.entry.id,
-    title: r.entry.title,
-    series: r.entry.series,
-    excerpt: r.excerpt.slice(0, 320) + (r.excerpt.length > 320 ? "…" : ""),
-    url: r.entry.url,
-    score: Math.round(r.score * 100),
-  }));
+  // Build citations from all four source layers with explicit series labels
+  const citations: AICitation[] = [];
+
+  // Layer 1: Raw data / supporting assets (no filename, no URL — admin-internal only)
+  for (const asset of csvDataContext.slice(0, 2)) {
+    const excerpt = asset.assetNote
+      ? `Supporting material: ${asset.assetNote}`
+      : `Respondent-level study data: ${asset.rowCount} records across ${asset.columns.length} columns. Dominant patterns drawn from raw consumer responses.`;
+    citations.push({
+      id: `asset-${asset.reportTitle.replace(/\s+/g, "-").toLowerCase()}`,
+      title: asset.reportTitle,
+      series: "Raw Data",
+      excerpt,
+      url: "",
+      score: 95,
+    });
+  }
+
+  // Layer 2: Client PDF reports
+  for (const cr of clientReportContext.slice(0, 2)) {
+    const excerpt = cr.description
+      ? cr.description.slice(0, 280) + (cr.description.length > 280 ? "…" : "")
+      : `${cr.studyType ?? "Research"} report: ${cr.industry ?? "category"} study.`;
+    citations.push({
+      id: `cr-${cr.title.replace(/\s+/g, "-").toLowerCase()}`,
+      title: cr.title,
+      series: "Client Report",
+      excerpt,
+      url: "",
+      score: 90,
+    });
+  }
+
+  // Layer 3: Trend library results
+  for (const r of trendResults.slice(0, 4)) {
+    citations.push({
+      id: r.entry.id,
+      title: r.entry.title,
+      series: r.entry.series,
+      excerpt: r.excerpt.slice(0, 320) + (r.excerpt.length > 320 ? "…" : ""),
+      url: r.entry.url,
+      score: Math.round(r.score * 100),
+    });
+  }
+
+  // Layer 4: AI general knowledge — always present to make model contribution explicit
+  const hasProprietary = csvDataContext.length > 0 || clientReportContext.length > 0 || trendResults.length > 0 || studies.length > 0;
+  citations.push({
+    id: "llm-general",
+    title: "AI Synthesis",
+    series: "AI",
+    excerpt: hasProprietary
+      ? "The AI model synthesised the sources above and applied general market research knowledge to generate the summary, findings, and recommendations."
+      : "This response draws on the AI model's general training knowledge. No proprietary Innovatr sources were matched for this query — consider broadening your question or adding your research studies.",
+    url: "",
+    score: hasProprietary ? 50 : 60,
+  });
 
   const totalSections = trendResults.reduce(() => 1, 0) * 12;
 
@@ -192,7 +530,7 @@ export async function processAIQuery(
     findings,
     citations,
     recommendations,
-    reportsAnalysed: trendResults.length + studies.length,
+    reportsAnalysed: trendResults.length + studies.length + clientReportContext.length + csvDataContext.length,
     sectionsReviewed: Math.max(totalSections, trendResults.length * 8),
   };
 }
