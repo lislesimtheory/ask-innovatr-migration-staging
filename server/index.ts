@@ -667,4 +667,24 @@ app.use((req, res, next) => {
   setTimeout(runDailyDigest, msUntilFirst4pm);
   const firstDigest = new Date(Date.now() + msUntilFirst4pm);
   log(`Daily digest scheduler started (4pm weekdays, next: ${firstDigest.toLocaleString()})`);
+
+  // Expired session cleanup — runs once per day alongside the digest.
+  // Deletes any session row where expiresAt <= now. Active sessions are
+  // never touched because their expiresAt is rolled forward on each visit.
+  async function runExpiredSessionCleanup() {
+    try {
+      const deleted = await storage.deleteExpiredSessions();
+      if (deleted > 0) {
+        log(`Expired session cleanup: removed ${deleted} expired session(s).`);
+      }
+    } catch (err) {
+      console.error("Expired session cleanup failed:", err);
+    }
+    // Re-schedule for the next 4 pm window (shares the same helper)
+    setTimeout(runExpiredSessionCleanup, getMillisecondsUntilNext4pm());
+  }
+
+  // Run once immediately on startup to clear any stale rows, then schedule daily.
+  runExpiredSessionCleanup();
+  log(`Expired session cleanup scheduled (runs daily at 4pm alongside digest).`);
 })();

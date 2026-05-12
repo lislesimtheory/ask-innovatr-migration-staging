@@ -209,6 +209,7 @@ export interface IStorage {
   updateSession(id: string, updates: Partial<Session>): Promise<void>;
   deleteSession(id: string): Promise<void>;
   deleteUserSessions(userId: string): Promise<void>;
+  deleteExpiredSessions(): Promise<number>;
   
   createCreditLedgerEntry(entry: InsertCreditLedger): Promise<CreditLedgerEntry>;
   getCreditLedgerByCompanyId(companyId: string): Promise<CreditLedgerEntry[]>;
@@ -1805,6 +1806,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUserSessions(userId: string): Promise<void> {
     await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  async deleteExpiredSessions(): Promise<number> {
+    const result = await db.delete(sessions).where(lte(sessions.expiresAt, new Date()));
+    return (result as any).rowCount ?? 0;
   }
 
   async createCreditLedgerEntry(entry: InsertCreditLedger): Promise<CreditLedgerEntry> {
