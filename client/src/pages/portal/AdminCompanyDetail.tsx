@@ -1504,6 +1504,18 @@ export default function AdminCompanyDetail() {
                                     {report.status}
                                   </Badge>
                                 )}
+                                {dataFilesByReport[report.id] !== undefined && (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-xs flex items-center gap-1"
+                                    data-testid={`badge-file-count-${report.id}`}
+                                  >
+                                    <FileSpreadsheet className="w-3 h-3" />
+                                    {csvFiles.length === 0
+                                      ? "No files"
+                                      : `${csvFiles.length} ${csvFiles.length === 1 ? "file" : "files"}`}
+                                  </Badge>
+                                )}
                               </div>
                               <p className="text-xs text-muted-foreground">
                                 {report.description || "No description"}
