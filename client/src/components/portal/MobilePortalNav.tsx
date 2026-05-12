@@ -23,7 +23,7 @@ function MobileNavBtn({ icon, label, isActive, onClick, testId }: {
         />
       )}
       <span style={{ color: isActive ? CORAL : "rgba(255,255,255,0.45)" }}>{icon}</span>
-      <span className="text-[10px] font-medium">{label}</span>
+      <span className="text-[10px] font-medium" style={{ fontFamily: "'Roboto', sans-serif", letterSpacing: "0.02em" }}>{label}</span>
     </button>
   );
 }

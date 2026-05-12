@@ -470,7 +470,7 @@ export default function AdminClientReports() {
           <Button 
             size="sm" 
             onClick={openNewReportDialog}
-            style={{ backgroundColor: '#0033A0' }}
+            style={{ backgroundColor: '#3F34C6' }}
             className="rounded-full"
             data-testid="button-new-report"
           >
@@ -999,7 +999,7 @@ export default function AdminClientReports() {
             <Button 
               onClick={handleSubmit}
               disabled={uploading}
-              style={{ backgroundColor: '#0033A0' }}
+              style={{ backgroundColor: '#3F34C6' }}
               data-testid="button-save-report"
             >
               {uploading ? (

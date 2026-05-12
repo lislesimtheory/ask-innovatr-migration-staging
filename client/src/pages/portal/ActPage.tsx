@@ -17,8 +17,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3A2FBF";
-const VIO_LT   = "#EAE8FF";
+const VIO      = "#3F34C6";
+const VIO_LT   = "#ECEAFF";
 const CORAL    = "#E8503A";
 const CORAL_LT = "#FDECEA";
 const N200     = "#EBEBEB";
@@ -33,9 +33,9 @@ const ACT_COLOR = CORAL;
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid #EBEBEB`,
-  borderRadius: 12,
-  boxShadow: "0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)",
+  border: `1px solid rgba(63,52,198,0.08)`,
+  borderRadius: 20,
+  boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
 const ACT_TAB_VALUES = ["gaps", "nextsteps", "planning"] as const;
@@ -222,12 +222,20 @@ export default function ActPage() {
     <PortalLayout>
       <div className="portal-workspace">
             {/* In-page header */}
-            <div className="portal-page-header">
-              <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Act" }]} />
-              <h1 className="font-serif text-3xl leading-tight" style={{ color: VDK }}>What should we do next?</h1>
-              <p className="mt-2 max-w-none text-sm leading-relaxed" style={{ color: N500 }}>
-                Use Act after evidence exists, when you need gaps, recommendations, and planning prompts for the next move.
-              </p>
+            <div
+              className="flex flex-col gap-4 px-4 sm:px-8 py-5 sm:py-7"
+              style={{ background: "linear-gradient(135deg, #3A1208 0%, #7A1E10 50%, #E8503A 100%)" }}
+            >
+              <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Act" }]} textColor="rgba(255,255,255,0.55)" />
+              <div>
+                <div className="text-[11px] font-bold tracking-widest uppercase mb-2" style={{ color: "#FF8C6B" }}>
+                  Phase 03 · Act
+                </div>
+                <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">What should we do next?</h1>
+                <p className="mt-2 max-w-lg text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.62)" }}>
+                  Use Act after evidence exists, when you need gaps, recommendations, and planning prompts for the next move.
+                </p>
+              </div>
             </div>
 
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
@@ -243,7 +251,7 @@ export default function ActPage() {
                     <span className="text-[11px] font-bold tracking-widest uppercase" style={{ color: CORAL }}>Strategic Gaps</span>
                     <span className="text-sm" style={{ color: N500 }}>{gaps.length} identified</span>
                   </div>
-                  <div style={{ ...CARD, overflow: "hidden", padding: 0, marginBottom: 20 }}>
+                  <div className="portal-card overflow-hidden mb-5">
                     {gaps.map((gap, i) => (
                       <div
                         key={gap.id}
@@ -276,7 +284,7 @@ export default function ActPage() {
                   </div>
 
                   <div className="text-[11px] font-bold tracking-widest uppercase mb-3" style={{ color: CORAL }}>Research Coverage</div>
-                  <div style={{ ...CARD, overflow: "hidden", padding: 0 }}>
+                  <div className="portal-card overflow-hidden">
                     {coverageItems.length === 0 ? (
                       <div className="px-5 py-4 text-xs" style={{ color: N500 }}>
                         No persisted portfolio coverage yet.
@@ -421,7 +429,7 @@ export default function ActPage() {
 
                 {/* Left: full chat panel */}
                 <div className="flex-1 min-w-0">
-                  <div style={{ ...CARD, overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 540 }}>
+                  <div className="portal-card overflow-hidden flex flex-col" style={{ minHeight: 540 }}>
                     {/* Header */}
                     <div className="px-5 py-4 flex items-center justify-between flex-shrink-0" style={{ borderBottom: `1px solid ${N200}` }}>
                       <div className="flex items-center gap-3">
@@ -581,7 +589,7 @@ export default function ActPage() {
                   {/* ── Tailored Consult Offer ── */}
                   <div className="rounded-2xl overflow-hidden" style={{ border: `1.5px solid #D4B896` }}>
                     {/* Offer header */}
-                    <div className="px-5 py-3 flex items-center gap-2" style={{ background: "linear-gradient(135deg, #2A1F6B 0%, #3A2FBF 100%)" }}>
+                    <div className="px-5 py-3 flex items-center gap-2" style={{ background: "linear-gradient(135deg, #1A1640 0%, #3F34C6 100%)" }}>
                       <Gift className="w-4 h-4 text-white opacity-80" />
                       <div className="flex-1">
                         <div className="text-xs font-bold text-white">Tailored Consult Offer</div>

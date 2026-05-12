@@ -89,20 +89,36 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
   };
 
   return (
-    <Card data-testid="card-company-credits">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2" data-testid="text-company-credits-title">
-              <Building2 className="w-5 h-5 text-primary" />
-              {company.name} Credit Pool
-            </CardTitle>
-            <CardDescription data-testid="text-company-credits-description">
-              Shared credits for your team
-            </CardDescription>
+    <div
+      className="rounded-2xl overflow-hidden"
+      style={{
+        background: "#ffffff",
+        border: "1px solid rgba(63,52,198,0.09)",
+        boxShadow: "0 4px 18px rgba(63,52,198,0.08), 0 1px 4px rgba(0,0,0,0.04)",
+      }}
+      data-testid="card-company-credits"
+    >
+      <div
+        className="px-6 py-4 flex items-center justify-between"
+        style={{ background: "linear-gradient(135deg, rgba(63,52,198,0.06) 0%, rgba(63,52,198,0.02) 100%)", borderBottom: "1px solid rgba(63,52,198,0.08)" }}
+      >
+        <div>
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#3F34C6" }}>
+            Company Account
           </div>
-          <Badge 
-            variant="secondary" 
+          <div className="font-serif text-xl font-medium leading-tight" style={{ color: "#1E1B3A" }} data-testid="text-company-credits-title">
+            {company.name} Credit Pool
+          </div>
+          <div className="text-xs mt-0.5" style={{ color: "#8A7260" }} data-testid="text-company-credits-description">
+            Shared credits for your team
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)", border: "1px solid rgba(63,52,198,0.12)" }}>
+            <Building2 className="w-5 h-5" style={{ color: "#3F34C6" }} />
+          </div>
+          <Badge
+            variant="secondary"
             className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
             data-testid="badge-company-tier"
           >
@@ -110,55 +126,71 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
             {company.tier}
           </Badge>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
+      </div>
+      <div className="px-6 py-5 space-y-5">
         {(company.basicCreditsTotal > 0 || company.proCreditsTotal > 0) ? (
           <>
             {company.basicCreditsTotal > 0 && (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-blue-500" />
+                  <span className="text-sm font-medium flex items-center gap-2" style={{ color: "#1E1B3A" }}>
+                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)" }}>
+                      <Zap className="w-3.5 h-3.5" style={{ color: "#3F34C6" }} />
+                    </span>
                     Test24 Basic
                   </span>
-                  <span className="text-sm text-muted-foreground" data-testid="text-basic-credits-remaining">
-                    {basicRemaining} of {company.basicCreditsTotal} remaining
+                  <span className="text-sm font-semibold" style={{ color: "#3F34C6" }} data-testid="text-basic-credits-remaining">
+                    {basicRemaining} <span className="font-normal text-xs" style={{ color: "#8A7260" }}>of {company.basicCreditsTotal}</span>
                   </span>
                 </div>
-                <Progress value={basicPercentage} className="h-2" data-testid="progress-basic-credits" />
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${basicPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #5B6CFF)" }}
+                    data-testid="progress-basic-credits"
+                  />
+                </div>
               </div>
             )}
 
             {company.proCreditsTotal > 0 && (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-purple-500" />
+                  <span className="text-sm font-medium flex items-center gap-2" style={{ color: "#1E1B3A" }}>
+                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)" }}>
+                      <Crown className="w-3.5 h-3.5" style={{ color: "#3F34C6" }} />
+                    </span>
                     Test24 Pro
                   </span>
-                  <span className="text-sm text-muted-foreground" data-testid="text-pro-credits-remaining">
-                    {proRemaining} of {company.proCreditsTotal} remaining
+                  <span className="text-sm font-semibold" style={{ color: "#3F34C6" }} data-testid="text-pro-credits-remaining">
+                    {proRemaining} <span className="font-normal text-xs" style={{ color: "#8A7260" }}>of {company.proCreditsTotal}</span>
                   </span>
                 </div>
-                <Progress value={proPercentage} className="h-2" data-testid="progress-pro-credits" />
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${proPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #8B5CF6)" }}
+                    data-testid="progress-pro-credits"
+                  />
+                </div>
               </div>
             )}
 
-            {company.contractEnd && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2 border-t">
-                <Clock className="w-4 h-4" />
-                <span data-testid="text-contract-end">Contract ends: {formatDate(company.contractEnd)}</span>
-              </div>
-            )}
           </>
         ) : (
-          <div className="text-center py-4 text-muted-foreground">
+          <div className="text-center py-4" style={{ color: "#8A7260" }}>
             <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
             <p className="text-sm">Your company has access to Scale-tier reports.</p>
             <p className="text-xs mt-1">Credits are managed by {company.name}.</p>
           </div>
         )}
-      </CardContent>
-    </Card>
+        {company.contractEnd && (
+          <div className="flex items-center gap-2 text-xs mt-4 pt-4" style={{ borderTop: "1px solid rgba(63,52,198,0.08)", color: "#8A7260" }}>
+            <Clock className="w-3.5 h-3.5" />
+            <span data-testid="text-contract-end">Contract ends: {formatDate(company.contractEnd)}</span>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

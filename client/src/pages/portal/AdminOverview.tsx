@@ -189,26 +189,31 @@ export default function AdminOverview() {
     iconBgColor?: string;
     iconColor?: string;
   }) => (
-    <Card className="hover-elevate">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-muted-foreground mb-1 truncate">{label}</p>
-            {loading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : (
-              <p className="text-2xl font-bold tracking-tight">{value}</p>
-            )}
-            {subLabel && !loading && (
-              <p className="text-xs text-muted-foreground mt-1">{subLabel}</p>
-            )}
-          </div>
-          <div className={`w-11 h-11 rounded-lg ${iconBgColor} flex items-center justify-center flex-shrink-0`}>
-            <Icon className={`w-5 h-5 ${iconColor}`} />
-          </div>
+    <div
+      className="hover-elevate rounded-xl p-4"
+      style={{
+        background: "#ffffff",
+        border: "1px solid rgba(63,52,198,0.08)",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)",
+      }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] font-bold tracking-wider uppercase mb-2 truncate" style={{ color: "#8A7260" }}>{label}</p>
+          {loading ? (
+            <Skeleton className="h-9 w-20" />
+          ) : (
+            <p className="font-serif text-3xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{value}</p>
+          )}
+          {subLabel && !loading && (
+            <p className="text-xs mt-1.5" style={{ color: "#8A7260" }}>{subLabel}</p>
+          )}
         </div>
-      </CardContent>
-    </Card>
+        <div className={`w-11 h-11 rounded-xl ${iconBgColor} flex items-center justify-center flex-shrink-0`}>
+          <Icon className={`w-5 h-5 ${iconColor}`} />
+        </div>
+      </div>
+    </div>
   );
 
   const getStatusBadge = (status: string) => {
@@ -234,8 +239,9 @@ export default function AdminOverview() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-serif font-bold mb-1">Control Room</h2>
-          <p className="text-muted-foreground">
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-1.5" style={{ color: "#3F34C6" }}>Admin · Overview</div>
+          <h2 className="font-serif text-2xl leading-tight mb-1" style={{ color: "#1E1B3A" }}>Control Room</h2>
+          <p className="text-sm" style={{ color: "#8A7260" }}>
             System overview
             {lastUpdated && (
               <span className="ml-2 text-xs">
@@ -292,7 +298,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Users</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.metrics.totalUsers || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.metrics.totalUsers || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">+{analytics?.metrics.newUsersInPeriod ?? analytics?.metrics.newUsersThisMonth ?? 0} in {periodLabel.toLowerCase()}</p>}
@@ -305,7 +311,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Companies</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.metrics.totalCompanies || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.metrics.totalCompanies || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">+{analytics?.metrics.newCompaniesInPeriod ?? analytics?.metrics.newCompaniesThisMonth ?? 0} in {periodLabel.toLowerCase()}</p>}
@@ -318,7 +324,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Active Studies</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.metrics.activeStudies || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.metrics.activeStudies || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">In progress now</p>}
@@ -331,7 +337,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Reports</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.metrics.reportsPublished || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.metrics.reportsPublished || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">{analytics?.metrics.freeReportsCount || 0} free</p>}
@@ -344,7 +350,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Credits Available</p>
-                    {loading ? <Skeleton className="h-6 w-16" /> : <p className="text-xl font-bold">{analytics?.metrics.creditsRemaining.basic || 0} / {analytics?.metrics.creditsRemaining.pro || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-16" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.metrics.creditsRemaining.basic || 0} / {analytics?.metrics.creditsRemaining.pro || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">Basic / Pro</p>}
@@ -369,7 +375,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Views</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.reportEngagement?.totalViews || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.reportEngagement?.totalViews || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">{analytics?.reportEngagement?.allTimeViews || 0} all time</p>}
@@ -382,7 +388,7 @@ export default function AdminOverview() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Downloads</p>
-                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.reportEngagement?.totalDownloads || 0}</p>}
+                    {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.reportEngagement?.totalDownloads || 0}</p>}
                   </div>
                 </div>
                 {!loading && <p className="text-xs text-muted-foreground pl-10">{analytics?.reportEngagement?.allTimeDownloads || 0} all time</p>}
@@ -427,7 +433,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Logins</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.loginsThisMonth || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.loginsThisMonth || 0}</p>}
                 </div>
               </div>
             </div>
@@ -439,7 +445,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Active Users</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.activeUsersThisMonth || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.activeUsersThisMonth || 0}</p>}
                 </div>
               </div>
             </div>
@@ -451,7 +457,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Failed Logins</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.loginFailuresThisMonth || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.loginFailuresThisMonth || 0}</p>}
                 </div>
               </div>
             </div>
@@ -463,7 +469,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Reset Requests</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.passwordResetRequestsThisMonth || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.passwordResetRequestsThisMonth || 0}</p>}
                 </div>
               </div>
             </div>
@@ -475,7 +481,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Resets Done</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.passwordResetCompletionsThisMonth || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.passwordResetCompletionsThisMonth || 0}</p>}
                 </div>
               </div>
             </div>
@@ -487,7 +493,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Never Logged In</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.usersNeverLoggedIn || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.usersNeverLoggedIn || 0}</p>}
                 </div>
               </div>
             </div>
@@ -499,7 +505,7 @@ export default function AdminOverview() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Inactive 30d</p>
-                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="text-xl font-bold">{analytics?.authActivity?.usersInactive30Days || 0}</p>}
+                  {loading ? <Skeleton className="h-6 w-12" /> : <p className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{analytics?.authActivity?.usersInactive30Days || 0}</p>}
                 </div>
               </div>
             </div>
@@ -528,23 +534,23 @@ export default function AdminOverview() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-3 gap-3">
-            <div className="text-center p-3 border rounded-lg" data-testid="stat-total-research">
-              <p className="text-2xl font-bold">
+            <div className="text-center p-3 rounded-xl" style={{ background: "rgba(63,52,198,0.04)", border: "1px solid rgba(63,52,198,0.08)" }} data-testid="stat-total-research">
+              <p className="font-serif text-2xl font-normal leading-none mb-1" style={{ color: "#1E1B3A" }}>
                 {analytics?.researchStats?.total ?? (analytics?.allResearchItems?.length || 0)}
               </p>
-              <p className="text-xs text-muted-foreground">Total</p>
+              <p className="text-xs" style={{ color: "#8A7260" }}>Total</p>
             </div>
-            <div className="text-center p-3 border rounded-lg bg-orange-50 dark:bg-orange-900/20" data-testid="stat-active-research">
-              <p className="text-2xl font-bold text-orange-700 dark:text-orange-400">
+            <div className="text-center p-3 rounded-xl" style={{ background: "rgba(234,88,12,0.06)", border: "1px solid rgba(234,88,12,0.12)" }} data-testid="stat-active-research">
+              <p className="font-serif text-2xl font-normal leading-none mb-1 text-orange-700">
                 {analytics?.researchStats?.active ?? 0}
               </p>
-              <p className="text-xs text-muted-foreground">In Progress</p>
+              <p className="text-xs" style={{ color: "#8A7260" }}>In Progress</p>
             </div>
-            <div className="text-center p-3 border rounded-lg bg-green-50 dark:bg-green-900/20" data-testid="stat-completed-research">
-              <p className="text-2xl font-bold text-green-700 dark:text-green-400">
+            <div className="text-center p-3 rounded-xl" style={{ background: "rgba(42,158,92,0.06)", border: "1px solid rgba(42,158,92,0.12)" }} data-testid="stat-completed-research">
+              <p className="font-serif text-2xl font-normal leading-none mb-1 text-emerald-700">
                 {analytics?.researchStats?.completed ?? 0}
               </p>
-              <p className="text-xs text-muted-foreground">Completed</p>
+              <p className="text-xs" style={{ color: "#8A7260" }}>Completed</p>
             </div>
           </div>
 

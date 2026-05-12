@@ -24,8 +24,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3A2FBF";
-const VIO_LT   = "#EAE8FF";
+const VIO      = "#3F34C6";
+const VIO_LT   = "#ECEAFF";
 const CORAL    = "#E8503A";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
@@ -40,9 +40,9 @@ const TEST_COLOR = SUCCESS;
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid #EBEBEB`,
-  borderRadius: 12,
-  boxShadow: "0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)",
+  border: `1px solid rgba(63,52,198,0.08)`,
+  borderRadius: 20,
+  boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
 const TEST_TAB_VALUES = ["studies", "assistant"] as const;
@@ -175,7 +175,7 @@ function buildAssistantData(r: ClientReport) {
     } : null,
     interest > 0 && commitment > 0 ? {
       ok: commitGap < 10,
-      highlight: commitGap < 10 ? "#3A2FBF" : "#B8911A",
+      highlight: commitGap < 10 ? "#3F34C6" : "#B8911A",
       title: "Commitment alignment",
       sub: commitGap >= 10
         ? `${commitGap}pp commitment gap (Interest ${interest}% → Commitment ${commitment}%) — purchase narrative needs work`
@@ -259,7 +259,7 @@ function RankingMiniChart({ studyId }: { studyId: string }) {
                 String(item.dataKey) === "winRate" ? "Commitment win rate" : "Interest",
               ]}
             />
-            <Bar dataKey="winRate" name="Commitment win rate" fill="#3A2FBF" barSize={8} radius={[0, 3, 3, 0]} />
+            <Bar dataKey="winRate" name="Commitment win rate" fill="#3F34C6" barSize={8} radius={[0, 3, 3, 0]} />
             <Bar dataKey="interest" name="Interest" fill="#3B82F6" barSize={8} radius={[0, 3, 3, 0]} />
           </ReBarChart>
         </ResponsiveContainer>
@@ -420,19 +420,24 @@ export default function TestPage() {
   return (
     <PortalLayout>
       <div className="portal-workspace">
-        <div className="portal-page-header flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div
+          className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between px-4 sm:px-8 py-5 sm:py-7"
+          style={{ background: "linear-gradient(135deg, #0F2A1A 0%, #1A4A2E 50%, #2A9E5C 100%)" }}
+        >
           <div className="min-w-0 flex-1">
-            <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Test" }]} />
-            <h1 className="font-serif text-3xl leading-tight" style={{ color: VDK }}>Does my idea work?</h1>
-            <p className="mt-2 max-w-none text-sm leading-relaxed" style={{ color: N500 }}>
+            <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Test" }]} textColor="rgba(255,255,255,0.55)" />
+            <div className="text-[11px] font-bold tracking-widest uppercase mb-2 mt-1" style={{ color: "#5EC48C" }}>
+              Phase 02 · Test
+            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">Does my idea work?</h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.62)" }}>
               Use Test to launch Test24 briefs, track live studies, and review consumer evidence when results land.
             </p>
           </div>
           <button
             onClick={() => setLocation("/portal/launch")}
             data-testid="button-launch-brief"
-            className="text-xs font-semibold px-4 py-2 text-white rounded-lg md:self-start"
-            style={{ background: TEST_COLOR, borderRadius: 8 }}
+            className="portal-glass text-xs font-semibold px-5 py-2.5 text-white md:self-start flex-shrink-0 transition-opacity hover:opacity-90"
           >
             Launch a Brief
           </button>
@@ -475,7 +480,7 @@ export default function TestPage() {
 
                 {/* Loading skeleton */}
                 {isLoadingStudies && [1, 2].map(i => (
-                  <div key={i} style={{ ...CARD, marginBottom: 20, padding: 20 }}>
+                  <div key={i} className="portal-card mb-5 p-5">
                     <Skeleton className="h-5 w-2/3 mb-2" />
                     <Skeleton className="h-3 w-1/3 mb-3" />
                     <Skeleton className="h-3 w-full mb-1" />
@@ -485,7 +490,7 @@ export default function TestPage() {
 
                 {/* Empty state */}
                 {!isLoadingStudies && mappedStudies.length === 0 && (
-                  <div style={CARD} className="p-10 text-center">
+                  <div className="portal-card p-10 text-center">
                     <BarChart2 className="w-10 h-10 mx-auto mb-3" style={{ color: N400 }} />
                     <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>No studies yet</div>
                     <div className="text-xs mb-4" style={{ color: N500 }}>Launch your first brief to see study results here.</div>
@@ -510,7 +515,7 @@ export default function TestPage() {
                       <div key={study.id} className="portal-card-lg overflow-hidden mb-5" data-testid={`study-card-dig-${study.id}`}>
                         <div className="flex items-start justify-between gap-3 px-5 py-4">
                           <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "#EAE8FF", border: "1px solid rgba(58,47,191,0.2)" }}>
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "#ECEAFF", border: "1px solid rgba(63,52,198,0.2)" }}>
                               <BarChart2 className="w-5 h-5" style={{ color: VIO }} />
                             </div>
                             <div>
@@ -522,7 +527,7 @@ export default function TestPage() {
                           </div>
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             <span className="text-[10px] font-bold px-2 py-0.5" style={{ background: typeBadge.bg, color: typeBadge.color, borderRadius: 9999 }}>{typeBadge.label}</span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 flex items-center gap-1" style={{ background: "#EAE8FF", color: VIO, borderRadius: 9999 }}>
+                            <span className="text-[10px] font-bold px-2 py-0.5 flex items-center gap-1" style={{ background: "#ECEAFF", color: VIO, borderRadius: 9999 }}>
                               <BarChart2 className="w-2.5 h-2.5" /> Dig Analysis
                             </span>
                           </div>
@@ -696,7 +701,7 @@ export default function TestPage() {
               <div>
                 {/* Empty state — no studies yet */}
                 {clientReports.length === 0 && !isLoadingStudies && (
-                  <div style={CARD} className="p-10 text-center">
+                  <div className="portal-card p-10 text-center">
                     <BarChart2 className="w-10 h-10 mx-auto mb-3" style={{ color: N400 }} />
                     <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>No study data available</div>
                     <div className="text-xs" style={{ color: N500 }}>Complete your first study to use the Research Assistant.</div>
@@ -731,7 +736,7 @@ export default function TestPage() {
                         {/* Key metrics */}
                         <div className={`grid gap-2 mb-4`} style={{ gridTemplateColumns: `repeat(${Math.min(assistantData.metrics.length, 4)}, 1fr)` }}>
                           {assistantData.metrics.map(m => (
-                            <div key={m.label} style={CARD} className="p-3 text-center">
+                            <div key={m.label} className="portal-card p-3 text-center">
                               <div className="text-2xl font-bold font-mono leading-none mb-0.5" style={{ color: m.color }}>{m.valStr}</div>
                               <div className="text-[9px] font-bold uppercase tracking-wide leading-tight mb-0.5" style={{ color: N500 }}>{m.label}</div>
                               {m.sub && <div className="text-[9px] leading-tight" style={{ color: m.sub === "Watch" || m.sub === "Gap flagged" ? CORAL : N400 }}>{m.sub}</div>}
@@ -741,7 +746,7 @@ export default function TestPage() {
 
                         {/* Key Drivers */}
                         {assistantData.drivers.length > 0 && (
-                          <div style={{ ...CARD, marginBottom: 16 }} className="p-5">
+                          <div className="portal-card mb-4 p-5">
                             <div className="text-sm font-semibold mb-0.5" style={{ color: VDK }}>Key Drivers</div>
                             <div className="text-xs mb-4" style={{ color: N500 }}>What moved the needle in this study</div>
                             <div className="space-y-2">
@@ -764,7 +769,7 @@ export default function TestPage() {
                         )}
 
                         {/* Key takeout */}
-                        <div style={{ ...CARD, marginBottom: 16 }} className="p-5">
+                        <div className="portal-card mb-4 p-5">
                           <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: CORAL }}>Strategic Takeout</div>
                           <p className="text-xs leading-relaxed mb-3" style={{ color: VDK }}>{assistantData.keyTakeout}</p>
                           {assistantData.watchSignal && (

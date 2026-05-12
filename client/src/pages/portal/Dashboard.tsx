@@ -25,8 +25,8 @@ import { EmptyState } from "@/components/portal/EmptyState";
 
 /* ── Design tokens ──────────────────────────────────────── */
 const VDK        = "#1E1B3A";
-const VIO        = "#3A2FBF";
-const VIO_LT     = "#EAE8FF";
+const VIO        = "#3F34C6";
+const VIO_LT     = "#ECEAFF";
 const CORAL      = "#E8503A";
 const CORAL_LT   = "#FDECEA";
 const CYAN_DK    = "#1A8FAD";
@@ -38,13 +38,13 @@ const N400       = "#A89078";
 const N500       = "#8A7260";
 const SUCCESS    = "#2A9E5C";
 const SUCCESS_LT = "#D1FAE5";
-const CREAM      = "#FFFFFF";
+const CREAM      = "#FAFAFA";
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid #EBEBEB`,
-  borderRadius: 12,
-  boxShadow: "0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)",
+  border: `1px solid rgba(63,52,198,0.08)`,
+  borderRadius: 20,
+  boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
 const LIVE_STUDY_STATUSES = new Set(["NEW", "AUDIENCE_LIVE", "ANALYSING_DATA"]);
@@ -337,12 +337,12 @@ export default function Dashboard() {
   return (
     <PortalLayout>
       <div className="flex-1 overflow-y-auto" style={{ background: CREAM }}>
-        <div className="p-6 space-y-5">
+        <div className="p-8 space-y-8">
 
           {/* ── Hero card ── */}
           <div
-            className="rounded-2xl p-6 flex items-start justify-between gap-6 flex-wrap"
-            style={{ background: `linear-gradient(135deg, ${VDK} 0%, #2A2660 60%, #3A3575 100%)` }}
+            className="rounded-2xl p-7 flex items-start justify-between gap-6 flex-wrap"
+            style={{ background: `linear-gradient(135deg, #0F0D2A 0%, #1E1B60 45%, #3F34C6 100%)`, boxShadow: "0 6px 28px rgba(63,52,198,0.22), 0 2px 8px rgba(0,0,0,0.1)" }}
             data-testid="hero-card"
           >
             <div className="min-w-0">
@@ -373,7 +373,7 @@ export default function Dashboard() {
               ].map((s, i, arr) => (
                 <div key={i} className="flex items-center gap-4">
                   <div className="text-center" data-testid={`hero-stat-${i}`}>
-                    <div className="text-4xl font-bold font-mono text-white leading-none">
+                    <div className="font-serif text-4xl text-white leading-none font-normal">
                       {s.val === null ? <Skeleton className="h-9 w-8 inline-block bg-white/20" /> : s.val}
                     </div>
                     <div className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.55)" }}>{s.label}</div>
@@ -424,7 +424,7 @@ export default function Dashboard() {
                 A quick count of active market signals, live research, and action recommendations.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <SnapshotMetric
                 label="Signals"
                 value={loadingPortalFeed ? null : signalCount}
@@ -455,7 +455,7 @@ export default function Dashboard() {
             description="Explore is for market context, Test is for validating an idea, and Act is for deciding what to do once evidence exists."
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <PhasePreviewCard
               num="1"
               title="Explore"
@@ -615,15 +615,26 @@ function NextBestActionCard({
   return (
     <div
       className="rounded-2xl p-5 flex items-center gap-4 flex-wrap"
-      style={{ ...CARD, border: `1px solid ${CORAL}26`, background: `${CORAL}08` }}
+      style={{
+        background: "linear-gradient(135deg, #FFFFFF 75%, rgba(63,52,198,0.04) 100%)",
+        border: "1px solid rgba(63,52,198,0.10)",
+        boxShadow: "0 4px 16px rgba(63,52,198,0.09), 0 1px 4px rgba(0,0,0,0.05)",
+        borderLeft: "4px solid #3F34C6",
+        borderRadius: 20,
+      }}
       data-testid="next-best-action"
     >
+      <div
+        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+        style={{ background: "rgba(63,52,198,0.08)", border: "1px solid rgba(63,52,198,0.14)" }}
+      >
+        <Sparkles className="w-5 h-5" style={{ color: VIO }} />
+      </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5" style={{ color: CORAL }}>
-          <Sparkles className="w-3 h-3" />
+        <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: VIO }}>
           Next best action
         </div>
-        <div className="text-base font-medium leading-snug" style={{ color: VDK }}>
+        <div className="font-serif text-lg leading-snug" style={{ color: VDK }}>
           {action.headline}
         </div>
       </div>
@@ -631,8 +642,8 @@ function NextBestActionCard({
         <button
           type="button"
           onClick={() => onNavigate(action.primary.to)}
-          className="text-sm font-semibold px-4 py-2 rounded-lg text-white inline-flex items-center gap-1.5"
-          style={{ background: CORAL }}
+          className="text-sm font-semibold px-4 py-2 rounded-xl text-white inline-flex items-center gap-1.5"
+          style={{ background: VIO, boxShadow: "0 2px 10px rgba(63,52,198,0.3)" }}
           data-testid="next-best-action-primary"
         >
           {action.primary.label}
@@ -642,8 +653,8 @@ function NextBestActionCard({
           <button
             type="button"
             onClick={() => onNavigate(action.secondary!.to)}
-            className="text-sm font-semibold px-3 py-2 rounded-lg"
-            style={{ color: VDK }}
+            className="text-sm font-semibold px-3 py-2 rounded-xl"
+            style={{ color: N500 }}
             data-testid="next-best-action-secondary"
           >
             {action.secondary.label}
@@ -683,24 +694,25 @@ function SnapshotMetric({ label, value, helper, color, onClick }: {
     <button
       type="button"
       onClick={onClick}
-      className="text-left rounded-2xl p-4 transition-transform hover:-translate-y-0.5"
-      style={{
-        background: `linear-gradient(135deg, ${color}1F 0%, ${color}08 100%)`,
-        border: `1px solid ${color}2E`,
-        boxShadow: "0 1px 3px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.03)",
-      }}
+      className="portal-card-hero text-left p-5 w-full"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color }}>
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-2" style={{ color }}>
             {label}
+          </div>
+          <div className="font-serif text-4xl leading-none font-normal mb-2" style={{ color: VDK }}>
+            {value === null ? <Skeleton className="h-9 w-10 inline-block" /> : value}
           </div>
           <div className="text-xs" style={{ color: N500 }}>
             {helper}
           </div>
         </div>
-        <div className="text-3xl font-bold font-mono leading-none" style={{ color: VDK }}>
-          {value === null ? <Skeleton className="h-8 w-8" /> : value}
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+          style={{ background: `${color}18`, border: `1px solid ${color}28` }}
+        >
+          <div className="w-3 h-3 rounded-full" style={{ background: color }} />
         </div>
       </div>
     </button>
@@ -841,23 +853,25 @@ function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, ac
 }) {
   return (
     <div
-      className="portal-card-static overflow-hidden rounded-xl"
+      className="overflow-hidden"
       style={{
-        background: `linear-gradient(135deg, ${color}1F 0%, ${color}08 100%)`,
-        border: `1px solid ${color}2E`,
-        boxShadow: "0 1px 3px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.03)",
+        background: "#ffffff",
+        border: `1px solid rgba(63,52,198,0.08)`,
+        borderRadius: 20,
+        boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
+        borderTop: `3px solid ${color}`,
       }}
     >
       <div
-        className="px-4 py-3 flex items-center justify-between"
-        style={{ borderBottom: `1px solid ${color}24`, background: `${color}14` }}
+        className="px-5 py-3.5 flex items-center justify-between"
+        style={{ borderBottom: `1px solid ${color}20`, background: `${color}09` }}
       >
-        <div className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold font-mono" style={{ border: `2px solid ${color}`, color, background: "#fff" }}>
+        <div className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold" style={{ background: color, color: "#fff" }}>
             {num}
           </span>
           <div>
-            <div className="text-sm font-semibold" style={{ color: VDK }}>{title}</div>
+            <div className="text-sm font-semibold leading-none mb-0.5" style={{ color: VDK }}>{title}</div>
             <div className="text-[11px]" style={{ color: N500 }}>{subtitle}</div>
           </div>
         </div>
@@ -865,7 +879,7 @@ function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, ac
           {actionLabel} <ArrowRight className="w-3 h-3" />
         </button>
       </div>
-      <div className="px-4 pt-3 text-xs leading-relaxed" style={{ color: N500 }}>
+      <div className="px-5 pt-3 text-xs leading-relaxed" style={{ color: N500 }}>
         {description}
       </div>
       <div className="p-3 space-y-1.5">
@@ -926,10 +940,10 @@ function StudiesTable({
   onActClick: () => void;
 }) {
   return (
-    <div className="overflow-hidden" style={CARD}>
+    <div className="overflow-hidden" style={{ ...CARD }}>
       <Table>
         <TableHeader>
-          <TableRow style={{ background: "#FAFAFA", borderColor: N200 }}>
+          <TableRow style={{ background: "#F7F6FF", borderColor: "rgba(63,52,198,0.08)" }}>
             <TableHead className="text-[11px] font-bold tracking-widest uppercase" style={{ color: N500 }}>
               Title
             </TableHead>
@@ -971,8 +985,12 @@ function StudyRow({ study, onActClick }: { study: any; onActClick: () => void })
   const topIdea = study.topIdeaIdeaScore;
 
   return (
-    <TableRow style={{ borderColor: N200 }} data-testid={`study-row-${study.id}`}>
-      <TableCell className="py-3">
+    <TableRow
+      style={{ borderColor: "rgba(63,52,198,0.06)" }}
+      className="transition-colors hover:bg-[#F7F6FF]/60"
+      data-testid={`study-row-${study.id}`}
+    >
+      <TableCell className="py-4">
         <div className="text-sm font-semibold leading-snug" style={{ color: VDK }}>
           {study.title}
         </div>
@@ -982,7 +1000,7 @@ function StudyRow({ study, onActClick }: { study: any; onActClick: () => void })
           </div>
         )}
       </TableCell>
-      <TableCell className="py-3 text-sm" style={{ color: VDK }}>
+      <TableCell className="py-4 text-sm" style={{ color: VDK }}>
         {study.companyName ?? "—"}
         {study.industry && (
           <div className="text-[11px]" style={{ color: N500 }}>

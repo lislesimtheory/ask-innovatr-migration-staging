@@ -16,7 +16,7 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System ───────────────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3A2FBF";
+const VIO      = "#3F34C6";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
 const N500     = "#8A7260";
@@ -29,9 +29,9 @@ const CORAL    = "#E8503A";
 const CORAL_LT = "#FDECEA";
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid ${N200}`,
-  borderRadius: 14,
-  boxShadow: "0 1px 4px rgba(58,47,191,.06)",
+  border: `1px solid rgba(63,52,198,0.08)`,
+  borderRadius: 20,
+  boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
 /* ── Helpers ─────────────────────────────────────────────── */
@@ -174,7 +174,7 @@ export default function HealthPage() {
     return [
       {
         label: "Meaning", sub: "Brand resonance & purpose",
-        value: avgIdea, icon: MessageSquare, color: "#3A2FBF", barColor: "#3A2FBF",
+        value: avgIdea, icon: MessageSquare, color: "#3F34C6", barColor: "#3F34C6",
         tags: `Idea strength ${avgIdea}% · Top concept resonance`,
         isWeakest: avgIdea === minPillar,
       },
@@ -270,7 +270,7 @@ export default function HealthPage() {
   /* Score Cards config */
   const scoreCards = [
     { label: "IDEA SCORE",       value: avgIdea,     delta: deltaIdea,     icon: Clock,    gradient: "linear-gradient(135deg, #2A9E5C 0%, #1e7a46 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
-    { label: "INTEREST SCORE",   value: avgInterest, delta: deltaInterest, icon: Eye,      gradient: "linear-gradient(135deg, #3A2FBF 0%, #5b50d9 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
+    { label: "INTEREST SCORE",   value: avgInterest, delta: deltaInterest, icon: Eye,      gradient: "linear-gradient(135deg, #3F34C6 0%, #5B6CFF 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
     { label: "COMMITMENT SCORE", value: avgCommit,   delta: deltaCommit,   icon: Sparkles, gradient: "linear-gradient(135deg, #E8503A 0%, #c23a26 50%, #b8360a 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
   ];
 

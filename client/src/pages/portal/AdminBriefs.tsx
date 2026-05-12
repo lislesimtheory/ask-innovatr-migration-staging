@@ -409,41 +409,31 @@ export default function AdminBriefs() {
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Brief Submissions
-              </CardTitle>
-              <CardDescription>
+              <div className="text-[11px] font-bold tracking-widest uppercase mb-1.5" style={{ color: "#3F34C6" }}>Admin · Pipeline</div>
+              <CardTitle className="font-serif text-2xl font-medium" style={{ color: "#1E1B3A" }}>Brief Submissions</CardTitle>
+              <CardDescription className="mt-1">
                 Manage and track research brief submissions from clients
               </CardDescription>
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-4 mt-4">
-            <Card className="bg-muted/50">
-              <CardContent className="p-4">
-                <div className="text-2xl font-bold">{stats.total}</div>
-                <div className="text-sm text-muted-foreground">Total Briefs</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-blue-50 dark:bg-blue-900/20">
-              <CardContent className="p-4">
-                <div className="text-2xl font-bold text-blue-700 dark:text-blue-400">{stats.new}</div>
-                <div className="text-sm text-blue-600 dark:text-blue-500">New</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-yellow-50 dark:bg-yellow-900/20">
-              <CardContent className="p-4">
-                <div className="text-2xl font-bold text-yellow-700 dark:text-yellow-400">{stats.inProgress}</div>
-                <div className="text-sm text-yellow-600 dark:text-yellow-500">In Progress</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-green-50 dark:bg-green-900/20">
-              <CardContent className="p-4">
-                <div className="text-2xl font-bold text-green-700 dark:text-green-400">{stats.completed}</div>
-                <div className="text-sm text-green-600 dark:text-green-500">Completed</div>
-              </CardContent>
-            </Card>
+            <div className="rounded-xl p-4" style={{ background: "rgba(63,52,198,0.04)", border: "1px solid rgba(63,52,198,0.08)" }}>
+              <div className="font-serif text-2xl font-normal leading-none mb-1" style={{ color: "#1E1B3A" }}>{stats.total}</div>
+              <div className="text-xs font-medium" style={{ color: "#8A7260" }}>Total Briefs</div>
+            </div>
+            <div className="rounded-xl p-4" style={{ background: "rgba(63,52,198,0.06)", border: "1px solid rgba(63,52,198,0.12)" }}>
+              <div className="font-serif text-2xl font-normal leading-none mb-1" style={{ color: "#3F34C6" }}>{stats.new}</div>
+              <div className="text-xs font-medium" style={{ color: "#3F34C6" }}>New</div>
+            </div>
+            <div className="rounded-xl p-4" style={{ background: "rgba(202,138,4,0.06)", border: "1px solid rgba(202,138,4,0.14)" }}>
+              <div className="font-serif text-2xl font-normal leading-none mb-1 text-yellow-700">{stats.inProgress}</div>
+              <div className="text-xs font-medium text-yellow-600">In Progress</div>
+            </div>
+            <div className="rounded-xl p-4" style={{ background: "rgba(42,158,92,0.06)", border: "1px solid rgba(42,158,92,0.14)" }}>
+              <div className="font-serif text-2xl font-normal leading-none mb-1 text-emerald-700">{stats.completed}</div>
+              <div className="text-xs font-medium text-emerald-600">Completed</div>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row gap-3 mt-4">

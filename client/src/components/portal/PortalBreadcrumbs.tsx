@@ -18,14 +18,19 @@ type PortalBreadcrumbItem = {
 type PortalBreadcrumbsProps = {
   items: readonly PortalBreadcrumbItem[];
   className?: string;
+  textColor?: string;
 };
 
-export function PortalBreadcrumbs({ items, className }: PortalBreadcrumbsProps) {
+export function PortalBreadcrumbs({ items, className, textColor }: PortalBreadcrumbsProps) {
   const [, setLocation] = useLocation();
+
+  const linkColor = textColor ?? "#A89078";
+  const pageColor = textColor ? "rgba(255,255,255,0.9)" : "#1E1B3A";
+  const sepColor  = textColor ? "rgba(255,255,255,0.35)" : "#C9B99A";
 
   return (
     <Breadcrumb className={cn("mb-3", className)}>
-      <BreadcrumbList className="gap-1.5 text-xs font-semibold text-[#A89078] sm:gap-1.5">
+      <BreadcrumbList className="gap-1.5 text-xs font-semibold sm:gap-1.5" style={{ color: linkColor }}>
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
@@ -34,6 +39,7 @@ export function PortalBreadcrumbs({ items, className }: PortalBreadcrumbsProps) 
                 {item.href && !isLast ? (
                   <BreadcrumbLink
                     href={item.href}
+                    style={{ color: linkColor }}
                     onClick={(event) => {
                       event.preventDefault();
                       setLocation(item.href!);
@@ -42,12 +48,12 @@ export function PortalBreadcrumbs({ items, className }: PortalBreadcrumbsProps) 
                     {item.label}
                   </BreadcrumbLink>
                 ) : (
-                  <BreadcrumbPage className="font-semibold text-[#1E1B3A]">
+                  <BreadcrumbPage className="font-semibold" style={{ color: pageColor }}>
                     {item.label}
                   </BreadcrumbPage>
                 )}
               </BreadcrumbItem>
-              {!isLast && <BreadcrumbSeparator className="text-[#C9B99A]" />}
+              {!isLast && <BreadcrumbSeparator style={{ color: sepColor }} />}
             </Fragment>
           );
         })}

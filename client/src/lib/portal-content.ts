@@ -30,8 +30,8 @@ export interface PortalSignal {
   chip: { label: string; bg: string; color: string };
 }
 
-const VIO_LT   = "#EAE8FF";
-const VIO      = "#3A2FBF";
+const VIO_LT   = "#ECEAFF";
+const VIO      = "#3F34C6";
 const SUC_LT   = "#D1FAE5";
 const SUCCESS  = "#2A9E5C";
 const AMBER_LT = "#FEF6D6";

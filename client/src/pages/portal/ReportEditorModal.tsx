@@ -262,7 +262,7 @@ function AnalyticsSection({ reportId }: { reportId?: string }) {
         <div className="grid grid-cols-3 gap-3">
           <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="flex items-center gap-1.5 mb-1">
-              <Eye className="w-3.5 h-3.5 text-[#0033A0]" />
+              <Eye className="w-3.5 h-3.5 text-[#3F34C6]" />
               <span className="text-xs text-muted-foreground">Views</span>
             </div>
             <p className="text-xl font-bold" data-testid="text-total-views">{analytics?.totalViews || 0}</p>
@@ -273,7 +273,7 @@ function AnalyticsSection({ reportId }: { reportId?: string }) {
           </div>
           <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="flex items-center gap-1.5 mb-1">
-              <Download className="w-3.5 h-3.5 text-[#0033A0]" />
+              <Download className="w-3.5 h-3.5 text-[#3F34C6]" />
               <span className="text-xs text-muted-foreground">Downloads</span>
             </div>
             <p className="text-xl font-bold" data-testid="text-total-downloads">{analytics?.totalDownloads || 0}</p>
@@ -284,7 +284,7 @@ function AnalyticsSection({ reportId }: { reportId?: string }) {
           </div>
           <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="flex items-center gap-1.5 mb-1">
-              <Users className="w-3.5 h-3.5 text-[#0033A0]" />
+              <Users className="w-3.5 h-3.5 text-[#3F34C6]" />
               <span className="text-xs text-muted-foreground">Viewers</span>
             </div>
             <p className="text-xl font-bold">{viewers.length}</p>
@@ -302,7 +302,7 @@ function AnalyticsSection({ reportId }: { reportId?: string }) {
                 data-testid={`viewer-row-${viewer.id}`}
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-[#0033A0] flex items-center justify-center text-white text-xs font-medium flex-shrink-0">
+                  <div className="w-6 h-6 rounded-full bg-[#3F34C6] flex items-center justify-center text-white text-xs font-medium flex-shrink-0">
                     {viewer.userName ? viewer.userName.charAt(0).toUpperCase() : "G"}
                   </div>
                   <div className="min-w-0">
@@ -1270,7 +1270,7 @@ export default function ReportEditorModal({
               type="submit" 
               disabled={loading} 
               className="rounded-full"
-              style={{ backgroundColor: '#0033A0' }}
+              style={{ backgroundColor: '#3F34C6' }}
               data-testid="button-submit"
             >
               {loading 

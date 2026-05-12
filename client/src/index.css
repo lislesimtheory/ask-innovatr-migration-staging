@@ -28,8 +28,8 @@
   --popover: 0 0% 94%;
   --popover-foreground: 0 0% 10%;
   --popover-border: 0 0% 88%;
-  /* Innovatr blue (#5865F2) */
-  --primary: 235 85% 62%;
+  /* Cobalt-indigo (#3F34C6) */
+  --primary: 237 63% 48%;
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 90%;
   --secondary-foreground: 0 0% 10%;
@@ -47,10 +47,10 @@
   --chart-3: 25 80% 45%;
   --chart-4: 340 75% 40%;
   --chart-5: 160 70% 35%;
-  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Roboto', system-ui, -apple-system, sans-serif;
   --font-serif: 'DM Serif Display', Georgia, serif;
   --font-mono: 'DM Mono', 'Fira Code', monospace;
-  --radius: .5rem;
+  --radius: 0.875rem;
   --shadow-2xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.00);
   --shadow-sm: 0px 2px 0px 0px hsl(0 0% 0% / 0.00), 0px 1px 2px -1px hsl(0 0% 0% / 0.00);
@@ -115,8 +115,8 @@
   --popover: 0 0% 14%;
   --popover-foreground: 0 0% 95%;
   --popover-border: 0 0% 18%;
-  /* Innovatr blue (#5865F2) */
-  --primary: 235 85% 62%;
+  /* Cobalt-indigo (#3F34C6) */
+  --primary: 237 63% 48%;
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 18%;
   --secondary-foreground: 0 0% 95%;
@@ -173,10 +173,10 @@
 
 /* ── Innovatr Design System Tokens ────────────────────────── */
 :root {
-  --ds-violet:    #3A2FBF;
+  --ds-violet:    #3F34C6;
   --ds-violet-dk: #1E1B3A;
-  --ds-violet-md: #5046D4;
-  --ds-violet-lt: #EAE8FF;
+  --ds-violet-md: #5B6CFF;
+  --ds-violet-lt: #ECEAFF;
   --ds-coral:     #E8503A;
   --ds-coral-dk:  #B53425;
   --ds-coral-lt:  #FDECEA;
@@ -186,8 +186,17 @@
   --ds-amber:     #F5C842;
   --ds-amber-dk:  #B8911A;
   --ds-amber-lt:  #FEF6D6;
-  --ds-cream:     #FFFFFF;
-  --ds-cream-dk:  #F5F5F5;
+  /* Bright, saturated pastel support palette */
+  --ds-sage:      #5EC48C;
+  --ds-sage-lt:   #DFFAED;
+  --ds-lilac:     #9B7FFF;
+  --ds-lilac-lt:  #F0EAFF;
+  --ds-mint:      #3DD9C5;
+  --ds-mint-lt:   #DFFAF6;
+  --ds-peach:     #FF8C6B;
+  --ds-peach-lt:  #FFF0EB;
+  --ds-cream:     #FAFAFA;
+  --ds-cream-dk:  #F2F2F2;
   --ds-n0:        #FFFFFF;
   --ds-n100:      #F5F5F5;
   --ds-n200:      #EBEBEB;
@@ -197,23 +206,24 @@
   --ds-n600:      #6B5744;
   --ds-n900:      #1E1B3A;
   --ds-success:   #2A9E5C;
-  --ds-sh-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
-  --ds-sh-md: 0 4px 12px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
-  --ds-sh-lg: 0 8px 24px rgba(0,0,0,.10), 0 4px 8px rgba(0,0,0,.05);
-  --ds-sh-hover: 0 4px 16px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
-  --ds-r-sm: 4px; --ds-r-md: 8px; --ds-r-lg: 12px;
-  --ds-r-xl: 16px; --ds-r-full: 9999px;
-  --ds-phase-header: linear-gradient(135deg, #201B3C 0%, #2E2760 100%);
+  --ds-sh-sm:   0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04);
+  --ds-sh-md:   0 4px 16px rgba(0,0,0,.09), 0 2px 6px rgba(0,0,0,.05);
+  --ds-sh-lg:   0 8px 28px rgba(0,0,0,.11), 0 4px 10px rgba(0,0,0,.06);
+  --ds-sh-hero: 0 6px 24px rgba(63,52,198,.13), 0 2px 8px rgba(0,0,0,.07);
+  --ds-sh-hover: 0 8px 24px rgba(0,0,0,.14), 0 3px 8px rgba(0,0,0,.07);
+  --ds-r-sm: 8px; --ds-r-md: 14px; --ds-r-lg: 20px;
+  --ds-r-xl: 24px; --ds-r-full: 9999px;
+  --ds-phase-header: linear-gradient(135deg, #1A1640 0%, #2C2570 50%, #3A2FA8 100%);
 }
 
 /* ── Portal canvas utility classes ─────────────────────── */
 @layer utilities {
   .portal-canvas {
-    background: #FFFFFF;
+    background: #FAFAFA;
   }
   .portal-page {
     min-height: 100%;
-    background: #FFFFFF;
+    background: #FAFAFA;
   }
   .portal-workspace {
     display: flex;
@@ -221,34 +231,34 @@
     height: 100%;
     min-width: 0;
     flex-direction: column;
-    background: #FFFFFF;
+    background: #FAFAFA;
   }
   .portal-page-content {
     width: 100%;
     max-width: 80rem;
     margin: 0 auto;
-    padding: 1.5rem;
+    padding: 2rem;
   }
   .portal-page-section {
     max-width: 64rem;
   }
   .portal-page-header {
     flex-shrink: 0;
-    padding: 1.5rem 1.5rem 1rem;
+    padding: 2rem 2rem 1rem;
   }
   .portal-body {
     display: flex;
     flex: 1 1 0%;
     min-height: 0;
     overflow: hidden;
-    background: #FFFFFF;
+    background: #FAFAFA;
   }
   .portal-main-scroll {
     flex: 1 1 0%;
     min-width: 0;
     overflow-y: auto;
-    background: #FFFFFF;
-    padding: 1.5rem 1.5rem 5rem;
+    background: #FAFAFA;
+    padding: 2rem 2rem 5rem;
   }
   .portal-ai-rail {
     display: flex;
@@ -257,12 +267,12 @@
     flex-shrink: 0;
     flex-direction: column;
     overflow: hidden;
-    background: #FFFFFF;
+    background: #FAFAFA;
     border-left: 1px solid #EBEBEB;
   }
   @media (min-width: 640px) {
     .portal-main-scroll {
-      padding-bottom: 1.5rem;
+      padding-bottom: 2rem;
     }
   }
   .resizable-handle::after {
@@ -317,10 +327,10 @@
   }
   .portal-card {
     background: #FFFFFF;
-    border: 1px solid #EBEBEB;
-    border-radius: 12px;
+    border: 1px solid rgba(63,52,198,0.08);
+    border-radius: var(--ds-r-lg);
     box-shadow: var(--ds-sh-sm);
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 200ms ease, box-shadow 200ms ease;
   }
   .portal-card:hover {
     transform: translateY(-1px);
@@ -328,10 +338,10 @@
   }
   .portal-card-lg {
     background: #FFFFFF;
-    border: 1px solid #EBEBEB;
-    border-radius: 16px;
+    border: 1px solid rgba(63,52,198,0.08);
+    border-radius: var(--ds-r-xl);
     box-shadow: var(--ds-sh-sm);
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 200ms ease, box-shadow 200ms ease;
   }
   .portal-card-lg:hover {
     transform: translateY(-1px);
@@ -339,9 +349,29 @@
   }
   .portal-card-static {
     background: #FFFFFF;
-    border: 1px solid #EBEBEB;
-    border-radius: 16px;
+    border: 1px solid rgba(63,52,198,0.08);
+    border-radius: var(--ds-r-xl);
     box-shadow: var(--ds-sh-sm);
+  }
+  /* Primary KPI / hero metric widget — subtle cobalt gradient wash */
+  .portal-card-hero {
+    background: linear-gradient(135deg, #FFFFFF 80%, rgba(63,52,198,0.04) 100%);
+    border: 1px solid rgba(63,52,198,0.12);
+    border-radius: var(--ds-r-xl);
+    box-shadow: var(--ds-sh-hero);
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+  .portal-card-hero:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--ds-sh-hover);
+  }
+  /* Glassmorphism surface for phase headers */
+  .portal-glass {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: var(--ds-r-md);
   }
   .phase-preview-row {
     transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
@@ -360,7 +390,7 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    background: #FFFFFF;
+    background: #FAFAFA;
     overflow-x: auto;
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
@@ -388,9 +418,9 @@
     white-space: nowrap;
   }
   .badge-opportunity {
-    background: rgba(58,47,191,0.08);
-    color: #3A2FBF;
-    border: 1px solid rgba(58,47,191,0.18);
+    background: rgba(63,52,198,0.08);
+    color: #3F34C6;
+    border: 1px solid rgba(63,52,198,0.18);
     font-size: 11px;
     font-weight: 700;
     border-radius: 9999px;
@@ -438,9 +468,9 @@
     white-space: nowrap;
   }
   .badge-qa {
-    background: rgba(58,47,191,0.08);
-    color: #3A2FBF;
-    border: 1px solid rgba(58,47,191,0.18);
+    background: rgba(63,52,198,0.08);
+    color: #3F34C6;
+    border: 1px solid rgba(63,52,198,0.18);
     font-size: 11px;
     font-weight: 700;
     border-radius: 9999px;
@@ -464,8 +494,10 @@
   }
 
   /* ── Portal-scoped typography scale ─────────────────── */
-  .portal-root h1 { font-size: clamp(22px, 3vw, 32px); }
-  .portal-root { font-size: 13px; }
+  .portal-root h1 { font-size: clamp(24px, 3vw, 36px); font-family: 'DM Serif Display', Georgia, serif; }
+  .portal-root h2 { font-family: 'DM Serif Display', Georgia, serif; }
+  .portal-root h3 { font-family: 'DM Serif Display', Georgia, serif; }
+  .portal-root { font-size: 14px; font-family: 'Roboto', system-ui, -apple-system, sans-serif; }
 
   /* ── Portal: prevent iOS input zoom (16px+) ────────── */
   .portal-root input[type="text"],
@@ -642,8 +674,8 @@
   animation-duration: 2.5s;
 }
 .grad-btn-glow-violet {
-  background: conic-gradient(from 0deg, #3A2FBF, #E8503A, #4EC9E8, #3A2FBF);
+  background: conic-gradient(from 0deg, #3F34C6, #E8503A, #4EC9E8, #3F34C6);
 }
 .grad-btn-glow-coral {
-  background: conic-gradient(from 0deg, #E8503A, #F5C842, #3A2FBF, #E8503A);
+  background: conic-gradient(from 0deg, #E8503A, #F5C842, #3F34C6, #E8503A);
 }

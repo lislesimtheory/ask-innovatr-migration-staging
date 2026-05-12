@@ -2,16 +2,16 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote } from "lucide-react";
 
 const VDK   = "#1E1B3A";
-const VIO   = "#3A2FBF";
+const VIO   = "#3F34C6";
 const CORAL = "#E8503A";
 const N100  = "#F5F5F5";
 const N200  = "#EBEBEB";
 const N400  = "#A89078";
 const N500  = "#8A7260";
-const CREAM = "#FFFFFF";
+const CREAM = "#FAFAFA";
 
 const SERIES_COLOR: Record<string, string> = {
-  IRL: "#3A2FBF",
+  IRL: "#3F34C6",
   Insights: "#2A9E5C",
   Launch: "#E8503A",
   Public: "#1A8FAD",

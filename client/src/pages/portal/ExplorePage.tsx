@@ -17,8 +17,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3A2FBF";
-const VIO_LT   = "#EAE8FF";
+const VIO      = "#3F34C6";
+const VIO_LT   = "#ECEAFF";
 const CORAL    = "#E8503A";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
@@ -31,9 +31,9 @@ const EXPLORE_COLOR = VIO;
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid #EBEBEB`,
-  borderRadius: 12,
-  boxShadow: "0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)",
+  border: `1px solid rgba(63,52,198,0.08)`,
+  borderRadius: 20,
+  boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
 
@@ -203,19 +203,24 @@ export default function ExplorePage() {
   return (
     <PortalLayout>
       <div className="portal-workspace">
-        <div className="portal-page-header flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div
+          className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between px-4 sm:px-8 py-5 sm:py-7"
+          style={{ background: "linear-gradient(135deg, #1A1640 0%, #2C2570 50%, #3F34C6 100%)" }}
+        >
           <div className="min-w-0 flex-1">
-            <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Explore" }]} />
-            <h1 className="font-serif text-3xl leading-tight" style={{ color: VDK }}>What is happening in my market?</h1>
-            <p className="mt-2 max-w-none text-sm leading-relaxed" style={{ color: N500 }}>
+            <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Explore" }]} textColor="rgba(255,255,255,0.55)" />
+            <div className="text-[11px] font-bold tracking-widest uppercase mb-2 mt-1" style={{ color: "#5B6CFF" }}>
+              Phase 01 · Explore
+            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">What is happening in my market?</h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.62)" }}>
               Use Explore for category context, market signals, and lightweight sandbox checks before choosing what to test.
             </p>
           </div>
           <button
             onClick={() => setLocation("/portal/launch")}
             data-testid="button-launch-brief"
-            className="text-xs font-semibold px-4 py-2 text-white rounded-lg md:self-start"
-            style={{ background: CORAL, borderRadius: 8 }}
+            className="portal-glass text-xs font-semibold px-5 py-2.5 text-white md:self-start flex-shrink-0 transition-opacity hover:opacity-90"
           >
             Launch a Brief
           </button>
@@ -276,7 +281,7 @@ export default function ExplorePage() {
                     </div>
                   ))}
                   {!loadingPortalFeed && filteredSignals.length === 0 && (
-                    <div style={CARD} className="p-8 text-center md:col-span-2">
+                    <div className="portal-card p-8 text-center md:col-span-2">
                       <BookOpen className="w-8 h-8 mx-auto mb-3" style={{ color: N400 }} />
                       <p className="text-sm font-semibold mb-1" style={{ color: VDK }}>No matching signals</p>
                       <p className="text-xs" style={{ color: N500 }}>Try a different filter or publish more industry reports.</p>
@@ -296,7 +301,7 @@ export default function ExplorePage() {
                   <div className="space-y-5">
 
                     {/* Recent Sandbox Runs */}
-                    <div style={CARD} className="p-5">
+                    <div className="portal-card p-5">
                       <div className="mb-4">
                         <div className="text-sm font-semibold" style={{ color: VDK }}>Recent Sandbox Runs</div>
                         <div className="text-xs" style={{ color: N500 }}>Your simulations · no credits used</div>
@@ -330,7 +335,7 @@ export default function ExplorePage() {
                         <div className="text-xs" style={{ color: N500 }}>Latest persisted gaps from your study portfolio</div>
                       </div>
                       {marketGaps.length === 0 ? (
-                        <div style={CARD} className="p-6 text-sm" data-testid="explore-gap-empty-state">
+                        <div className="portal-card p-6 text-sm" data-testid="explore-gap-empty-state">
                           <div className="font-semibold mb-1" style={{ color: VDK }}>No persisted gaps yet</div>
                           <div style={{ color: N500 }}>
                             Once a project has an Upsiide ingest, its real portfolio gaps will show here.
@@ -339,7 +344,7 @@ export default function ExplorePage() {
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {marketGaps.map(gap => (
-                            <div key={gap.id} style={CARD} className="p-4">
+                            <div key={gap.id} className="portal-card p-4">
                               <div className="flex items-start gap-2.5 mb-3">
                                 <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "#FFF1ED", border: "1px solid rgba(232,80,58,0.15)" }}>
                                   {gap.priority <= 2
@@ -380,7 +385,7 @@ export default function ExplorePage() {
 
                   {/* RIGHT: New Sandbox Run form */}
                   <div>
-                    <div style={{ ...CARD, position: "sticky", top: 20 }}>
+                    <div className="portal-card" style={{ position: "sticky", top: 20 }}>
                       <div className="px-5 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
                         <div className="text-sm font-semibold" style={{ color: VDK }}>New Sandbox Run</div>
                         <div className="text-xs mt-0.5" style={{ color: N500 }}>No credits consumed</div>
@@ -469,7 +474,7 @@ export default function ExplorePage() {
 
                       {!sandboxResult && !sandboxRunning && (
                         <div className="px-5 pb-5">
-                          <div className="rounded-xl p-4" style={{ background: VIO_LT, border: `1px solid rgba(58,47,191,0.2)` }}>
+                          <div className="rounded-xl p-4" style={{ background: VIO_LT, border: `1px solid rgba(63,52,198,0.2)` }}>
                             <div className="text-xs font-semibold mb-1" style={{ color: VIO }}>When to move from Sandbox to Test</div>
                             <p className="text-xs leading-relaxed" style={{ color: N500 }}>Idea Score above 81% means it's worth commissioning a Test24 Brief. Between 65–81%, refine first. Below 65%, revisit the core proposition.</p>
                           </div>
@@ -492,7 +497,7 @@ export default function ExplorePage() {
                 </div>
 
                 {(!reports || reports.length === 0) ? (
-                  <div style={CARD} className="p-10 text-center">
+                  <div className="portal-card p-10 text-center">
                     <BookOpen className="w-8 h-8 mx-auto mb-3" style={{ color: N400 }} />
                     <p className="text-sm font-semibold mb-1" style={{ color: VDK }}>No reports available yet</p>
                     <p className="text-xs" style={{ color: N500 }}>Trends reports will appear here as they are published.</p>
@@ -508,8 +513,7 @@ export default function ExplorePage() {
                       return (
                         <div
                           key={r.id || i}
-                          style={CARD}
-                          className="overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex"
+                          className="portal-card overflow-hidden hover:shadow-md transition-shadow cursor-pointer flex"
                           onClick={() => r.slug ? setLocation(`/portal/explore/insights/${r.slug}`) : setLocation("/portal/explore/trends")}
                           data-testid={`report-card-${i}`}
                         >

@@ -20,7 +20,7 @@ function activeOpacity(activeIndex: number | null, i: number) {
 }
 
 const PIE_COLORS = [
-  "var(--ds-violet, #3A2FBF)",
+  "var(--ds-violet, #3F34C6)",
   "var(--ds-coral, #E8503A)",
   "var(--ds-success, #2A9E5C)",
   "var(--ds-amber, #F5C842)",
@@ -33,7 +33,7 @@ const genderConfig = {
 } satisfies ChartConfig;
 
 const ageConfig = {
-  value: { label: "Count", color: "var(--ds-violet, #3A2FBF)" },
+  value: { label: "Count", color: "var(--ds-violet, #3F34C6)" },
 } satisfies ChartConfig;
 
 const provinceConfig = {

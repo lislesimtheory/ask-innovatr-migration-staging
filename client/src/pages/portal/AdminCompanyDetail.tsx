@@ -994,7 +994,7 @@ export default function AdminCompanyDetail() {
             label="Basic credits"
             remaining={basicRemaining}
             total={company.basicCreditsTotal}
-            color="var(--ds-violet, #3A2FBF)"
+            color="var(--ds-violet, #3F34C6)"
             testId="kpi-basic-credits"
           />
           <CreditKpi

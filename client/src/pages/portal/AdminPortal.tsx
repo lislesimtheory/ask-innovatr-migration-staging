@@ -48,9 +48,10 @@ export default function AdminPortal() {
     <PortalLayout>
       <div className="portal-page">
         <div className="portal-page-content space-y-6">
-        <div>
-          <h1 className="text-4xl font-serif font-bold mb-2">Admin Dashboard</h1>
-          <p className="text-muted-foreground text-[16px]">Our dashboard to oversee companies, briefs, orders, reports, deals, and the smooth running of… everything.</p>
+        <div className="pb-2">
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-2" style={{ color: "#3F34C6" }}>Admin Portal</div>
+          <h1 className="font-serif text-4xl leading-tight mb-2" style={{ color: "#1E1B3A" }}>Admin Dashboard</h1>
+          <p className="text-base leading-relaxed" style={{ color: "#8A7260" }}>Oversee companies, briefs, orders, reports, deals, and the smooth running of everything.</p>
         </div>
 
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ADMIN_TABS} barClassName="px-0">

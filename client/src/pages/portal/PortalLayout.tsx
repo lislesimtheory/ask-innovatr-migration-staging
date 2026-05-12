@@ -59,7 +59,7 @@ const CORAL  = "#E8503A";
 const N400   = "#A89078";
 const SUCCESS = "#2A9E5C";
 
-const EXPLORE_COLOR = "#3A2FBF";
+const EXPLORE_COLOR = "#3F34C6";
 const TEST_COLOR    = SUCCESS;
 const ACT_COLOR     = CORAL;
 const HEALTH_COLOR  = "#4EC9E8";
@@ -264,7 +264,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
         </SidebarContent>
 
         {/* ── Footer: consult offer · company switcher · account ── */}
-        <SidebarFooter>
+        <SidebarFooter style={{ background: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.18) 100%)", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           {/* Consult offer (hidden in icon-only mode) */}
           <div className="group-data-[collapsible=icon]:hidden">
             <SidebarConsultOffer
@@ -315,7 +315,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
       </Sidebar>
 
       {/* ── Main ─────────────────────────────────────────── */}
-      <SidebarInset className="bg-white">
+      <SidebarInset className="bg-[#FAFAFA]">
         {/* Impersonation banner */}
         {impersonation.isImpersonating && (
           <div
@@ -337,14 +337,14 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
         {/* Mobile-only header containing the menu trigger */}
         <header
           className="md:hidden h-12 px-3 flex items-center gap-2 flex-shrink-0"
-          style={{ background: "linear-gradient(135deg, #201B3C 0%, #2E2760 100%)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "linear-gradient(135deg, #0F0D2A 0%, #1E1B60 45%, #3F34C6 100%)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
         >
           <SidebarTrigger className="text-white hover:bg-white/10" data-testid="button-mobile-menu" />
         </header>
 
         <main
           className="flex-1 overflow-auto"
-          style={{ background: "#FFFFFF", paddingBottom: isMobile ? 56 : 0 }}
+          style={{ background: "#FAFAFA", paddingBottom: isMobile ? 56 : 0 }}
         >
           {children}
         </main>

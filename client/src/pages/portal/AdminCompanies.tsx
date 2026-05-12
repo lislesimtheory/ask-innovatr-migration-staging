@@ -868,7 +868,10 @@ export default function AdminCompanies() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <h2 className="text-2xl font-serif font-bold">Company Accounts</h2>
+        <div>
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-1.5" style={{ color: "#3F34C6" }}>Admin · Clients</div>
+          <h2 className="font-serif text-2xl leading-tight" style={{ color: "#1E1B3A" }}>Company Accounts</h2>
+        </div>
         <div className="flex items-center gap-2">
           <Button onClick={() => setCreateCompanyOpen(true)} size="sm" data-testid="button-create-company">
             <Plus className="w-4 h-4 mr-2" />
@@ -881,86 +884,80 @@ export default function AdminCompanies() {
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Overview</CardTitle>
-            <Building2 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div>
-                <div className="text-lg font-bold" data-testid="text-total-companies">{stats.total}</div>
-                <div className="text-[10px] text-muted-foreground">Companies</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-total-members">{stats.totalMembers}</div>
-                <div className="text-[10px] text-muted-foreground">Members</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-total-logins">{stats.totalLogins}</div>
-                <div className="text-[10px] text-muted-foreground">Total Logins</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-total-studies">{stats.totalStudies}</div>
-                <div className="text-[10px] text-muted-foreground">Studies</div>
-              </div>
+        <div className="rounded-xl p-4" style={{ background: "#ffffff", border: "1px solid rgba(63,52,198,0.08)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold tracking-widest uppercase" style={{ color: "#8A7260" }}>Overview</span>
+            <Building2 className="h-4 w-4" style={{ color: "#3F34C6" }} />
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#1E1B3A" }} data-testid="text-total-companies">{stats.total}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Companies</div>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Membership Tiers</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-4 gap-1 text-center">
-              <div>
-                <div className="text-lg font-bold" data-testid="text-free-companies">{stats.free}</div>
-                <div className="text-[10px] text-muted-foreground">Free</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-starter-companies">{stats.starter}</div>
-                <div className="text-[10px] text-muted-foreground">Starter</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-growth-companies">{stats.growth}</div>
-                <div className="text-[10px] text-muted-foreground">Growth</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold" data-testid="text-scale-companies">{stats.scale}</div>
-                <div className="text-[10px] text-muted-foreground">Scale</div>
-              </div>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#1E1B3A" }} data-testid="text-total-members">{stats.totalMembers}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Members</div>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Credits</CardTitle>
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 text-center">
-              <div>
-                <div className="flex items-center justify-center gap-1">
-                  <Zap className="h-3 w-3 text-blue-500" />
-                  <span className="text-lg font-bold" data-testid="text-basic-credits">
-                    {stats.totalBasicCredits - stats.usedBasicCredits}
-                  </span>
-                </div>
-                <div className="text-[10px] text-muted-foreground">Basic</div>
-              </div>
-              <div>
-                <div className="flex items-center justify-center gap-1">
-                  <Crown className="h-3 w-3 text-purple-500" />
-                  <span className="text-lg font-bold" data-testid="text-pro-credits">
-                    {stats.totalProCredits - stats.usedProCredits}
-                  </span>
-                </div>
-                <div className="text-[10px] text-muted-foreground">Pro</div>
-              </div>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#1E1B3A" }} data-testid="text-total-logins">{stats.totalLogins}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Total Logins</div>
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#1E1B3A" }} data-testid="text-total-studies">{stats.totalStudies}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Studies</div>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-xl p-4" style={{ background: "#ffffff", border: "1px solid rgba(63,52,198,0.08)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold tracking-widest uppercase" style={{ color: "#8A7260" }}>Membership Tiers</span>
+            <Users className="h-4 w-4" style={{ color: "#3F34C6" }} />
+          </div>
+          <div className="grid grid-cols-4 gap-1 text-center">
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#1E1B3A" }} data-testid="text-free-companies">{stats.free}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Free</div>
+            </div>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#3F34C6" }} data-testid="text-starter-companies">{stats.starter}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Starter</div>
+            </div>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#3F34C6" }} data-testid="text-growth-companies">{stats.growth}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Growth</div>
+            </div>
+            <div>
+              <div className="font-serif text-xl font-normal leading-none mb-0.5" style={{ color: "#3F34C6" }} data-testid="text-scale-companies">{stats.scale}</div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Scale</div>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-xl p-4" style={{ background: "#ffffff", border: "1px solid rgba(63,52,198,0.08)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold tracking-widest uppercase" style={{ color: "#8A7260" }}>Total Credits</span>
+            <CreditCard className="h-4 w-4" style={{ color: "#3F34C6" }} />
+          </div>
+          <div className="grid grid-cols-2 gap-4 text-center">
+            <div>
+              <div className="flex items-center justify-center gap-1 mb-0.5">
+                <Zap className="h-3 w-3" style={{ color: "#3F34C6" }} />
+                <span className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }} data-testid="text-basic-credits">
+                  {stats.totalBasicCredits - stats.usedBasicCredits}
+                </span>
+              </div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Basic</div>
+            </div>
+            <div>
+              <div className="flex items-center justify-center gap-1 mb-0.5">
+                <Crown className="h-3 w-3" style={{ color: "#3F34C6" }} />
+                <span className="font-serif text-xl font-normal leading-none" style={{ color: "#1E1B3A" }} data-testid="text-pro-credits">
+                  {stats.totalProCredits - stats.usedProCredits}
+                </span>
+              </div>
+              <div className="text-[10px]" style={{ color: "#8A7260" }}>Pro</div>
+            </div>
+          </div>
+        </div>
       </div>
       <Card>
         <CardHeader>

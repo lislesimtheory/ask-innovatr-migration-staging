@@ -294,7 +294,7 @@ export default function ConceptDetailPanel({ studyId }: Props) {
                     className="min-w-56 rounded-lg border px-3 py-2 text-left transition-colors lg:w-full"
                     style={{
                       background: isActive ? "#F8F7FF" : "#FFFFFF",
-                      borderColor: isActive ? "#3A2FBF" : "#EBEBEB",
+                      borderColor: isActive ? "#3F34C6" : "#EBEBEB",
                     }}
                     data-testid={`button-concept-nav-${concept.id}`}
                   >
@@ -390,7 +390,7 @@ export default function ConceptDetailPanel({ studyId }: Props) {
                             tick={{ fontSize: 11 }}
                           />
                           <Tooltip formatter={(v: number) => [`${Math.round(v)}%`, "Agreement"]} />
-                          <Bar dataKey="value" fill="#3A2FBF" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} />
+                          <Bar dataKey="value" fill="#3F34C6" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

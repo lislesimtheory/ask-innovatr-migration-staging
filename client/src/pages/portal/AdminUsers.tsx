@@ -308,7 +308,7 @@ export default function AdminUsers() {
           <Button 
             onClick={() => setModalOpen(true)} 
             className="rounded-full"
-            style={{ backgroundColor: '#0033A0' }}
+            style={{ backgroundColor: '#3F34C6' }}
             data-testid="button-new-user"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -330,7 +330,7 @@ export default function AdminUsers() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-blue-50">
-                <Users className="w-5 h-5 text-[#0033A0]" />
+                <Users className="w-5 h-5 text-[#3F34C6]" />
               </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
@@ -754,7 +754,7 @@ export default function AdminUsers() {
                     onClick={handleSaveNotes}
                     disabled={editNotes === (selectedUser.internalNotes || "")}
                     className="rounded-full"
-                    style={{ backgroundColor: '#0033A0' }}
+                    style={{ backgroundColor: '#3F34C6' }}
                     data-testid="button-save-notes"
                   >
                     Save Notes

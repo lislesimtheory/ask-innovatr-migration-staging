@@ -116,7 +116,7 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 };
 
 const accessConfig: Record<string, { label: string; color: string }> = {
-  public: { label: "Free", color: "bg-blue-50 text-[#0033A0]" },
+  public: { label: "Free", color: "bg-blue-50 text-[#3F34C6]" },
   starter: { label: "Starter", color: "bg-violet-50 text-violet-700" },
   growth: { label: "Growth", color: "bg-orange-50 text-orange-700" },
   scale: { label: "Scale", color: "bg-emerald-50 text-emerald-700" },
@@ -138,7 +138,7 @@ function normalizeAccessLevel(level: string | undefined): string {
 }
 
 const categoryColors: Record<string, string> = {
-  Insights: "bg-blue-50 text-[#0033A0]",
+  Insights: "bg-blue-50 text-[#3F34C6]",
   Launch: "bg-orange-50 text-orange-700",
   Inside: "bg-violet-50 text-violet-700",
   IRL: "bg-rose-50 text-rose-700",
@@ -580,8 +580,8 @@ export default function AdminReports() {
           onClick={() => setRequestsExpanded(prev => !prev)}
         >
           <div className="flex items-center gap-2">
-            <MessageSquarePlus className="w-5 h-5 text-[#0033A0]" />
-            <h3 className="text-lg font-semibold text-gray-900">Trend Report Requests</h3>
+            <MessageSquarePlus className="w-5 h-5 text-[#3F34C6]" />
+            <h3 className="text-lg font-semibold text-[#1E1B3A]">Trend Report Requests</h3>
             {pendingRequestsCount > 0 && (
               <Badge className="bg-amber-100 text-amber-700 border-0 text-xs">
                 {pendingRequestsCount} pending
@@ -623,7 +623,7 @@ export default function AdminReports() {
                           <TableCell className="text-sm text-gray-600 whitespace-nowrap">
                             {new Date(req.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                           </TableCell>
-                          <TableCell className="text-sm font-medium text-gray-900">{req.name}</TableCell>
+                          <TableCell className="text-sm font-medium text-[#1E1B3A]">{req.name}</TableCell>
                           <TableCell className="text-sm text-gray-600">{req.email}</TableCell>
                           <TableCell className="text-sm text-gray-600">{req.companyName}</TableCell>
                           <TableCell className="text-sm text-gray-600">{req.industry}</TableCell>
@@ -674,13 +674,9 @@ export default function AdminReports() {
 
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h2 
-            className="text-2xl font-bold mb-1 text-gray-900"
-            style={{ fontFamily: 'DM Serif Display, serif' }}
-          >
-            Intelligence Management
-          </h2>
-          <p className="text-sm text-muted-foreground">
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-1.5" style={{ color: "#3F34C6" }}>Admin · Content</div>
+          <h2 className="font-serif text-2xl leading-tight mb-1" style={{ color: "#1E1B3A" }}>Intelligence Management</h2>
+          <p className="text-sm" style={{ color: "#8A7260" }}>
             Create, edit and schedule research reports and insights
           </p>
         </div>
@@ -706,7 +702,7 @@ export default function AdminReports() {
           <Button 
             onClick={handleNew} 
             className="rounded-full"
-            style={{ backgroundColor: '#0033A0' }}
+            style={{ backgroundColor: '#3F34C6' }}
             data-testid="button-new-report"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -716,55 +712,50 @@ export default function AdminReports() {
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <Card className="bg-white border">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-50">
-                <FileText className="w-5 h-5 text-[#0033A0]" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Reports</p>
-              </div>
+        <div className="rounded-xl p-4" style={{ background: "#ffffff", border: "1px solid rgba(63,52,198,0.09)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)" }}>
+              <FileText className="w-4 h-4" style={{ color: "#3F34C6" }} />
             </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-white border">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-50">
-                <Eye className="w-5 h-5 text-green-700" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900">{stats.published}</p>
-                <p className="text-xs text-muted-foreground">Published</p>
-              </div>
+            <div>
+              <p className="font-serif text-2xl font-normal leading-none" style={{ color: "#1E1B3A" }}>{stats.total}</p>
+              <p className="text-xs mt-0.5" style={{ color: "#8A7260" }}>Total Reports</p>
             </div>
-          </CardContent>
-        </Card>
-        <Card 
-          className="bg-white border hover-elevate active-elevate-2 cursor-pointer"
+          </div>
+        </div>
+        <div className="rounded-xl p-4" style={{ background: "#ffffff", border: "1px solid rgba(42,158,92,0.12)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(42,158,92,0.08)" }}>
+              <Eye className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div>
+              <p className="font-serif text-2xl font-normal leading-none text-emerald-700">{stats.published}</p>
+              <p className="text-xs mt-0.5" style={{ color: "#8A7260" }}>Published</p>
+            </div>
+          </div>
+        </div>
+        <div
+          className="rounded-xl p-4 cursor-pointer hover-elevate"
+          style={{ background: "#ffffff", border: "1px solid rgba(202,138,4,0.12)", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
           onClick={() => {
             const el = document.querySelector('[data-testid="insight-mailers-section"]');
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
         >
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-50">
-                <Clock className="w-5 h-5 text-amber-700" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900">{stats.scheduled}</p>
-                <p className="text-xs text-muted-foreground">Scheduled Content</p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-amber-50">
+              <Clock className="w-4 h-4 text-amber-600" />
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <p className="font-serif text-2xl font-normal leading-none text-amber-700">{stats.scheduled}</p>
+              <p className="text-xs mt-0.5" style={{ color: "#8A7260" }}>Scheduled Content</p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <Card className="bg-white border">
-        <CardContent className="p-4">
+      <div style={{ background: "#ffffff", border: "1px solid rgba(63,52,198,0.08)", borderRadius: 14, boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+        <div className="p-4">
           <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
             <div className="relative flex-1 w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -845,8 +836,8 @@ export default function AdminReports() {
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {viewMode === "calendar" ? (
         <Card className="bg-white border p-4" data-testid="calendar-view">
@@ -991,7 +982,7 @@ export default function AdminReports() {
                           </div>
                         ) : (
                           <div className="max-w-[300px] group/title">
-                            <p className="font-medium text-sm text-gray-900 truncate flex items-center gap-1.5">
+                            <p className="font-medium text-sm text-[#1E1B3A] truncate flex items-center gap-1.5">
                               {report.title}
                             </p>
                             <p className="text-xs text-muted-foreground truncate">{report.teaser}</p>
@@ -1121,7 +1112,7 @@ export default function AdminReports() {
 
       {(() => {
         const channelConfig = [
-          { key: "inside", label: "Inside", icon: Mail, color: "text-[#0033A0]", bgColor: "bg-[#0033A0]/10" },
+          { key: "inside", label: "Inside", icon: Mail, color: "text-[#3F34C6]", bgColor: "bg-[#3F34C6]/10" },
           { key: "insights", label: "Insights", icon: BarChart3, color: "text-violet-600", bgColor: "bg-violet-100" },
           { key: "launch", label: "Launch", icon: Rocket, color: "text-orange-600", bgColor: "bg-orange-100" },
           { key: "irl", label: "IRL", icon: Users, color: "text-emerald-600", bgColor: "bg-emerald-100" },
@@ -1135,7 +1126,7 @@ export default function AdminReports() {
         const statusColors: Record<string, string> = {
           sent: "bg-green-100 text-green-700",
           scheduled: "bg-gray-100 text-gray-600",
-          upcoming: "bg-blue-100 text-[#0033A0]",
+          upcoming: "bg-blue-100 text-[#3F34C6]",
           overdue: "bg-red-100 text-red-700",
           draft: "bg-amber-100 text-amber-700",
         };
@@ -1143,15 +1134,12 @@ export default function AdminReports() {
           <div data-testid="insight-mailers-section" className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#0033A0]" />
-                <h2
-                  className="text-2xl font-bold text-gray-900"
-                  style={{ fontFamily: 'DM Serif Display, serif' }}
-                >
+                <Sparkles className="w-5 h-5" style={{ color: "#3F34C6" }} />
+                <h2 className="font-serif text-2xl leading-tight" style={{ color: "#1E1B3A" }}>
                   Content Schedule
                 </h2>
                 {upcomingMailersCount > 0 && (
-                  <Badge className="bg-blue-100 text-[#0033A0] border-0 text-xs">
+                  <Badge className="bg-blue-100 text-[#3F34C6] border-0 text-xs">
                     {upcomingMailersCount} upcoming
                   </Badge>
                 )}
@@ -1174,7 +1162,7 @@ export default function AdminReports() {
                           <div className={`flex items-center justify-center w-7 h-7 rounded-md ${channel.bgColor}`}>
                             <ChannelIcon className={`w-4 h-4 ${channel.color}`} />
                           </div>
-                          <h3 className="text-sm font-semibold text-gray-900">{channel.label}</h3>
+                          <h3 className="text-sm font-semibold text-[#1E1B3A]">{channel.label}</h3>
                           <Badge className="bg-gray-100 text-gray-600 border-0 text-xs ml-auto">
                             {channelMailers.length}
                           </Badge>
@@ -1200,7 +1188,7 @@ export default function AdminReports() {
                                       {mailer.mailerNumber}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                      <p className="text-xs font-semibold text-gray-900 leading-tight truncate">{mailer.topic}</p>
+                                      <p className="text-xs font-semibold text-[#1E1B3A] leading-tight truncate">{mailer.topic}</p>
                                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                         <Badge className={`text-[10px] border-0 px-1.5 py-0 ${statusColors[autoStatus] || "bg-gray-100 text-gray-700"}`}>
                                           {autoStatus}
@@ -1233,7 +1221,7 @@ export default function AdminReports() {
                                     )}
                                     <div>
                                       <p className="text-[10px] font-medium text-muted-foreground mb-0.5">Subject</p>
-                                      <p className="text-xs text-gray-900">{mailer.subjectLine}</p>
+                                      <p className="text-xs text-[#1E1B3A]">{mailer.subjectLine}</p>
                                     </div>
                                     <div>
                                       <p className="text-[10px] font-medium text-muted-foreground mb-0.5">Preview</p>

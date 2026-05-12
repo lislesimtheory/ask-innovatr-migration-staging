@@ -6,7 +6,7 @@ import {
 } from "recharts";
 
 const COLORS = {
-  winRate: "#3A2FBF",
+  winRate: "#3F34C6",
   interest: "#3B82F6",
 };
 
