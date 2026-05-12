@@ -1,0 +1,392 @@
+MASTER REPLIT UI/UX VISUAL REFINEMENT PROMPT
+We are NOT redesigning the portal structure, flows, functionality, navigation, or component architecture.
+
+We are ONLY upgrading the visual design system, styling language, spacing rhythm, and overall emotional feel of the product.
+
+The current portal feels:
+
+too pastel
+
+too flat
+
+too template-like
+
+slightly masculine and corporate
+
+repetitive in spacing and card treatment
+
+visually safe
+
+lacking premium depth and product personality
+
+We want to evolve the UI into a more:
+
+modern
+
+glossy
+
+premium
+
+editorial
+
+intelligent
+
+strategic
+
+“Lovable-style”
+
+polished SaaS product experience
+
+The emotional direction should feel like:
+“premium strategic intelligence platform”
+NOT “generic analytics dashboard”
+
+IMPORTANT:
+Keep the existing UX structure intact.
+Do NOT rebuild layouts.
+Do NOT change functionality.
+Do NOT restructure the app.
+This is a VISUAL SYSTEM refinement only.
+
+DESIGN DIRECTION
+Blend:
+
+modern AI SaaS
+
+editorial strategy presentation
+
+premium dashboard UI
+
+subtle futurism
+
+clean business storytelling
+
+The UI should feel:
+
+bright
+
+alive
+
+confident
+
+strategic
+
+elegant
+
+slightly playful
+
+high-end
+
+mobile polished
+
+Avoid:
+
+dull greys
+
+washed out pastels
+
+overly corporate enterprise styling
+
+harsh masculine fintech vibes
+
+claude-style generic dashboards
+
+overly minimalist sterile design
+
+excessive borders
+
+flat cards
+
+muddy shadows
+
+low-contrast layouts
+
+VISUAL REFERENCES TO FOLLOW
+Use the attached portfolio references as the PRIMARY visual inspiration:
+
+glossy cobalt/indigo gradients
+
+brighter surface contrast
+
+cleaner spacing
+
+more premium cards
+
+modern widget feel
+
+softer but richer colour usage
+
+editorial typography hierarchy
+
+The attached Innovatr presentation system should also influence:
+
+typography hierarchy
+
+white-space rhythm
+
+insight-led structure
+
+strategic storytelling feel
+
+CORE VISUAL UPDATES
+1. COLOR SYSTEM
+PRIMARY BRAND BLUE:
+Use a richer glossy cobalt/indigo blue similar to:
+#3F34C6
+
+Secondary accent blues:
+#4EC9E8
+#6AA8FF
+#5B6CFF
+
+Bright pastel support colours ONLY:
+
+brighter sage
+
+brighter lilac
+
+brighter coral
+
+brighter mint
+
+brighter peach
+
+Pastels must feel:
+
+fresh
+
+clean
+
+modern
+
+saturated enough to create energy
+
+Avoid dusty muted tones.
+
+Increase vibrancy by 15–20%.
+
+2. SURFACE DESIGN
+Introduce:
+
+glossy surfaces
+
+subtle glassmorphism
+
+layered cards
+
+soft gradients
+
+richer elevation hierarchy
+
+Cards should feel:
+
+tactile
+
+premium
+
+slightly floating
+
+more widget-like
+
+Use:
+
+subtle inner glow
+
+soft ambient shadows
+
+gradient borders VERY lightly
+
+smooth radius system (18–28px)
+
+NO harsh neumorphism.
+NO overdone glow effects.
+
+3. CARD SYSTEM
+Current cards feel repetitive and flat.
+
+Improve by:
+
+varying card hierarchy
+
+introducing depth differences
+
+creating “hero widgets”
+
+using stronger spacing rhythm
+
+improving hover states
+
+adding subtle visual motion
+
+improving internal padding consistency
+
+Cards should feel like:
+“strategic intelligence widgets”
+
+Not:
+“dashboard containers”
+
+4. TYPOGRAPHY
+Typography should feel editorial and strategic.
+
+Use:
+
+strong display serif moments for hero sections/headlines
+
+modern sans-serif for UI/content
+
+Hierarchy should feel:
+
+premium presentation design
+
+strategy deck inspired
+
+modern SaaS
+
+Increase visual contrast between:
+
+labels
+
+headings
+
+body text
+
+metrics
+
+Avoid:
+
+tiny low-contrast UI text
+
+overuse of grey
+
+overly compressed sections
+
+5. SPACING SYSTEM
+Current portal feels slightly cramped and repetitive.
+
+Adopt spacing similar to the portfolio:
+
+more breathing room
+
+stronger section separation
+
+cleaner vertical rhythm
+
+more premium whitespace
+
+Use:
+
+larger section padding
+
+cleaner alignment
+
+more intentional grid spacing
+
+Whitespace should feel luxurious, not empty.
+
+6. HERO SECTIONS
+Hero areas should feel:
+
+cinematic
+
+glossy
+
+modern
+
+strategic
+
+premium
+
+Introduce:
+
+richer gradient blending
+
+layered transparency
+
+subtle depth
+
+stronger typography hierarchy
+
+Keep professional.
+Avoid gaming/anime/web3 aesthetics.
+
+7. MOBILE EXPERIENCE
+VERY IMPORTANT:
+The portal must feel:
+
+premium on mobile
+
+responsive
+
+smooth
+
+widget-based
+
+touch-friendly
+
+Improve:
+
+spacing on mobile
+
+card stacking
+
+typography scaling
+
+touch targets
+
+dashboard flow
+
+Mobile should feel like a premium app, not a compressed desktop dashboard.
+
+8. MICRO-INTERACTIONS
+Introduce subtle:
+
+hover elevation
+
+opacity transitions
+
+glow shifts
+
+smooth motion
+
+card transitions
+
+loading polish
+
+Keep animations:
+
+minimal
+
+elegant
+
+strategic
+
+smooth
+
+NO excessive motion.
+
+OVERALL GOAL
+The final product should feel like:
+“the strategic intelligence layer between research, culture, AI, and business decisions.”
+
+The UI should feel:
+
+ownable
+
+premium
+
+modern
+
+visually memorable
+
+strategically intelligent
+
+polished enough for enterprise clients
+
+but fresh enough for modern brands and startups
+
+Think:
+“editorial strategy platform meets premium AI SaaS”
+
+NOT:
+“generic analytics dashboard template”
