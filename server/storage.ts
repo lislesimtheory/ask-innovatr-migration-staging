@@ -1809,8 +1809,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteExpiredSessions(): Promise<number> {
-    const result = await db.delete(sessions).where(lte(sessions.expiresAt, new Date()));
-    return (result as any).rowCount ?? 0;
+    const deleted = await db
+      .delete(sessions)
+      .where(lte(sessions.expiresAt, new Date()))
+      .returning({ id: sessions.id });
+    return deleted.length;
   }
 
   async createCreditLedgerEntry(entry: InsertCreditLedger): Promise<CreditLedgerEntry> {
