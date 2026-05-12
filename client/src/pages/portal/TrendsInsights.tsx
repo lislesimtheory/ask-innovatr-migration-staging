@@ -896,11 +896,7 @@ export default function TrendsInsights() {
                     onClick={() => setFilters({ category: cat.value })}
                     className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                       isActive
-                        ? cat.value === "all"
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : colors
-                            ? `${colors.bg} ${colors.text} border-current`
-                            : "bg-primary text-primary-foreground border-primary"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
                     }`}
                     data-testid={`pill-category-${cat.value.toLowerCase()}`}
