@@ -888,8 +888,6 @@ export default function TrendsInsights() {
                 { value: "IRL", label: "IRL" },
               ].map((cat) => {
                 const isActive = filters.category === cat.value;
-                const catKey = cat.value.toLowerCase();
-                const colors = categoryColors[catKey];
                 return (
                   <button
                     key={cat.value}
