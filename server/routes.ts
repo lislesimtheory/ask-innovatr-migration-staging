@@ -3874,7 +3874,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ── CSV Data File Routes (admin-only) ────────────────────────────────────
 
-  // Upload one or more CSV files to a client report
+  /**
+   * Validate a CSV buffer before storing it.
+   * Returns a human-readable error string, or null if the file is valid.
+   */
+  function validateCsvBuffer(buffer: Buffer, filename: string): string | null {
+    // 1. Encoding check — must be valid UTF-8
+    let text: string;
+    try {
+      // Node's TextDecoder will throw on invalid byte sequences when fatal:true
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      return `"${filename}" appears to use a non-UTF-8 encoding. Please save the file as UTF-8 CSV and try again.`;
+    }
+
+    // 2. Strip BOM if present
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+
+    // 3. Split into non-empty lines
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+
+    // 4. Must have at least a header row + one data row
+    if (lines.length < 2) {
+      return `"${filename}" has fewer than 2 rows (found ${lines.length}). The file must have a header row followed by at least one row of data.`;
+    }
+
+    // 5. Parse the header row — must have at least one non-empty column name
+    const parseCSVLine = (line: string): string[] => {
+      const result: string[] = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current);
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current);
+      return result;
+    };
+
+    const headers = parseCSVLine(lines[0]).map(h => h.trim());
+    const nonEmptyHeaders = headers.filter(h => h.length > 0);
+    if (nonEmptyHeaders.length === 0) {
+      return `"${filename}" has no column headers in the first row. The first row must contain column names.`;
+    }
+
+    // 6. Warn if the first data row has far fewer columns than the header
+    // (likely a badly-structured/non-tabular layout)
+    const firstDataCols = parseCSVLine(lines[1]).length;
+    if (headers.length > 1 && firstDataCols < Math.ceil(headers.length / 2)) {
+      return `"${filename}" looks non-tabular — the header row has ${headers.length} columns but the first data row only has ${firstDataCols}. Please check the file layout and try again.`;
+    }
+
+    return null; // ✓ valid
+  }
+
+  const CSV_EXTENSIONS = new Set([".csv"]);
+
+  // Upload one or more report asset files to a client report
   app.post(
     "/api/admin/client-reports/:reportId/data-files",
     requireAdmin,
@@ -3887,6 +3951,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const files = req.files as Express.Multer.File[];
         if (!files || files.length === 0) return res.status(400).json({ error: "No files uploaded" });
+
+        // Validate any CSV files before storing anything
+        for (const file of files) {
+          const ext = file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+          if (CSV_EXTENSIONS.has(ext)) {
+            const validationError = validateCsvBuffer(file.buffer, file.originalname);
+            if (validationError) {
+              return res.status(422).json({ error: validationError });
+            }
+          }
+        }
 
         const created = [];
         for (const file of files) {

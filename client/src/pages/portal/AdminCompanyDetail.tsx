@@ -427,11 +427,19 @@ export default function AdminCompanyDetail() {
         method: "POST",
         body: formData,
       });
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) {
+        let message = "Could not upload file(s).";
+        try {
+          const body = await res.json();
+          if (body?.error) message = body.error;
+        } catch {}
+        toast({ title: "Upload Failed", description: message, variant: "destructive" });
+        return;
+      }
       await fetchDataFilesForReport(reportId);
-      toast({ title: "Files Uploaded", description: `${files.length} CSV file(s) attached to report` });
+      toast({ title: "Files Uploaded", description: `${files.length} file(s) attached to report` });
     } catch (err) {
-      toast({ title: "Upload Failed", description: "Could not upload CSV files", variant: "destructive" });
+      toast({ title: "Upload Failed", description: "Could not upload file(s).", variant: "destructive" });
     } finally {
       setUploadingCsvForReport(null);
     }
