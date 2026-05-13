@@ -306,15 +306,15 @@ export default function CreditsAndBilling() {
                 className="rounded-2xl overflow-hidden"
                 style={{
                   background: "#ffffff",
-                  border: "1px solid rgba(63,52,198,0.09)",
-                  boxShadow: "0 4px 18px rgba(63,52,198,0.07), 0 1px 4px rgba(0,0,0,0.04)",
+                  border: "1px solid rgba(85,102,238,0.09)",
+                  boxShadow: "0 4px 18px rgba(85,102,238,0.07), 0 1px 4px rgba(0,0,0,0.04)",
                 }}
               >
-                <div className="px-5 py-4" style={{ background: "linear-gradient(135deg, rgba(63,52,198,0.06) 0%, rgba(63,52,198,0.02) 100%)", borderBottom: "1px solid rgba(63,52,198,0.07)" }}>
-                  <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#3F34C6" }}>Research Credits</div>
+                <div className="px-5 py-4" style={{ background: "linear-gradient(135deg, rgba(85,102,238,0.06) 0%, rgba(85,102,238,0.02) 100%)", borderBottom: "1px solid rgba(85,102,238,0.07)" }}>
+                  <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#5566EE" }}>Research Credits</div>
                   <div className="flex items-center justify-between">
                     <div className="font-serif text-xl leading-tight" style={{ color: "#1E1B3A" }}>Test24 Basic</div>
-                    <div className="text-2xl font-serif font-medium" style={{ color: "#3F34C6" }}>{basicCredits.remaining}</div>
+                    <div className="text-2xl font-serif font-medium" style={{ color: "#5566EE" }}>{basicCredits.remaining}</div>
                   </div>
                   <div className="text-xs mt-0.5" style={{ color: "#8A7260" }}>
                     {company?.tier ? `Included in ${company.tier.charAt(0) + company.tier.slice(1).toLowerCase()} Membership` : 'Company credits'}
@@ -326,8 +326,8 @@ export default function CreditsAndBilling() {
                       <span>Used: {basicCredits.total - basicCredits.remaining} of {basicCredits.total}</span>
                       <span>{Math.round(100 - basicPercentage)}% used</span>
                     </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
-                      <div className="h-full rounded-full transition-all" style={{ width: `${100 - basicPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #5B6CFF)" }} />
+                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(85,102,238,0.08)" }}>
+                      <div className="h-full rounded-full transition-all" style={{ width: `${100 - basicPercentage}%`, background: "linear-gradient(90deg, #5566EE, #7788FF)" }} />
                     </div>
                   </div>
                   <p className="text-xs" style={{ color: "#8A7260" }}>
@@ -341,15 +341,15 @@ export default function CreditsAndBilling() {
                 className="rounded-2xl overflow-hidden"
                 style={{
                   background: "#ffffff",
-                  border: "1px solid rgba(63,52,198,0.09)",
-                  boxShadow: "0 4px 18px rgba(63,52,198,0.07), 0 1px 4px rgba(0,0,0,0.04)",
+                  border: "1px solid rgba(85,102,238,0.09)",
+                  boxShadow: "0 4px 18px rgba(85,102,238,0.07), 0 1px 4px rgba(0,0,0,0.04)",
                 }}
               >
-                <div className="px-5 py-4" style={{ background: "linear-gradient(135deg, rgba(139,92,246,0.06) 0%, rgba(63,52,198,0.02) 100%)", borderBottom: "1px solid rgba(63,52,198,0.07)" }}>
-                  <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#3F34C6" }}>Premium Research Credits</div>
+                <div className="px-5 py-4" style={{ background: "linear-gradient(135deg, rgba(85,102,238,0.06) 0%, rgba(85,102,238,0.02) 100%)", borderBottom: "1px solid rgba(85,102,238,0.07)" }}>
+                  <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#5566EE" }}>Premium Research Credits</div>
                   <div className="flex items-center justify-between">
                     <div className="font-serif text-xl leading-tight" style={{ color: "#1E1B3A" }}>Test24 Pro</div>
-                    <div className="text-2xl font-serif font-medium" style={{ color: "#3F34C6" }}>{proCredits.remaining}</div>
+                    <div className="text-2xl font-serif font-medium" style={{ color: "#5566EE" }}>{proCredits.remaining}</div>
                   </div>
                   <div className="text-xs mt-0.5" style={{ color: "#8A7260" }}>
                     {company?.tier ? `Included in ${company.tier.charAt(0) + company.tier.slice(1).toLowerCase()} Membership` : 'Company credits'}
@@ -361,8 +361,8 @@ export default function CreditsAndBilling() {
                       <span>Used: {proCredits.total - proCredits.remaining} of {proCredits.total}</span>
                       <span>{Math.round(100 - proPercentage)}% used</span>
                     </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
-                      <div className="h-full rounded-full transition-all" style={{ width: `${100 - proPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #8B5CF6)" }} />
+                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(85,102,238,0.08)" }}>
+                      <div className="h-full rounded-full transition-all" style={{ width: `${100 - proPercentage}%`, background: "linear-gradient(90deg, #5566EE, #8B5CF6)" }} />
                     </div>
                   </div>
                   <p className="text-xs" style={{ color: "#8A7260" }}>

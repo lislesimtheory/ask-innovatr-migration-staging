@@ -13,8 +13,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3F34C6";
-const VIO_LT   = "#ECEAFF";
+const VIO      = "#5566EE";
+const VIO_LT   = "#E8ECFF";
 const CORAL    = "#E8503A";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
@@ -97,11 +97,11 @@ export default function ExplorePage() {
       <div className="portal-workspace">
         <div
           className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between px-4 sm:px-8 py-5 sm:py-7"
-          style={{ background: "linear-gradient(135deg, #1A1640 0%, #2C2570 50%, #3F34C6 100%)" }}
+          style={{ background: "linear-gradient(135deg, #2840B8 0%, #3B52CA 50%, #5566EE 100%)" }}
         >
           <div className="min-w-0 flex-1">
             <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Explore" }]} textColor="rgba(255,255,255,0.55)" />
-            <div className="text-[11px] font-bold tracking-widest uppercase mb-2 mt-1" style={{ color: "#5B6CFF" }}>
+            <div className="text-[11px] font-bold tracking-widest uppercase mb-2 mt-1" style={{ color: "rgba(255,255,255,0.65)" }}>
               Phase 01 · Explore
             </div>
             <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">What is happening in my market?</h1>
@@ -131,7 +131,7 @@ export default function ExplorePage() {
               <div className="flex flex-col items-center justify-center py-16 px-4">
                 <div
                   className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
-                  style={{ background: "linear-gradient(135deg, #ECEAFF 0%, #d8d4ff 100%)", border: `1px solid ${VIO_LT}` }}
+                  style={{ background: "linear-gradient(135deg, #E8ECFF 0%, #d0d8ff 100%)", border: `1px solid ${VIO_LT}` }}
                 >
                   <Rocket className="w-8 h-8" style={{ color: VIO }} />
                 </div>

@@ -3,7 +3,7 @@ import { LayoutDashboard, FlaskConical, BarChart2, Lightbulb, Building2, Setting
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 
-const COBALT = "#3F34C6";
+const COBALT = "#5566EE";
 
 function MobileNavBtn({ icon, label, isActive, onClick, testId }: {
   icon: React.ReactNode; label: string; isActive: boolean; onClick: () => void; testId?: string;
@@ -50,7 +50,7 @@ export function MobilePortalNav() {
         right: 0,
         bottom: 0,
         zIndex: 30,
-        background: "linear-gradient(135deg, #0F0D2A 0%, #3F34C6 100%)",
+        background: "linear-gradient(135deg, #2840B8 0%, #3B52CA 100%)",
         borderTop: "1px solid rgba(255,255,255,0.08)",
         height: "56px",
       }}

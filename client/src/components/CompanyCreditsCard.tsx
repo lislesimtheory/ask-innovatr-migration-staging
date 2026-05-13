@@ -93,17 +93,17 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
       className="rounded-2xl overflow-hidden"
       style={{
         background: "#ffffff",
-        border: "1px solid rgba(63,52,198,0.09)",
-        boxShadow: "0 4px 18px rgba(63,52,198,0.08), 0 1px 4px rgba(0,0,0,0.04)",
+        border: "1px solid rgba(85,102,238,0.09)",
+        boxShadow: "0 4px 18px rgba(85,102,238,0.08), 0 1px 4px rgba(0,0,0,0.04)",
       }}
       data-testid="card-company-credits"
     >
       <div
         className="px-6 py-4 flex items-center justify-between"
-        style={{ background: "linear-gradient(135deg, rgba(63,52,198,0.06) 0%, rgba(63,52,198,0.02) 100%)", borderBottom: "1px solid rgba(63,52,198,0.08)" }}
+        style={{ background: "linear-gradient(135deg, rgba(85,102,238,0.06) 0%, rgba(85,102,238,0.02) 100%)", borderBottom: "1px solid rgba(85,102,238,0.08)" }}
       >
         <div>
-          <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#3F34C6" }}>
+          <div className="text-[11px] font-bold tracking-widest uppercase mb-1" style={{ color: "#5566EE" }}>
             Company Account
           </div>
           <div className="font-serif text-xl font-medium leading-tight" style={{ color: "#1E1B3A" }} data-testid="text-company-credits-title">
@@ -114,8 +114,8 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)", border: "1px solid rgba(63,52,198,0.12)" }}>
-            <Building2 className="w-5 h-5" style={{ color: "#3F34C6" }} />
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "rgba(85,102,238,0.08)", border: "1px solid rgba(85,102,238,0.12)" }}>
+            <Building2 className="w-5 h-5" style={{ color: "#5566EE" }} />
           </div>
           <Badge
             variant="secondary"
@@ -134,19 +134,19 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium flex items-center gap-2" style={{ color: "#1E1B3A" }}>
-                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)" }}>
-                      <Zap className="w-3.5 h-3.5" style={{ color: "#3F34C6" }} />
+                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(85,102,238,0.08)" }}>
+                      <Zap className="w-3.5 h-3.5" style={{ color: "#5566EE" }} />
                     </span>
                     Test24 Basic
                   </span>
-                  <span className="text-sm font-semibold" style={{ color: "#3F34C6" }} data-testid="text-basic-credits-remaining">
+                  <span className="text-sm font-semibold" style={{ color: "#5566EE" }} data-testid="text-basic-credits-remaining">
                     {basicRemaining} <span className="font-normal text-xs" style={{ color: "#8A7260" }}>of {company.basicCreditsTotal}</span>
                   </span>
                 </div>
-                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(85,102,238,0.08)" }}>
                   <div
                     className="h-full rounded-full transition-all"
-                    style={{ width: `${basicPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #5B6CFF)" }}
+                    style={{ width: `${basicPercentage}%`, background: "linear-gradient(90deg, #5566EE, #7788FF)" }}
                     data-testid="progress-basic-credits"
                   />
                 </div>
@@ -157,19 +157,19 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium flex items-center gap-2" style={{ color: "#1E1B3A" }}>
-                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(63,52,198,0.08)" }}>
-                      <Crown className="w-3.5 h-3.5" style={{ color: "#3F34C6" }} />
+                    <span className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(85,102,238,0.08)" }}>
+                      <Crown className="w-3.5 h-3.5" style={{ color: "#5566EE" }} />
                     </span>
                     Test24 Pro
                   </span>
-                  <span className="text-sm font-semibold" style={{ color: "#3F34C6" }} data-testid="text-pro-credits-remaining">
+                  <span className="text-sm font-semibold" style={{ color: "#5566EE" }} data-testid="text-pro-credits-remaining">
                     {proRemaining} <span className="font-normal text-xs" style={{ color: "#8A7260" }}>of {company.proCreditsTotal}</span>
                   </span>
                 </div>
-                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(63,52,198,0.08)" }}>
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(85,102,238,0.08)" }}>
                   <div
                     className="h-full rounded-full transition-all"
-                    style={{ width: `${proPercentage}%`, background: "linear-gradient(90deg, #3F34C6, #8B5CF6)" }}
+                    style={{ width: `${proPercentage}%`, background: "linear-gradient(90deg, #5566EE, #8B5CF6)" }}
                     data-testid="progress-pro-credits"
                   />
                 </div>
@@ -185,7 +185,7 @@ export default function CompanyCreditsCard({ companyId }: CompanyCreditsCardProp
           </div>
         )}
         {company.contractEnd && (
-          <div className="flex items-center gap-2 text-xs mt-4 pt-4" style={{ borderTop: "1px solid rgba(63,52,198,0.08)", color: "#8A7260" }}>
+          <div className="flex items-center gap-2 text-xs mt-4 pt-4" style={{ borderTop: "1px solid rgba(85,102,238,0.08)", color: "#8A7260" }}>
             <Clock className="w-3.5 h-3.5" />
             <span data-testid="text-contract-end">Contract ends: {formatDate(company.contractEnd)}</span>
           </div>

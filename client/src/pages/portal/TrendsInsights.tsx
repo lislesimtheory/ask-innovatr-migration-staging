@@ -161,8 +161,8 @@ function getAccessIndicator(report: Report, userTier?: string, isLoggedIn?: bool
   // Logged-in FREE tier members: all content is locked (show lock on every report)
   if (isLoggedIn) {
     return (
-      <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(63,52,198,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
-        <Lock className="w-3.5 h-3.5" style={{ color: '#3F34C6' }} />
+      <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(85,102,238,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
+        <Lock className="w-3.5 h-3.5" style={{ color: '#5566EE' }} />
       </div>
     );
   }
@@ -180,8 +180,8 @@ function getAccessIndicator(report: Report, userTier?: string, isLoggedIn?: bool
   }
   
   return (
-    <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(63,52,198,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
-      <Lock className="w-3.5 h-3.5" style={{ color: '#3F34C6' }} />
+    <div className="absolute top-2 right-2 rounded-full p-1.5" style={{ background: 'rgba(85,102,238,0.12)', backdropFilter: 'blur(4px)' }} title="Members only">
+      <Lock className="w-3.5 h-3.5" style={{ color: '#5566EE' }} />
     </div>
   );
 }

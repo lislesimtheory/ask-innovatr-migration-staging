@@ -18,8 +18,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3F34C6";
-const VIO_LT   = "#ECEAFF";
+const VIO      = "#5566EE";
+const VIO_LT   = "#E8ECFF";
 const CORAL    = "#E8503A";
 const CORAL_LT = "#FDECEA";
 const N200     = "#EBEBEB";
@@ -34,7 +34,7 @@ const ACT_COLOR = CORAL;
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid rgba(63,52,198,0.08)`,
+  border: `1px solid rgba(85,102,238,0.08)`,
   borderRadius: 20,
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
@@ -604,7 +604,7 @@ export default function ActPage() {
                   {/* ── Tailored Consult Offer ── */}
                   <div className="rounded-2xl overflow-hidden" style={{ border: `1.5px solid #D4B896` }}>
                     {/* Offer header */}
-                    <div className="px-5 py-3 flex items-center gap-2" style={{ background: "linear-gradient(135deg, #1A1640 0%, #3F34C6 100%)" }}>
+                    <div className="px-5 py-3 flex items-center gap-2" style={{ background: "linear-gradient(135deg, #3355CC 0%, #5566EE 100%)" }}>
                       <Gift className="w-4 h-4 text-white opacity-80" />
                       <div className="flex-1">
                         <div className="text-xs font-bold text-white">Tailored Consult Offer</div>

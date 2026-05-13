@@ -24,8 +24,8 @@ import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3F34C6";
-const VIO_LT   = "#ECEAFF";
+const VIO      = "#5566EE";
+const VIO_LT   = "#E8ECFF";
 const CORAL    = "#E8503A";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
@@ -40,7 +40,7 @@ const TEST_COLOR = SUCCESS;
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid rgba(63,52,198,0.08)`,
+  border: `1px solid rgba(85,102,238,0.08)`,
   borderRadius: 20,
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
@@ -175,7 +175,7 @@ function buildAssistantData(r: ClientReport) {
     } : null,
     interest > 0 && commitment > 0 ? {
       ok: commitGap < 10,
-      highlight: commitGap < 10 ? "#3F34C6" : "#B8911A",
+      highlight: commitGap < 10 ? "#5566EE" : "#B8911A",
       title: "Commitment alignment",
       sub: commitGap >= 10
         ? `${commitGap}pp commitment gap (Interest ${interest}% → Commitment ${commitment}%) — purchase narrative needs work`
@@ -259,7 +259,7 @@ function RankingMiniChart({ studyId }: { studyId: string }) {
                 String(item.dataKey) === "winRate" ? "Commitment win rate" : "Interest",
               ]}
             />
-            <Bar dataKey="winRate" name="Commitment win rate" fill="#3F34C6" barSize={8} radius={[0, 3, 3, 0]} />
+            <Bar dataKey="winRate" name="Commitment win rate" fill="#5566EE" barSize={8} radius={[0, 3, 3, 0]} />
             <Bar dataKey="interest" name="Interest" fill="#3B82F6" barSize={8} radius={[0, 3, 3, 0]} />
           </ReBarChart>
         </ResponsiveContainer>
@@ -604,7 +604,7 @@ export default function TestPage() {
                       <div key={study.id} className="portal-card-lg overflow-hidden mb-5" data-testid={`study-card-dig-${study.id}`}>
                         <div className="flex items-start justify-between gap-3 px-5 py-4">
                           <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "#ECEAFF", border: "1px solid rgba(63,52,198,0.2)" }}>
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "#E8ECFF", border: "1px solid rgba(85,102,238,0.2)" }}>
                               <BarChart2 className="w-5 h-5" style={{ color: VIO }} />
                             </div>
                             <div>
@@ -616,7 +616,7 @@ export default function TestPage() {
                           </div>
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             <span className="text-[10px] font-bold px-2 py-0.5" style={{ background: typeBadge.bg, color: typeBadge.color, borderRadius: 9999 }}>{typeBadge.label}</span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 flex items-center gap-1" style={{ background: "#ECEAFF", color: VIO, borderRadius: 9999 }}>
+                            <span className="text-[10px] font-bold px-2 py-0.5 flex items-center gap-1" style={{ background: "#E8ECFF", color: VIO, borderRadius: 9999 }}>
                               <BarChart2 className="w-2.5 h-2.5" /> Dig Analysis
                             </span>
                           </div>

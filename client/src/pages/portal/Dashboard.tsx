@@ -25,8 +25,8 @@ import { EmptyState } from "@/components/portal/EmptyState";
 
 /* ── Design tokens ──────────────────────────────────────── */
 const VDK        = "#1E1B3A";
-const VIO        = "#3F34C6";
-const VIO_LT     = "#ECEAFF";
+const VIO        = "#5566EE";
+const VIO_LT     = "#E8ECFF";
 const CORAL      = "#E8503A";
 const CORAL_LT   = "#FDECEA";
 const CYAN_DK    = "#1A8FAD";
@@ -42,7 +42,7 @@ const CREAM      = "#FAFAFA";
 
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid rgba(63,52,198,0.08)`,
+  border: `1px solid rgba(85,102,238,0.08)`,
   borderRadius: 20,
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
@@ -56,6 +56,7 @@ type PhasePreviewItem = {
   sub?: string;
   chip?: { label: string; bg: string; color: string };
   onClick?: () => void;
+  image?: string;
 };
 
 /* ── Helpers ──────────────────────────────────────────────── */
@@ -136,6 +137,11 @@ export default function Dashboard() {
   });
 
   const { data: portalFeed, isLoading: loadingPortalFeed } = usePortalFeed(!!user);
+
+  const { data: previewReports = [] } = useQuery<{ id: number; title: string; teaser: string; slug: string; coverImageUrl?: string | null; thumbnailUrl?: string | null; category: string; isFeatured?: boolean }[]>({
+    queryKey: ["/api/reports"],
+    staleTime: 5 * 60 * 1000,
+  });
   const availableSignals = portalFeed?.signals ?? [];
   const availableGaps = portalFeed?.gaps ?? [];
   const availableNextSteps = portalFeed?.nextSteps ?? [];
@@ -219,6 +225,18 @@ export default function Dashboard() {
   );
 
   const explorePreviewItems = useMemo<PhasePreviewItem[]>(() => {
+    const top2 = previewReports.slice(0, 3);
+    if (top2.length > 0) {
+      return top2.map((r) => ({
+        dotColor: VIO,
+        text: r.title,
+        sub: r.teaser ? truncateText(r.teaser, 80) : undefined,
+        chip: r.isFeatured ? { label: "Featured", bg: CORAL_LT, color: CORAL } : undefined,
+        image: r.coverImageUrl || r.thumbnailUrl || undefined,
+        onClick: () => setLocation(r.slug ? `/portal/insights/${r.slug}` : "/portal/explore"),
+      }));
+    }
+
     if (loadingPortalFeed) return [{ dotColor: VIO, text: "Loading…" }];
 
     if (availableSignals.length === 0) {
@@ -233,14 +251,14 @@ export default function Dashboard() {
       ];
     }
 
-    return availableSignals.slice(0, 3).map((signal) => ({
+    return availableSignals.slice(0, 2).map((signal) => ({
       dotColor: signal.tagColor,
       text: signal.title,
       sub: signal.meta,
       chip: signal.chip,
       onClick: () => setLocation(signal.slug ? `/portal/explore/insights/${signal.slug}` : "/portal/explore"),
     }));
-  }, [availableSignals, loadingPortalFeed, setLocation]);
+  }, [previewReports, availableSignals, loadingPortalFeed, setLocation]);
 
   const testPreviewItems = useMemo<PhasePreviewItem[]>(() => {
     if (loadingStudies) return [{ dotColor: AMBER_DK, text: "Loading…" }];
@@ -342,7 +360,7 @@ export default function Dashboard() {
           {/* ── Hero card ── */}
           <div
             className="rounded-2xl p-7 flex items-start justify-between gap-6 flex-wrap"
-            style={{ background: `linear-gradient(135deg, #0F0D2A 0%, #1E1B60 45%, #3F34C6 100%)`, boxShadow: "0 6px 28px rgba(63,52,198,0.22), 0 2px 8px rgba(0,0,0,0.1)" }}
+            style={{ background: `linear-gradient(135deg, #2840B8 0%, #3B52CA 45%, #5566EE 100%)`, boxShadow: "0 6px 28px rgba(59,82,202,0.28), 0 2px 8px rgba(0,0,0,0.1)" }}
             data-testid="hero-card"
           >
             <div className="min-w-0">
@@ -616,17 +634,17 @@ function NextBestActionCard({
     <div
       className="rounded-2xl p-5 flex items-center gap-4 flex-wrap"
       style={{
-        background: "linear-gradient(135deg, #FFFFFF 75%, rgba(63,52,198,0.04) 100%)",
-        border: "1px solid rgba(63,52,198,0.10)",
-        boxShadow: "0 4px 16px rgba(63,52,198,0.09), 0 1px 4px rgba(0,0,0,0.05)",
-        borderLeft: "4px solid #3F34C6",
+        background: "linear-gradient(135deg, #FFFFFF 75%, rgba(85,102,238,0.04) 100%)",
+        border: "1px solid rgba(85,102,238,0.10)",
+        boxShadow: "0 4px 16px rgba(85,102,238,0.09), 0 1px 4px rgba(0,0,0,0.05)",
+        borderLeft: "4px solid #5566EE",
         borderRadius: 20,
       }}
       data-testid="next-best-action"
     >
       <div
         className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{ background: "rgba(63,52,198,0.08)", border: "1px solid rgba(63,52,198,0.14)" }}
+        style={{ background: "rgba(85,102,238,0.08)", border: "1px solid rgba(85,102,238,0.14)" }}
       >
         <Sparkles className="w-5 h-5" style={{ color: VIO }} />
       </div>
@@ -643,7 +661,7 @@ function NextBestActionCard({
           type="button"
           onClick={() => onNavigate(action.primary.to)}
           className="text-sm font-semibold px-4 py-2 rounded-xl text-white inline-flex items-center gap-1.5"
-          style={{ background: VIO, boxShadow: "0 2px 10px rgba(63,52,198,0.3)" }}
+          style={{ background: VIO, boxShadow: "0 2px 10px rgba(85,102,238,0.3)" }}
           data-testid="next-best-action-primary"
         >
           {action.primary.label}
@@ -856,7 +874,7 @@ function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, ac
       className="overflow-hidden"
       style={{
         background: "#ffffff",
-        border: `1px solid rgba(63,52,198,0.08)`,
+        border: `1px solid rgba(85,102,238,0.08)`,
         borderRadius: 20,
         boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
         borderTop: `3px solid ${color}`,
@@ -882,9 +900,48 @@ function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, ac
       <div className="px-5 pt-3 text-xs leading-relaxed" style={{ color: N500 }}>
         {description}
       </div>
-      <div className="p-3 space-y-1.5">
+      <div className="p-3 space-y-2">
         {items.map((item, i) => {
           const interactive = typeof item.onClick === "function";
+          const rowStyle: React.CSSProperties = {
+            background: "#ffffff",
+            border: `1px solid ${color}1A`,
+          };
+
+          /* ── Image card variant ── */
+          if (item.image) {
+            const card = (
+              <div className="flex gap-0 overflow-hidden rounded-xl" style={{ border: `1px solid ${color}1A` }}>
+                <div
+                  className="w-20 flex-shrink-0 bg-cover bg-center"
+                  style={{ backgroundImage: `url(${item.image})`, minHeight: 80 }}
+                  aria-hidden
+                />
+                <div className="flex-1 min-w-0 px-3 py-2.5">
+                  <div className="flex items-start justify-between gap-1.5 mb-1">
+                    <div className="text-xs font-semibold leading-snug line-clamp-2" style={{ color: VDK }}>{item.text}</div>
+                    {item.chip && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0 whitespace-nowrap" style={{ background: item.chip.bg, color: item.chip.color }}>
+                        {item.chip.label}
+                      </span>
+                    )}
+                  </div>
+                  {item.sub && <div className="text-[11px] leading-snug" style={{ color: N500 }}>{item.sub}</div>}
+                </div>
+              </div>
+            );
+
+            if (interactive) {
+              return (
+                <button key={i} type="button" onClick={item.onClick} className="w-full text-left hover-elevate" data-testid={`phase-preview-item-${num}-${i}`}>
+                  {card}
+                </button>
+              );
+            }
+            return <div key={i}>{card}</div>;
+          }
+
+          /* ── Standard dot-list row ── */
           const content = (
             <>
               <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: item.dotColor }} />
@@ -900,26 +957,13 @@ function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, ac
             </>
           );
 
-          const rowStyle: React.CSSProperties = {
-            background: "rgba(255,255,255,0.7)",
-            border: `1px solid ${color}1F`,
-          };
-
           if (interactive) {
             return (
-              <button
-                key={i}
-                type="button"
-                onClick={item.onClick}
-                className="phase-preview-row w-full text-left flex items-start gap-2 px-3 py-2 rounded-lg"
-                style={rowStyle}
-                data-testid={`phase-preview-item-${num}-${i}`}
-              >
+              <button key={i} type="button" onClick={item.onClick} className="phase-preview-row w-full text-left flex items-start gap-2 px-3 py-2 rounded-lg" style={rowStyle} data-testid={`phase-preview-item-${num}-${i}`}>
                 {content}
               </button>
             );
           }
-
           return (
             <div key={i} className="flex items-start gap-2 px-3 py-2 rounded-lg" style={rowStyle}>
               {content}
@@ -943,7 +987,7 @@ function StudiesTable({
     <div className="overflow-hidden" style={{ ...CARD }}>
       <Table>
         <TableHeader>
-          <TableRow style={{ background: "#F7F6FF", borderColor: "rgba(63,52,198,0.08)" }}>
+          <TableRow style={{ background: "#F4F6FF", borderColor: "rgba(85,102,238,0.08)" }}>
             <TableHead className="text-[11px] font-bold tracking-widest uppercase" style={{ color: N500 }}>
               Title
             </TableHead>
@@ -986,8 +1030,8 @@ function StudyRow({ study, onActClick }: { study: any; onActClick: () => void })
 
   return (
     <TableRow
-      style={{ borderColor: "rgba(63,52,198,0.06)" }}
-      className="transition-colors hover:bg-[#F7F6FF]/60"
+      style={{ borderColor: "rgba(85,102,238,0.06)" }}
+      className="transition-colors hover:bg-[#F4F6FF]/60"
       data-testid={`study-row-${study.id}`}
     >
       <TableCell className="py-4">

@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { Button } from "@/components/ui/button";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { useLocation } from "wouter";
@@ -11,12 +10,11 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ClientReport } from "@shared/schema";
-import { useIsMobile } from "@/hooks/use-mobile";
 import PortalLayout from "./PortalLayout";
 
 /* ── Design System ───────────────────────────────────────── */
 const VDK      = "#1E1B3A";
-const VIO      = "#3F34C6";
+const VIO      = "#5566EE";
 const N200     = "#EBEBEB";
 const N400     = "#A89078";
 const N500     = "#8A7260";
@@ -29,7 +27,7 @@ const CORAL    = "#E8503A";
 const CORAL_LT = "#FDECEA";
 const CARD: React.CSSProperties = {
   background: "#ffffff",
-  border: `1px solid rgba(63,52,198,0.08)`,
+  border: `1px solid rgba(85,102,238,0.08)`,
   borderRadius: 20,
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
@@ -119,7 +117,7 @@ function EmptyState({ onLaunch }: { onLaunch: () => void }) {
 
 export default function HealthPage() {
   const [, setLocation] = useLocation();
-  const isMobile = useIsMobile();
+
   const { user } = useAuth();
 
   const { data: rawReports = [], isLoading } = useQuery<ClientReport[]>({
@@ -174,7 +172,7 @@ export default function HealthPage() {
     return [
       {
         label: "Meaning", sub: "Brand resonance & purpose",
-        value: avgIdea, icon: MessageSquare, color: "#3F34C6", barColor: "#3F34C6",
+        value: avgIdea, icon: MessageSquare, color: "#5566EE", barColor: "#5566EE",
         tags: `Idea strength ${avgIdea}% · Top concept resonance`,
         isWeakest: avgIdea === minPillar,
       },
@@ -270,7 +268,7 @@ export default function HealthPage() {
   /* Score Cards config */
   const scoreCards = [
     { label: "IDEA SCORE",       value: avgIdea,     delta: deltaIdea,     icon: Clock,    gradient: "linear-gradient(135deg, #2A9E5C 0%, #1e7a46 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
-    { label: "INTEREST SCORE",   value: avgInterest, delta: deltaInterest, icon: Eye,      gradient: "linear-gradient(135deg, #3F34C6 0%, #5B6CFF 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
+    { label: "INTEREST SCORE",   value: avgInterest, delta: deltaInterest, icon: Eye,      gradient: "linear-gradient(135deg, #5566EE 0%, #7788FF 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
     { label: "COMMITMENT SCORE", value: avgCommit,   delta: deltaCommit,   icon: Sparkles, gradient: "linear-gradient(135deg, #E8503A 0%, #c23a26 50%, #b8360a 100%)", circleColor: "rgba(255,255,255,0.5)", circleBg: "rgba(255,255,255,0.15)" },
   ];
 
@@ -288,11 +286,11 @@ export default function HealthPage() {
               <p className="text-sm" style={{ color: N500 }}>Track overall health, idea traction, and commitment signals across all studies.</p>
             </div>
             <Button
-              variant="outline"
-              onClick={() => setLocation("/portal/credits")}
-              data-testid="button-health-manage-credits"
+              variant="default"
+              onClick={() => setLocation("/portal/act?tab=ai")}
+              data-testid="button-health-ai-agent"
             >
-              Manage credits
+              AI Research Agent
             </Button>
           </div>
         </div>
@@ -503,22 +501,6 @@ export default function HealthPage() {
 
           </div>
 
-          {/* ── Right: AI Panel — hidden on mobile ── */}
-          {!isMobile && (
-            <div className="portal-ai-rail">
-              <AIQueryPanel
-                accentColor={SUCCESS}
-                label="Health AI"
-                suggestedPrompts={[
-                  "What's driving the commitment gap?",
-                  "Which study needs urgent attention?",
-                  "How do I improve the Difference pillar?",
-                  "Compare my brand pillars vs benchmark",
-                ]}
-                defaultSource="research"
-              />
-            </div>
-          )}
 
         </div>
       </div>

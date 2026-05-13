@@ -4,7 +4,7 @@ import { Sparkles, Send, X } from "lucide-react";
 const VDK    = "#1E1B3A";
 const N200   = "#EBEBEB";
 const N500   = "#8A7260";
-const VIO_LT = "#ECEAFF";
+const VIO_LT = "#E8ECFF";
 
 type Source = "trends" | "research" | "combined";
 
@@ -62,7 +62,7 @@ export function AIChatWidget({
   subtitle = "Ask me anything",
   prompts = [],
   placeholder = "Ask a question…",
-  accentColor = "#3F34C6",
+  accentColor = "#5566EE",
   testIdPrefix = "ai-widget",
   defaultSource = "trends",
 }: AIChatWidgetProps) {

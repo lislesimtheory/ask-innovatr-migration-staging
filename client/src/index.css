@@ -15,35 +15,33 @@
   --card: 0 0% 98%;
   --card-foreground: 0 0% 10%;
   --card-border: 0 0% 94%;
-  /* Sidebar branded to Innovatr — cobalt-indigo (#3F34C6) family.
-     Dark base from --ds-violet-dk (#1E1B3A) through --ds-violet (#3F34C6).
-     Stays branded in both light and dark site themes; the sidebar is always dark. */
-  --sidebar: 240 45% 16%;                /* deep cobalt-dark — #16145A direction */
-  --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 237 35% 26%;         /* subtle cobalt-tinted border */
-  --sidebar-primary: 237 63% 48%;        /* #3F34C6 — cobalt-indigo */
+  /* Sidebar: clean white — brand shown only on the active/hovered item */
+  --sidebar: 0 0% 98%;                   /* near-white */
+  --sidebar-foreground: 231 20% 18%;     /* dark navy text */
+  --sidebar-border: 0 0% 90%;           /* subtle light divider */
+  --sidebar-primary: 231 79% 63%;        /* #5566EE for ring etc */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 237 42% 21%;         /* cobalt hover bg */
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 237 63% 48%;           /* cobalt-indigo */
+  --sidebar-accent: 231 79% 63%;         /* #5566EE — active + hover fill */
+  --sidebar-accent-foreground: 0 0% 100%;/* white text on blue */
+  --sidebar-ring: 231 79% 63%;
   --popover: 0 0% 94%;
   --popover-foreground: 0 0% 10%;
   --popover-border: 0 0% 88%;
-  /* Cobalt-indigo (#3F34C6) */
-  --primary: 237 63% 48%;
+  /* Innovatr Blue (#5566EE) */
+  --primary: 231 79% 63%;
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 90%;
   --secondary-foreground: 0 0% 10%;
   --muted: 0 4% 92%;
   --muted-foreground: 0 4% 35%;
-  /* Coral accent (#E8503A) */
-  --accent: 11 75% 68%;
-  --accent-foreground: 0 0% 100%;
+  /* Soft lavender accent from secondary palette */
+  --accent: 252 88% 83%;
+  --accent-foreground: 231 79% 30%;
   --destructive: 0 84% 42%;
   --destructive-foreground: 0 84% 98%;
   --input: 0 0% 75%;
-  --ring: 235 85% 62%;
-  --chart-1: 235 85% 62%;
+  --ring: 231 79% 63%;
+  --chart-1: 231 79% 63%;
   --chart-2: 195 75% 35%;
   --chart-3: 25 80% 45%;
   --chart-4: 340 75% 40%;
@@ -104,32 +102,33 @@
   --card: 0 0% 10%;
   --card-foreground: 0 0% 95%;
   --card-border: 0 0% 14%;
-  /* Sidebar stays branded in dark mode too — cobalt-indigo family */
-  --sidebar: 240 45% 16%;
-  --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 237 35% 26%;
-  --sidebar-primary: 237 63% 48%;
+  /* Sidebar dark mode — dark blue-grey, same blue accent for active/hover */
+  --sidebar: 231 18% 12%;
+  --sidebar-foreground: 0 0% 88%;
+  --sidebar-border: 231 15% 20%;
+  --sidebar-primary: 231 79% 63%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 237 42% 21%;
+  --sidebar-accent: 231 79% 63%;
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 237 63% 48%;
+  --sidebar-ring: 231 79% 63%;
   --popover: 0 0% 14%;
   --popover-foreground: 0 0% 95%;
   --popover-border: 0 0% 18%;
-  /* Cobalt-indigo (#3F34C6) */
-  --primary: 237 63% 48%;
+  /* Innovatr Blue (#5566EE) */
+  --primary: 231 79% 63%;
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 18%;
   --secondary-foreground: 0 0% 95%;
   --muted: 0 4% 16%;
   --muted-foreground: 0 4% 70%;
-  --accent: 11 75% 68%;
-  --accent-foreground: 0 0% 100%;
+  /* Soft lavender accent */
+  --accent: 252 88% 83%;
+  --accent-foreground: 231 79% 30%;
   --destructive: 0 84% 45%;
   --destructive-foreground: 0 84% 98%;
   --input: 0 0% 30%;
-  --ring: 235 85% 62%;
-  --chart-1: 235 85% 62%;
+  --ring: 231 79% 63%;
+  --chart-1: 231 79% 63%;
   --chart-2: 195 80% 70%;
   --chart-3: 25 85% 65%;
   --chart-4: 340 80% 70%;
@@ -174,10 +173,10 @@
 
 /* ── Innovatr Design System Tokens ────────────────────────── */
 :root {
-  --ds-violet:    #3F34C6;
-  --ds-violet-dk: #1E1B3A;
-  --ds-violet-md: #5B6CFF;
-  --ds-violet-lt: #ECEAFF;
+  --ds-violet:    #5566EE;
+  --ds-violet-dk: #3344CC;
+  --ds-violet-md: #7788FF;
+  --ds-violet-lt: #E8ECFF;
   --ds-coral:     #E8503A;
   --ds-coral-dk:  #B53425;
   --ds-coral-lt:  #FDECEA;
@@ -210,11 +209,11 @@
   --ds-sh-sm:   0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04);
   --ds-sh-md:   0 4px 16px rgba(0,0,0,.09), 0 2px 6px rgba(0,0,0,.05);
   --ds-sh-lg:   0 8px 28px rgba(0,0,0,.11), 0 4px 10px rgba(0,0,0,.06);
-  --ds-sh-hero: 0 6px 24px rgba(63,52,198,.13), 0 2px 8px rgba(0,0,0,.07);
+  --ds-sh-hero: 0 6px 24px rgba(85,102,238,.13), 0 2px 8px rgba(0,0,0,.07);
   --ds-sh-hover: 0 8px 24px rgba(0,0,0,.14), 0 3px 8px rgba(0,0,0,.07);
   --ds-r-sm: 8px; --ds-r-md: 14px; --ds-r-lg: 20px;
   --ds-r-xl: 24px; --ds-r-full: 9999px;
-  --ds-phase-header: linear-gradient(135deg, #1A1640 0%, #2C2570 50%, #3A2FA8 100%);
+  --ds-phase-header: linear-gradient(135deg, #2840B8 0%, #3B52CA 50%, #5566EE 100%);
 }
 
 /* ── Portal canvas utility classes ─────────────────────── */
@@ -328,7 +327,7 @@
   }
   .portal-card {
     background: #FFFFFF;
-    border: 1px solid rgba(63,52,198,0.08);
+    border: 1px solid rgba(85,102,238,0.08);
     border-radius: var(--ds-r-lg);
     box-shadow: var(--ds-sh-sm);
     transition: transform 200ms ease, box-shadow 200ms ease;
@@ -339,7 +338,7 @@
   }
   .portal-card-lg {
     background: #FFFFFF;
-    border: 1px solid rgba(63,52,198,0.08);
+    border: 1px solid rgba(85,102,238,0.08);
     border-radius: var(--ds-r-xl);
     box-shadow: var(--ds-sh-sm);
     transition: transform 200ms ease, box-shadow 200ms ease;
@@ -350,14 +349,14 @@
   }
   .portal-card-static {
     background: #FFFFFF;
-    border: 1px solid rgba(63,52,198,0.08);
+    border: 1px solid rgba(85,102,238,0.08);
     border-radius: var(--ds-r-xl);
     box-shadow: var(--ds-sh-sm);
   }
-  /* Primary KPI / hero metric widget — subtle cobalt gradient wash */
+  /* Primary KPI / hero metric widget — subtle blue gradient wash */
   .portal-card-hero {
-    background: linear-gradient(135deg, #FFFFFF 80%, rgba(63,52,198,0.04) 100%);
-    border: 1px solid rgba(63,52,198,0.12);
+    background: linear-gradient(135deg, #FFFFFF 80%, rgba(85,102,238,0.04) 100%);
+    border: 1px solid rgba(85,102,238,0.12);
     border-radius: var(--ds-r-xl);
     box-shadow: var(--ds-sh-hero);
     transition: transform 200ms ease, box-shadow 200ms ease;
@@ -379,12 +378,12 @@
   }
   .phase-preview-row:hover {
     background: #FFFFFF !important;
-    border-color: rgba(30, 27, 58, 0.14) !important;
-    box-shadow: 0 1px 6px rgba(30, 27, 58, 0.07);
+    border-color: rgba(85, 102, 238, 0.14) !important;
+    box-shadow: 0 1px 6px rgba(85, 102, 238, 0.07);
     transform: translateY(-0.5px);
   }
   .phase-preview-row:focus-visible {
-    outline: 2px solid rgba(58, 47, 191, 0.45);
+    outline: 2px solid rgba(85, 102, 238, 0.45);
     outline-offset: 2px;
   }
   .sticky-tab-bar {
@@ -419,9 +418,9 @@
     white-space: nowrap;
   }
   .badge-opportunity {
-    background: rgba(63,52,198,0.08);
-    color: #3F34C6;
-    border: 1px solid rgba(63,52,198,0.18);
+    background: rgba(85,102,238,0.08);
+    color: #5566EE;
+    border: 1px solid rgba(85,102,238,0.18);
     font-size: 11px;
     font-weight: 700;
     border-radius: 9999px;
@@ -469,9 +468,9 @@
     white-space: nowrap;
   }
   .badge-qa {
-    background: rgba(63,52,198,0.08);
-    color: #3F34C6;
-    border: 1px solid rgba(63,52,198,0.18);
+    background: rgba(85,102,238,0.08);
+    color: #5566EE;
+    border: 1px solid rgba(85,102,238,0.18);
     font-size: 11px;
     font-weight: 700;
     border-radius: 9999px;
@@ -675,8 +674,8 @@
   animation-duration: 2.5s;
 }
 .grad-btn-glow-violet {
-  background: conic-gradient(from 0deg, #3F34C6, #E8503A, #4EC9E8, #3F34C6);
+  background: conic-gradient(from 0deg, #5566EE, #E8503A, #4EC9E8, #5566EE);
 }
 .grad-btn-glow-coral {
-  background: conic-gradient(from 0deg, #E8503A, #F5C842, #3F34C6, #E8503A);
+  background: conic-gradient(from 0deg, #E8503A, #F5C842, #5566EE, #E8503A);
 }

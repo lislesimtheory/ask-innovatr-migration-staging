@@ -51,17 +51,17 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { MobilePortalNav } from "@/components/portal/MobilePortalNav";
 import { usePortalFeed, type PortalConsultOffer } from "@/lib/portal-feed";
-import { cn } from "@/lib/utils";
+
 
 /* ── Innovatr Design System tokens (reference global CSS custom properties) ── */
-const VDK          = "var(--ds-violet-dk)"; /* #1E1B3A */
+const VDK          = "var(--ds-violet-dk)"; /* #3344CC */
 const CORAL        = "var(--ds-coral)";     /* #E8503A */
 const N400         = "#A89078";             /* warm neutral — no dedicated token yet */
 const SUCCESS      = "#2A9E5C";
 
-const EXPLORE_COLOR = "var(--ds-violet)";   /* #3F34C6 — cobalt-indigo */
+const EXPLORE_COLOR = "#5566EE";   /* Innovatr Blue */
 const TEST_COLOR    = SUCCESS;
-const ACT_COLOR     = CORAL;
+const ACT_COLOR     = "#E8503A";   /* Coral */
 const HEALTH_COLOR  = "#4EC9E8";
 
 function getInitials(name?: string) {
@@ -148,13 +148,12 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
             className="flex items-center gap-2.5 px-2 py-1 text-left min-w-0 outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring rounded-md group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-0"
             data-testid="link-sidebar-logo"
           >
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg font-serif text-base text-white flex-shrink-0 group-data-[collapsible=icon]:h-7 group-data-[collapsible=icon]:w-7 group-data-[collapsible=icon]:text-sm"
-              style={{ background: CORAL }}
-            >
-              I
-            </span>
-            <span className="font-serif text-base text-white tracking-wide truncate group-data-[collapsible=icon]:hidden">
+            <img
+              src="/innovatr-logo.png"
+              alt="Innovatr"
+              className="h-8 w-8 flex-shrink-0 group-data-[collapsible=icon]:h-7 group-data-[collapsible=icon]:w-7"
+            />
+            <span className="font-serif text-base text-sidebar-foreground tracking-wide truncate group-data-[collapsible=icon]:hidden">
               Innovatr
             </span>
           </button>
@@ -170,7 +169,6 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                   isActive={isDashboard}
                   tooltip="Dashboard"
                   onClick={() => setLocation("/portal/dashboard")}
-                  className={activeIndicatorClass(isDashboard)}
                   data-testid="menu-item-dashboard"
                 >
                   <LayoutDashboard />
@@ -227,7 +225,6 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                   isActive={isHealth}
                   tooltip="Company Health"
                   onClick={() => setLocation("/portal/health")}
-                  className={activeIndicatorClass(isHealth)}
                   data-testid="menu-item-health"
                 >
                   <span
@@ -251,7 +248,6 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                     isActive={location.startsWith("/portal/admin")}
                     tooltip="Admin"
                     onClick={() => setLocation("/portal/admin")}
-                    className={activeIndicatorClass(location.startsWith("/portal/admin"))}
                     data-testid="menu-item-admin"
                   >
                     <Shield />
@@ -264,7 +260,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
         </SidebarContent>
 
         {/* ── Footer: consult offer · company switcher · account ── */}
-        <SidebarFooter style={{ background: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.18) 100%)", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        <SidebarFooter style={{ borderTop: "1px solid hsl(var(--sidebar-border))" }}>
           {/* Consult offer (hidden in icon-only mode) */}
           <div className="group-data-[collapsible=icon]:hidden">
             <SidebarConsultOffer
@@ -278,12 +274,12 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
             <div className="group-data-[collapsible=icon]:hidden">
               <Select value={activeCompany?.id ?? ""} onValueChange={handleCompanyChange}>
                 <SelectTrigger
-                  className="h-auto w-full items-center gap-2 rounded-lg border-white/10 bg-white/[0.04] px-2.5 py-2 text-left text-xs text-white hover:bg-white/10 focus:ring-0 focus:ring-offset-0"
+                  className="h-auto w-full items-center gap-2 rounded-lg border-border bg-muted/50 px-2.5 py-2 text-left text-xs text-foreground hover:bg-muted focus:ring-0 focus:ring-offset-0"
                   data-testid="select-active-company"
                   aria-label="Active company"
                 >
-                  <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: N400 }} />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-white">
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                     {activeCompany?.name ?? "Select company"}
                   </span>
                 </SelectTrigger>
@@ -337,7 +333,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
         {/* Mobile-only header containing the menu trigger */}
         <header
           className="md:hidden h-12 px-3 flex items-center gap-2 flex-shrink-0"
-          style={{ background: "linear-gradient(135deg, #0F0D2A 0%, #1E1B60 45%, #3F34C6 100%)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+          style={{ background: "linear-gradient(135deg, #2840B8 0%, #3B52CA 45%, #5566EE 100%)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
         >
           <SidebarTrigger className="text-white hover:bg-white/10" data-testid="button-mobile-menu" />
         </header>
@@ -352,15 +348,6 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
 
       <MobilePortalNav />
     </SidebarProvider>
-  );
-}
-
-/* ── Active-state coral indicator (used on all SidebarMenuButtons) ─ */
-function activeIndicatorClass(active: boolean) {
-  return cn(
-    "relative",
-    active &&
-      "before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-r before:bg-sidebar-primary before:content-[''] group-data-[collapsible=icon]:before:hidden",
   );
 }
 
@@ -386,15 +373,14 @@ function PhaseSidebarItem({
         isActive={isActive}
         tooltip={label}
         onClick={onClick}
-        className={activeIndicatorClass(isActive)}
         data-testid={testId}
       >
         <span
           className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold leading-none flex-shrink-0"
           style={
             isActive
-              ? { background: color, color: "#fff" }
-              : { border: `1px solid ${color}40`, color }
+              ? { background: "rgba(255,255,255,0.22)", color: "#fff", border: "1px solid rgba(255,255,255,0.5)" }
+              : { border: `1px solid ${color}60`, color }
           }
         >
           {num}
@@ -470,8 +456,8 @@ function UserAccountMenu({
           type="button"
           className={
             iconOnly
-              ? "mx-auto flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-              : "flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+              ? "mx-auto flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-sidebar-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
+              : "flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-accent/[0.04] px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
           }
           aria-label="Open account menu"
           data-testid="button-account-menu"
@@ -480,16 +466,16 @@ function UserAccountMenu({
           {!iconOnly && (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold text-white" data-testid="text-member-name">
+                <span className="block truncate text-xs font-semibold text-sidebar-foreground" data-testid="text-member-name">
                   {name ?? "Account"}
                 </span>
                 {subline && (
-                  <span className="block truncate text-[11px]" style={{ color: N400 }}>
+                  <span className="block truncate text-[11px] text-muted-foreground">
                     {subline}
                   </span>
                 )}
               </span>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" style={{ color: N400 }} />
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             </>
           )}
         </button>
@@ -559,7 +545,7 @@ function SidebarConsultOffer({ offer, onOpen }: { offer: PortalConsultOffer | nu
         </span>
       </div>
 
-      <div className="text-sm font-semibold leading-snug text-white line-clamp-2 mb-2.5">
+      <div className="text-sm font-semibold leading-snug text-foreground line-clamp-2 mb-2.5">
         {title}
       </div>
 
