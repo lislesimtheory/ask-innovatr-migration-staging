@@ -1431,13 +1431,15 @@ function HomeTrendsSection() {
   }, [fetchReports]);
 
   const freeReports = useMemo(() => {
-    return reports.filter((r) =>
-      isFreeContent({
-        slug: r.slug,
-        title: r.title,
-        category: r.category,
-        accessLevel: r.accessLevel,
-      })
+    return reports.filter(
+      (r) =>
+        r.category?.toLowerCase() !== "inside" &&
+        isFreeContent({
+          slug: r.slug,
+          title: r.title,
+          category: r.category,
+          accessLevel: r.accessLevel,
+        })
     );
   }, [reports]);
 
