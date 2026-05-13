@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
   ArrowRight, BookOpen, Lock, Rocket,
@@ -54,6 +54,15 @@ export default function ExplorePage() {
     "tab",
     parseAsStringLiteral(EXPLORE_TAB_VALUES).withDefault("intelligence"),
   );
+
+  /* Redirect legacy ?tab=signals URLs → ?tab=intelligence */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "signals") {
+      void setActiveTab("intelligence");
+    }
+  }, [setActiveTab]);
+
   const [categoryFilter, setCategoryFilter] = useState("all");
 
   const { data: reports } = useQuery<any[]>({
