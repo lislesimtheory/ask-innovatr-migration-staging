@@ -449,6 +449,98 @@ export default function TestPage() {
             {/* ── STUDIES ── */}
             {activeTab === "studies" && (
               <div>
+                {/* ── Research Assistant (inline at top of Studies) ── */}
+                {clientReports.length === 0 && !isLoadingStudies ? null : (
+                  <div className="mb-7">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-[11px] font-bold tracking-widest uppercase" style={{ color: CORAL }}>Research Assistant</div>
+                      {clientReports.length > 0 && (
+                        <select
+                          value={selectedAssistStudy}
+                          onChange={e => setSelectedAssistStudy(e.target.value)}
+                          className="rounded-lg px-3 py-1.5 text-xs focus:outline-none max-w-[220px] truncate"
+                          style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
+                          data-testid="select-assistant-study-inline"
+                        >
+                          {clientReports.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+                        </select>
+                      )}
+                    </div>
+
+                    {assistantData && (
+                      <>
+                        {/* Study title bar */}
+                        <div className="px-5 py-3 rounded-xl mb-4" style={{ background: VDK }}>
+                          <div className="text-[10px] font-bold tracking-widest uppercase text-white opacity-80">
+                            {assistantData.title} · {assistantData.type}
+                          </div>
+                        </div>
+
+                        {/* Key metrics */}
+                        <div className="grid gap-2 mb-4" style={{ gridTemplateColumns: `repeat(${Math.min(assistantData.metrics.length, 4)}, 1fr)` }}>
+                          {assistantData.metrics.map(m => (
+                            <div key={m.label} className="portal-card p-3 text-center">
+                              <div className="text-2xl font-bold font-mono leading-none mb-0.5" style={{ color: m.color }}>{m.valStr}</div>
+                              <div className="text-[9px] font-bold uppercase tracking-wide leading-tight mb-0.5" style={{ color: N500 }}>{m.label}</div>
+                              {m.sub && <div className="text-[9px] leading-tight" style={{ color: m.sub === "Watch" || m.sub === "Gap flagged" ? CORAL : N400 }}>{m.sub}</div>}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Key Drivers */}
+                        {assistantData.drivers.length > 0 && (
+                          <div className="portal-card mb-4 p-5">
+                            <div className="text-sm font-semibold mb-0.5" style={{ color: VDK }}>Key Drivers</div>
+                            <div className="text-xs mb-4" style={{ color: N500 }}>What moved the needle in this study</div>
+                            <div className="space-y-2">
+                              {assistantData.drivers.map((d, i) => (
+                                <div key={i} className="flex gap-3 items-start p-3 rounded-xl" style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}>
+                                  <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: d.highlight + "22" }}>
+                                    {d.ok
+                                      ? <CheckCircle2 className="w-4 h-4" style={{ color: d.highlight }} />
+                                      : <AlertTriangle className="w-4 h-4" style={{ color: d.highlight }} />
+                                    }
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-semibold" style={{ color: VDK }}>{d.title}</div>
+                                    <div className="text-xs" style={{ color: N500 }}>{d.sub}</div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Strategic Takeout */}
+                        <div className="portal-card mb-4 p-5">
+                          <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: CORAL }}>Strategic Takeout</div>
+                          <p className="text-xs leading-relaxed mb-3" style={{ color: VDK }}>{assistantData.keyTakeout}</p>
+                          {assistantData.watchSignal && (
+                            <div className="flex gap-2 items-start p-2.5 rounded-lg" style={{ background: "#FDECEA", border: "1px solid rgba(232,80,58,0.15)" }}>
+                              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" style={{ color: CORAL }} />
+                              <p className="text-xs leading-relaxed" style={{ color: CORAL }}>{assistantData.watchSignal}</p>
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {isLoadingStudies && (
+                      <div className="portal-card p-5 mb-4">
+                        <Skeleton className="h-4 w-1/3 mb-3" />
+                        <div className="grid grid-cols-3 gap-2">
+                          <Skeleton className="h-16" />
+                          <Skeleton className="h-16" />
+                          <Skeleton className="h-16" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Divider */}
+                    <div className="border-t mt-2 mb-6" style={{ borderColor: N200 }} />
+                  </div>
+                )}
+
                 {/* Filter bar */}
                 <div className="flex flex-wrap items-center gap-2 mb-5">
                   <div className="relative">
