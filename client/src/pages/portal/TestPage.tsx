@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  Sparkles, Send, MessageSquare, ChevronDown,
+  Sparkles,
   CheckCircle2, ChevronRight, FileText,
   Search, AlertTriangle, BarChart2, Star,
 } from "lucide-react";
@@ -309,9 +309,6 @@ export default function TestPage() {
     "tab",
     parseAsStringLiteral(TEST_TAB_VALUES).withDefault("studies"),
   );
-  const [chatInput, setChatInput] = useState("");
-  const [showChat, setShowChat]   = useState(false);
-
   /* Research Assistant tab state */
   const [assistantInput, setAssistantInput]     = useState("");
   const [assistantMsgs, setAssistantMsgs]       = useState<{ role: "user" | "ai"; text: string }[]>([]);
@@ -838,40 +835,14 @@ export default function TestPage() {
               </div>
             ) : (
               /* ── Normal Research AI Panel ── */
-              <>
-                <div className="flex-1 overflow-hidden">
-                  <AIQueryPanel
-                    accentColor={TEST_COLOR}
-                    label="Research AI"
-                    suggestedPrompts={AI_PROMPTS}
-                    defaultSource="combined"
-                  />
-                </div>
-                <button
-                  onClick={() => setShowChat(!showChat)}
-                  className="px-4 py-2.5 flex items-center justify-between flex-shrink-0 transition-colors"
-                  style={{ borderTop: `1px solid ${N200}`, background: "#F5F5F5" }}
-                  data-testid="button-toggle-team-chat"
-                >
-                  <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: N500 }}>
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    Team Chat
-                    <span className="w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center" style={{ background: CORAL }}>1</span>
-                  </span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showChat ? "rotate-180" : ""}`} style={{ color: N500 }} />
-                </button>
-                {showChat && (
-                  <div className="flex-shrink-0" style={{ borderTop: `1px solid ${N200}`, background: "#fff" }}>
-                    <div className="p-3 max-h-36 overflow-y-auto">
-                      <TCMsg initials="SW" author="Sarah W." time="09:12" color={VIO} text="The commitment drop is the main issue to address before we go to launch." />
-                    </div>
-                    <div className="px-3 pb-3 flex gap-2">
-                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 rounded-lg px-3 py-1.5 text-xs focus:outline-none" style={{ background: "#F5F5F5", border: `1.5px solid ${N200}`, color: VDK }} placeholder="Reply… use @ to tag" data-testid="input-team-chat" />
-                      <button className="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" style={{ background: TEST_COLOR }} data-testid="button-send-chat"><Send className="w-3 h-3" /></button>
-                    </div>
-                  </div>
-                )}
-              </>
+              <div className="flex-1 overflow-hidden">
+                <AIQueryPanel
+                  accentColor={TEST_COLOR}
+                  label="Research AI"
+                  suggestedPrompts={AI_PROMPTS}
+                  defaultSource="combined"
+                />
+              </div>
             )}
           </div>
           )}
@@ -882,15 +853,3 @@ export default function TestPage() {
   );
 }
 
-function TCMsg({ initials, author, time, color, text }: { initials: string; author: string; time: string; color: string; text: string }) {
-  return (
-    <div className="mb-2">
-      <div className="flex items-center gap-1.5 mb-1">
-        <div className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ background: color }}>{initials}</div>
-        <span className="text-xs font-semibold" style={{ color: "#1E1B3A" }}>{author}</span>
-        <span className="text-[10px]" style={{ color: "#8A7260" }}>{time}</span>
-      </div>
-      <div className="ml-6 px-3 py-2 text-xs rounded-xl leading-snug" style={{ background: "#F5F5F5", border: "1px solid #EBEBEB", color: "#8A7260" }}>{text}</div>
-    </div>
-  );
-}

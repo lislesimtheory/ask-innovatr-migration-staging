@@ -3,10 +3,11 @@ import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import {
-  MessageSquare, ChevronDown, ArrowRight, Lock, Send,
+  MessageSquare, ArrowRight, Lock, Send,
   FlaskConical, Layers, Lightbulb, CheckCircle2, Gift, Brain, Palette,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { AIChatWidget } from "@/components/portal/AIChatWidget";
 import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
@@ -47,6 +48,13 @@ const ACT_TABS: { value: Tab; label: string; testId: string }[] = [
 ];
 
 const PLANNING_GREETING = "Loading your portfolio context…";
+
+const AI_ACT_RESPONSES = [
+  "Based on your current portfolio gaps, the highest-priority move is to address your pricing-perception gap before your next launch window. A quick concept test on two price-point variants would de-risk the decision significantly.",
+  "Your evidence base shows three studies completed and two gaps still open. The strongest next step is closing the distribution-channel gap — that's where your conversion evidence is thinnest.",
+  "Looking at your next steps, the sequence I'd recommend is: (1) close the open brief, (2) run a packaging-variant test, (3) brief for a new category entry once baseline evidence is in.",
+  "The planning signal I'd flag most urgently: your most recent study closed 60 days ago. Without fresh evidence, downstream decisions will be based on ageing data. A short pulse study would reset the baseline.",
+];
 
 const LIVE_STUDY_STATUSES = new Set(["NEW", "AUDIENCE_LIVE", "ANALYSING_DATA"]);
 
@@ -121,8 +129,6 @@ export default function ActPage() {
     "tab",
     parseAsStringLiteral(ACT_TAB_VALUES).withDefault("gaps"),
   );
-  const [chatInput, setChatInput] = useState("");
-  const [showChat, setShowChat]   = useState(false);
   const [planningInput, setPlanningInput] = useState("");
   const [offerState, setOfferState] = useState<Record<string, "idle" | "accepted" | "declined">>({});
   const { data: portalFeed } = usePortalFeed(!!user);
@@ -223,12 +229,12 @@ export default function ActPage() {
       <div className="portal-workspace">
             {/* In-page header */}
             <div
-              className="flex flex-col gap-4 px-4 sm:px-8 py-5 sm:py-7"
+              className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between px-4 sm:px-8 py-5 sm:py-7"
               style={{ background: "linear-gradient(135deg, #3A1208 0%, #7A1E10 50%, #E8503A 100%)" }}
             >
-              <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Act" }]} textColor="rgba(255,255,255,0.55)" />
-              <div>
-                <div className="text-[11px] font-bold tracking-widest uppercase mb-2" style={{ color: "#FF8C6B" }}>
+              <div className="min-w-0 flex-1">
+                <PortalBreadcrumbs items={[{ label: "Dashboard", href: "/portal/dashboard" }, { label: "Act" }]} textColor="rgba(255,255,255,0.55)" />
+                <div className="text-[11px] font-bold tracking-widest uppercase mb-2 mt-1" style={{ color: "#FF8C6B" }}>
                   Phase 03 · Act
                 </div>
                 <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">What should we do next?</h1>
@@ -236,6 +242,15 @@ export default function ActPage() {
                   Use Act after evidence exists, when you need gaps, recommendations, and planning prompts for the next move.
                 </p>
               </div>
+              <AIChatWidget
+                title="Act AI"
+                subtitle="Asks about your gaps and next steps"
+                prompts={["What should I prioritise next?", "Which gap is most urgent to close?"]}
+                placeholder="Ask about your next move…"
+                accentColor={CORAL}
+                responses={AI_ACT_RESPONSES}
+                testIdPrefix="act-ai"
+              />
             </div>
 
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
@@ -680,39 +695,6 @@ export default function ActPage() {
               </div>
             )}
 
-          {/* Team Chat (bottom sticky only for non-planning tabs) */}
-          {activeTab !== "planning" && (
-            <div className="mx-6 mb-4 mt-2">
-              <div className="portal-card overflow-hidden">
-                <button
-                  onClick={() => setShowChat(!showChat)}
-                  className="w-full px-4 py-2.5 flex items-center justify-between"
-                  style={{ background: "#F5F5F5" }}
-                  data-testid="button-toggle-team-chat"
-                >
-                  <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: N500 }}>
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    Team Chat
-                    <span className="w-4 h-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center" style={{ background: CORAL }}>3</span>
-                  </span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showChat ? "rotate-180" : ""}`} style={{ color: N500 }} />
-                </button>
-                {showChat && (
-                  <div style={{ borderTop: `1px solid ${N200}`, background: "#fff" }}>
-                    <div className="p-3 max-h-36 overflow-y-auto space-y-3">
-                      <TCMsg initials="SW" author="Sarah W." time="11:02" color={VIO}   text="The township entry SKU is our biggest volume lever — should be number one priority." />
-                      <TCMsg initials="JS" author="James S."  time="11:08" color={CORAL} text="Agreed. I've briefed the packaging concepts — we'll have options by Thursday." />
-                      <TCMsg initials="TM" author="Thabo M."  time="11:14" color={SUCCESS} text={`@${user?.name?.split(" ")[0] || "You"} can you review the nootropic brief before we commission?`} />
-                    </div>
-                    <div className="px-3 pb-3 flex gap-2">
-                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 rounded-lg px-3 py-1.5 text-xs focus:outline-none" style={{ background: "#F5F5F5", border: `1.5px solid ${N200}`, color: VDK }} placeholder="Reply… use @ to tag" data-testid="input-team-chat" />
-                      <button className="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" style={{ background: CORAL }} data-testid="button-send-chat"><Send className="w-3 h-3" /></button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
               </div>
               {!isMobile && activeTab === "gaps" && (
                 <div className="portal-ai-rail">
@@ -736,15 +718,3 @@ export default function ActPage() {
   );
 }
 
-function TCMsg({ initials, author, time, color, text }: { initials: string; author: string; time: string; color: string; text: string }) {
-  return (
-    <div>
-      <div className="flex items-center gap-1.5 mb-1">
-        <div className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold" style={{ background: color }}>{initials}</div>
-        <span className="text-xs font-semibold" style={{ color: VDK }}>{author}</span>
-        <span className="text-[10px]" style={{ color: N500 }}>{time}</span>
-      </div>
-      <div className="ml-6 px-3 py-2 text-xs rounded-xl leading-snug" style={{ background: "#F5F5F5", border: "1px solid #EBEBEB", color: N500 }}>{text}</div>
-    </div>
-  );
-}
