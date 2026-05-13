@@ -1,10 +1,49 @@
-import { useState, useRef, useEffect } from "react";
-import { Sparkles, Send } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Sparkles, Send, X } from "lucide-react";
 
-const VDK  = "#1E1B3A";
-const N200 = "#EBEBEB";
-const N500 = "#8A7260";
+const VDK    = "#1E1B3A";
+const N200   = "#EBEBEB";
+const N500   = "#8A7260";
 const VIO_LT = "#ECEAFF";
+
+type Source = "trends" | "research" | "combined";
+
+interface SSETokenEvent { type: "token"; text: string }
+interface SSEDoneEvent  { type: "done" }
+interface SSEErrorEvent { type: "error"; message: string }
+type SSEEvent = SSETokenEvent | SSEDoneEvent | SSEErrorEvent;
+
+function parseSSEEvent(raw: string): SSEEvent | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed !== null &&
+      typeof parsed === "object" &&
+      "type" in parsed &&
+      typeof (parsed as Record<string, unknown>).type === "string"
+    ) {
+      return parsed as SSEEvent;
+    }
+  } catch { /* malformed JSON — skip */ }
+  return null;
+}
+
+interface ChatMessage {
+  role: "user" | "ai";
+  text?: string;
+  summary?: string;
+  streaming?: boolean;
+  error?: string;
+}
+
+function StreamingCursor({ color }: { color: string }) {
+  return (
+    <span
+      className="inline-block w-0.5 h-3 ml-0.5 align-middle animate-pulse rounded-sm"
+      style={{ background: color }}
+    />
+  );
+}
 
 interface AIChatWidgetProps {
   title?: string;
@@ -12,8 +51,10 @@ interface AIChatWidgetProps {
   prompts?: string[];
   placeholder?: string;
   accentColor?: string;
-  responses: string[];
+  /** @deprecated No longer used — responses now come from the real AI backend */
+  responses?: string[];
   testIdPrefix?: string;
+  defaultSource?: Source;
 }
 
 export function AIChatWidget({
@@ -22,22 +63,27 @@ export function AIChatWidget({
   prompts = [],
   placeholder = "Ask a question…",
   accentColor = "#3F34C6",
-  responses,
   testIdPrefix = "ai-widget",
+  defaultSource = "trends",
 }: AIChatWidgetProps) {
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [open, setOpen]         = useState(false);
+  const [input, setInput]       = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isPending, setIsPending] = useState(false);
   const [panelPos, setPanelPos] = useState({ top: 0, right: 0 });
-  const stubIdx = useRef(0);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+
+  const buttonRef      = useRef<HTMLButtonElement>(null);
+  const panelRef       = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const abortRef       = useRef<AbortController | null>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    return () => { abortRef.current?.abort(); };
+  }, []);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -63,19 +109,101 @@ export function AIChatWidget({
     setOpen(o => !o);
   };
 
-  const handleSend = () => {
-    const q = input.trim();
-    if (!q || loading) return;
+  const handleSend = useCallback(async (text?: string) => {
+    const q = (text ?? input).trim();
+    if (!q || isPending) return;
     setInput("");
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setMessages(prev => [...prev, { role: "user", text: q }]);
-    setLoading(true);
-    setTimeout(() => {
-      const reply = responses[stubIdx.current % responses.length];
-      stubIdx.current++;
-      setMessages(prev => [...prev, { role: "ai", text: reply }]);
-      setLoading(false);
-    }, 900);
-  };
+    setMessages(prev => [...prev, { role: "ai", streaming: true }]);
+    setIsPending(true);
+
+    try {
+      const res = await fetch("/api/ai/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ query: q, sources: defaultSource }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        const errJson: unknown = await res.json().catch(() => ({}));
+        const errMsg =
+          typeof errJson === "object" && errJson !== null && "message" in errJson
+            ? String((errJson as { message: unknown }).message)
+            : `Request failed (${res.status}). Please try again.`;
+        throw new Error(errMsg);
+      }
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data: ")) continue;
+          const event = parseSSEEvent(line.slice("data: ".length));
+          if (!event) continue;
+
+          if (event.type === "token") {
+            const tokenText = event.text;
+            setMessages(prev => {
+              const next = [...prev];
+              const idx  = next.length - 1;
+              next[idx]  = { ...next[idx], summary: (next[idx].summary ?? "") + tokenText };
+              return next;
+            });
+          } else if (event.type === "error") {
+            const errorMsg = event.message;
+            setMessages(prev => {
+              const next = [...prev];
+              const idx  = next.length - 1;
+              next[idx]  = { role: "ai", error: errorMsg };
+              return next;
+            });
+          } else if (event.type === "done") {
+            setMessages(prev => {
+              const next = [...prev];
+              const idx  = next.length - 1;
+              next[idx]  = { ...next[idx], streaming: false };
+              return next;
+            });
+          }
+        }
+      }
+
+      setMessages(prev => {
+        const next = [...prev];
+        const idx  = next.length - 1;
+        if (next[idx]?.streaming) next[idx] = { ...next[idx], streaming: false };
+        return next;
+      });
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === "AbortError") return;
+      const msg = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+      setMessages(prev => {
+        const next = [...prev];
+        const idx  = next.length - 1;
+        next[idx]  = { role: "ai", error: msg };
+        return next;
+      });
+    } finally {
+      setIsPending(false);
+    }
+  }, [input, isPending, defaultSource]);
 
   return (
     <div className="flex-shrink-0">
@@ -124,18 +252,18 @@ export function AIChatWidget({
             </div>
             <button
               onClick={() => setOpen(false)}
-              className="w-6 h-6 flex items-center justify-center rounded-full text-white opacity-50 hover:opacity-100 text-xs"
+              className="w-6 h-6 flex items-center justify-center rounded-full text-white opacity-50 hover:opacity-100"
               style={{ background: "rgba(255,255,255,0.12)" }}
               data-testid={`button-${testIdPrefix}-close`}
             >
-              ✕
+              <X className="w-3 h-3" />
             </button>
           </div>
 
           {/* Messages */}
           <div
             className="overflow-y-auto px-3 py-3 space-y-3"
-            style={{ maxHeight: 280, background: "#FAFAFA" }}
+            style={{ maxHeight: 320, background: "#FAFAFA" }}
           >
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center py-6 text-center gap-2">
@@ -149,6 +277,7 @@ export function AIChatWidget({
                 <p className="text-[11px]" style={{ color: N500 }}>{subtitle}</p>
               </div>
             )}
+
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 {m.role === "user" ? (
@@ -159,27 +288,38 @@ export function AIChatWidget({
                   >
                     {m.text}
                   </div>
+                ) : m.error ? (
+                  <div
+                    className="max-w-[90%] px-3 py-2.5 rounded-xl text-xs leading-relaxed"
+                    style={{ background: "#FDECEA", color: "#E8503A", border: "1px solid #FBBEBE" }}
+                    data-testid={`${testIdPrefix}-ai-error-${i}`}
+                  >
+                    {m.error}
+                  </div>
+                ) : m.streaming && !m.summary ? (
+                  <div
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl"
+                    style={{ background: "#fff", border: `1px solid ${N200}`, color: N500 }}
+                    data-testid={`${testIdPrefix}-ai-loading-${i}`}
+                  >
+                    <Sparkles className="w-3 h-3 animate-pulse" style={{ color: accentColor }} />
+                    <span className="text-xs">
+                      {defaultSource === "research" ? "Analysing your research…" : defaultSource === "combined" ? "Analysing sources…" : "Analysing trends…"}
+                    </span>
+                  </div>
                 ) : (
                   <div
                     className="max-w-[90%] px-3 py-2.5 rounded-xl text-xs leading-relaxed"
                     style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
                     data-testid={`${testIdPrefix}-ai-msg-${i}`}
                   >
-                    {m.text}
+                    {m.summary || <span style={{ color: N500 }}>Analysing sources…</span>}
+                    {m.streaming && <StreamingCursor color={accentColor} />}
                   </div>
                 )}
               </div>
             ))}
-            {loading && (
-              <div className="flex justify-start">
-                <div
-                  className="px-3 py-2 rounded-xl text-xs"
-                  style={{ background: "#fff", border: `1px solid ${N200}`, color: N500 }}
-                >
-                  <span className="animate-pulse">Thinking…</span>
-                </div>
-              </div>
-            )}
+
             <div ref={messagesEndRef} />
           </div>
 
@@ -189,7 +329,7 @@ export function AIChatWidget({
               {prompts.map(p => (
                 <button
                   key={p}
-                  onClick={() => setInput(p)}
+                  onClick={() => handleSend(p)}
                   className="w-full text-left text-xs px-3 py-2 rounded-lg"
                   style={{ background: "#F0EDF8", border: `1px solid ${VIO_LT}`, color: accentColor }}
                   data-testid={`${testIdPrefix}-prompt-${p.substring(0, 10)}`}
@@ -208,17 +348,18 @@ export function AIChatWidget({
             <input
               value={input}
               onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && handleSend()}
+              onKeyDown={e => e.key === "Enter" && !isPending && handleSend()}
               className="flex-1 rounded-lg px-3 py-2 text-xs focus:outline-none"
               style={{ background: "#F5F5F5", border: `1.5px solid ${N200}`, color: VDK }}
               placeholder={placeholder}
+              disabled={isPending}
               data-testid={`input-${testIdPrefix}`}
             />
             <button
-              onClick={handleSend}
-              disabled={!input.trim() || loading}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0 transition-opacity"
-              style={{ background: accentColor, opacity: !input.trim() || loading ? 0.5 : 1 }}
+              onClick={() => handleSend()}
+              disabled={!input.trim() || isPending}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0 transition-opacity disabled:opacity-40"
+              style={{ background: accentColor }}
               data-testid={`button-${testIdPrefix}-send`}
             >
               <Send className="w-3.5 h-3.5" />
