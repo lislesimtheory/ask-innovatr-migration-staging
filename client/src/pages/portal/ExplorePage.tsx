@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { AIChatWidget } from "@/components/portal/AIChatWidget";
@@ -54,14 +54,15 @@ export default function ExplorePage() {
     "tab",
     parseAsStringLiteral(EXPLORE_TAB_VALUES).withDefault("intelligence"),
   );
+  /* Raw tab param — unconstrained, so we can detect legacy values like "signals" */
+  const [rawTab] = useQueryState("tab", parseAsString);
 
-  /* Redirect legacy ?tab=signals URLs → ?tab=intelligence */
+  /* Redirect legacy ?tab=signals URLs → ?tab=intelligence (reactive to URL changes) */
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("tab") === "signals") {
+    if (rawTab === "signals") {
       void setActiveTab("intelligence");
     }
-  }, [setActiveTab]);
+  }, [rawTab, setActiveTab]);
 
   const [categoryFilter, setCategoryFilter] = useState("all");
 
