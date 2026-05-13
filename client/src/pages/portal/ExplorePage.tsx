@@ -42,7 +42,6 @@ const AI_EXPLORE_RESPONSES = [
 const CATEGORY_FILTERS = [
   { value: "all",      label: "All" },
   { value: "Insights", label: "Insights" },
-  { value: "Inside",   label: "Inside" },
   { value: "IRL",      label: "IRL" },
   { value: "Launch",   label: "Launch" },
 ];
