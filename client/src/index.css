@@ -21,8 +21,8 @@
   --sidebar-border: 0 0% 90%;           /* subtle light divider */
   --sidebar-primary: 231 79% 63%;        /* #5566EE for ring etc */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 231 79% 63%;         /* #5566EE — active + hover fill */
-  --sidebar-accent-foreground: 0 0% 100%;/* white text on blue */
+  --sidebar-accent: 231 60% 94%;         /* pale blue tint — subtle hover, no harsh bleed */
+  --sidebar-accent-foreground: 231 50% 25%; /* dark blue text on pale hover bg */
   --sidebar-ring: 231 79% 63%;
   --popover: 0 0% 94%;
   --popover-foreground: 0 0% 10%;
@@ -102,14 +102,14 @@
   --card: 0 0% 10%;
   --card-foreground: 0 0% 95%;
   --card-border: 0 0% 14%;
-  /* Sidebar dark mode — dark blue-grey, same blue accent for active/hover */
+  /* Sidebar dark mode — dark blue-grey, muted accent so it doesn't overpower light cards */
   --sidebar: 231 18% 12%;
   --sidebar-foreground: 0 0% 88%;
   --sidebar-border: 231 15% 20%;
   --sidebar-primary: 231 79% 63%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 231 79% 63%;
-  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-accent: 231 30% 26%;         /* muted dark-blue hover, not harsh bright blue */
+  --sidebar-accent-foreground: 0 0% 90%;
   --sidebar-ring: 231 79% 63%;
   --popover: 0 0% 14%;
   --popover-foreground: 0 0% 95%;

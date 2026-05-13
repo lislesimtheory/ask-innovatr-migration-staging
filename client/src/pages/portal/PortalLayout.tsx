@@ -456,8 +456,8 @@ function UserAccountMenu({
           type="button"
           className={
             iconOnly
-              ? "mx-auto flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-sidebar-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
-              : "flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-accent/[0.04] px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
+              ? "mx-auto flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-sidebar-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
+              : "flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/30"
           }
           aria-label="Open account menu"
           data-testid="button-account-menu"
