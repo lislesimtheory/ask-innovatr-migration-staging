@@ -3,8 +3,7 @@ import { LayoutDashboard, FlaskConical, BarChart2, Lightbulb, Building2, Setting
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 
-const VDK   = "#1E1B3A";
-const CORAL  = "#E8503A";
+const COBALT = "#3F34C6";
 
 function MobileNavBtn({ icon, label, isActive, onClick, testId }: {
   icon: React.ReactNode; label: string; isActive: boolean; onClick: () => void; testId?: string;
@@ -14,15 +13,15 @@ function MobileNavBtn({ icon, label, isActive, onClick, testId }: {
       onClick={onClick}
       data-testid={testId}
       className="flex flex-col items-center justify-center flex-1 gap-0.5 py-2 relative"
-      style={{ minHeight: "44px", color: isActive ? CORAL : "rgba(255,255,255,0.45)" }}
+      style={{ minHeight: "44px", color: isActive ? COBALT : "rgba(255,255,255,0.45)" }}
     >
       {isActive && (
         <span
           className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-full"
-          style={{ width: "24px", height: "2px", background: CORAL }}
+          style={{ width: "24px", height: "2px", background: COBALT }}
         />
       )}
-      <span style={{ color: isActive ? CORAL : "rgba(255,255,255,0.45)" }}>{icon}</span>
+      <span style={{ color: isActive ? COBALT : "rgba(255,255,255,0.45)" }}>{icon}</span>
       <span className="text-[10px] font-medium" style={{ fontFamily: "'Roboto', sans-serif", letterSpacing: "0.02em" }}>{label}</span>
     </button>
   );
@@ -51,7 +50,7 @@ export function MobilePortalNav() {
         right: 0,
         bottom: 0,
         zIndex: 30,
-        background: VDK,
+        background: "linear-gradient(135deg, #0F0D2A 0%, #3F34C6 100%)",
         borderTop: "1px solid rgba(255,255,255,0.08)",
         height: "56px",
       }}

@@ -15,16 +15,17 @@
   --card: 0 0% 98%;
   --card-foreground: 0 0% 10%;
   --card-border: 0 0% 94%;
-  /* Sidebar branded to Innovatr — dark violet (--ds-violet-dk #1E1B3A) with coral accent.
+  /* Sidebar branded to Innovatr — cobalt-indigo (#3F34C6) family.
+     Dark base from --ds-violet-dk (#1E1B3A) through --ds-violet (#3F34C6).
      Stays branded in both light and dark site themes; the sidebar is always dark. */
-  --sidebar: 246 36% 17%;                /* #1E1B3A — VDK */
+  --sidebar: 240 45% 16%;                /* deep cobalt-dark — #16145A direction */
   --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 246 30% 25%;         /* subtle line on the dark surface */
-  --sidebar-primary: 9 79% 57%;          /* #E8503A — CORAL */
+  --sidebar-border: 237 35% 26%;         /* subtle cobalt-tinted border */
+  --sidebar-primary: 237 63% 48%;        /* #3F34C6 — cobalt-indigo */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 246 30% 23%;         /* slightly lighter than sidebar — hover bg */
+  --sidebar-accent: 237 42% 21%;         /* cobalt hover bg */
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 9 79% 57%;             /* CORAL */
+  --sidebar-ring: 237 63% 48%;           /* cobalt-indigo */
   --popover: 0 0% 94%;
   --popover-foreground: 0 0% 10%;
   --popover-border: 0 0% 88%;
@@ -103,15 +104,15 @@
   --card: 0 0% 10%;
   --card-foreground: 0 0% 95%;
   --card-border: 0 0% 14%;
-  /* Sidebar stays branded in dark mode too */
-  --sidebar: 246 36% 17%;
+  /* Sidebar stays branded in dark mode too — cobalt-indigo family */
+  --sidebar: 240 45% 16%;
   --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 246 30% 25%;
-  --sidebar-primary: 9 79% 57%;
+  --sidebar-border: 237 35% 26%;
+  --sidebar-primary: 237 63% 48%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 246 30% 23%;
+  --sidebar-accent: 237 42% 21%;
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 9 79% 57%;
+  --sidebar-ring: 237 63% 48%;
   --popover: 0 0% 14%;
   --popover-foreground: 0 0% 95%;
   --popover-border: 0 0% 18%;

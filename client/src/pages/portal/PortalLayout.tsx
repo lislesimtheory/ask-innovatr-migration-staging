@@ -53,13 +53,13 @@ import { MobilePortalNav } from "@/components/portal/MobilePortalNav";
 import { usePortalFeed, type PortalConsultOffer } from "@/lib/portal-feed";
 import { cn } from "@/lib/utils";
 
-/* ── Innovatr Design System tokens ─────────────────────── */
-const VDK   = "#1E1B3A";
-const CORAL  = "#E8503A";
-const N400   = "#A89078";
-const SUCCESS = "#2A9E5C";
+/* ── Innovatr Design System tokens (reference global CSS custom properties) ── */
+const VDK          = "var(--ds-violet-dk)"; /* #1E1B3A */
+const CORAL        = "var(--ds-coral)";     /* #E8503A */
+const N400         = "#A89078";             /* warm neutral — no dedicated token yet */
+const SUCCESS      = "#2A9E5C";
 
-const EXPLORE_COLOR = "#3F34C6";
+const EXPLORE_COLOR = "var(--ds-violet)";   /* #3F34C6 — cobalt-indigo */
 const TEST_COLOR    = SUCCESS;
 const ACT_COLOR     = CORAL;
 const HEALTH_COLOR  = "#4EC9E8";
@@ -406,7 +406,7 @@ function PhaseSidebarItem({
 }
 
 /* ── Sidebar Consult Offer ─────────────────────────────────── */
-const CORAL_SIDEBAR = "#E8503A";
+const CORAL_SIDEBAR = "var(--ds-coral)";
 
 function consultOfferIcon(serviceType: string | undefined) {
   switch (serviceType) {
@@ -434,9 +434,9 @@ function AccountAvatar({ initials, size = 28 }: { initials: string; size?: numbe
       style={{
         width: size,
         height: size,
-        background: "rgba(232,80,58,0.16)",
+        background: "color-mix(in srgb, var(--ds-coral) 16%, transparent)",
         color: CORAL,
-        border: "1px solid rgba(232,80,58,0.32)",
+        border: "1px solid color-mix(in srgb, var(--ds-coral) 32%, transparent)",
       }}
       aria-hidden
     >
@@ -505,7 +505,7 @@ function UserAccountMenu({
               )}
               <span
                 className="shrink-0 rounded-sm border px-1.5 py-0.5 text-[9px] font-bold tracking-widest"
-                style={{ background: "rgba(232,80,58,0.10)", color: CORAL, borderColor: "rgba(232,80,58,0.30)" }}
+                style={{ background: "color-mix(in srgb, var(--ds-coral) 10%, transparent)", color: CORAL, borderColor: "color-mix(in srgb, var(--ds-coral) 30%, transparent)" }}
                 data-testid="badge-member-tier"
               >
                 {tierLabel}
@@ -546,9 +546,9 @@ function SidebarConsultOffer({ offer, onOpen }: { offer: PortalConsultOffer | nu
       onClick={onOpen}
       className="group w-full text-left rounded-xl p-3.5 transition-all hover:-translate-y-px"
       style={{
-        background: "linear-gradient(135deg, rgba(232,80,58,0.32) 0%, rgba(232,80,58,0.12) 100%)",
-        border: "1px solid rgba(232,80,58,0.45)",
-        boxShadow: "0 1px 14px rgba(232,80,58,0.10)",
+        background: "linear-gradient(135deg, color-mix(in srgb, var(--ds-coral) 32%, transparent) 0%, color-mix(in srgb, var(--ds-coral) 12%, transparent) 100%)",
+        border: "1px solid color-mix(in srgb, var(--ds-coral) 45%, transparent)",
+        boxShadow: "0 1px 14px color-mix(in srgb, var(--ds-coral) 10%, transparent)",
       }}
       data-testid="sidebar-consult-offer"
     >
