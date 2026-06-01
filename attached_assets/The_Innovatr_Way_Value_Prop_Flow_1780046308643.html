@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Innovatr — Insight Into Growth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --violet:      #6C5CE7;
+    --violet-deep: #4A3CC9;
+    --violet-soft: #EEEBFE;
+    --coral:       #FF6B5B;
+    --coral-soft:  #FFE8E4;
+    --cyan:        #2EC4D3;
+    --cyan-soft:   #DEF6F8;
+    --amber:       #F5B544;
+    --amber-soft:  #FCEFD4;
+    --green:       #00B894;
+    --green-soft:  #E0F7F3;
+    --cream:       #FBF7EE;
+    --ink:         #1A1530;
+    --ink-soft:    #4A4560;
+    --ink-muted:   #8A8499;
+    --line:        rgba(26,21,48,0.08);
+    --white:       #FFFFFF;
+
+    /* Phase colours */
+    --explore:     #6C5CE7;
+    --explore-soft:#EEEBFE;
+    --test:        #FF6B5B;
+    --test-soft:   #FFE8E4;
+    --act:         #00B894;
+    --act-soft:    #E0F7F3;
+    --portal:      #1A1530;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    color: var(--ink);
+    background: var(--cream);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+
+  /* ── Nav ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(251,247,238,0.93);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-inner {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px; max-width: 1180px; margin: 0 auto;
+  }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--ink); letter-spacing: -0.02em; }
+  .logo span { color: var(--coral); }
+  .nav-links { display: flex; gap: 28px; font-size: 14px; }
+  .nav-links a { color: var(--ink-soft); text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--violet); }
+  .nav-phase-pills { display: flex; gap: 8px; }
+  .nav-pill {
+    padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    text-decoration: none; letter-spacing: 0.02em; transition: opacity 0.2s;
+  }
+  .nav-pill:hover { opacity: 0.8; }
+  .np-explore { background: var(--explore-soft); color: var(--violet-deep); }
+  .np-test    { background: var(--test-soft);    color: #b83d2e; }
+  .np-act     { background: var(--act-soft);     color: #005e48; }
+  .nav-cta {
+    background: var(--ink); color: var(--cream);
+    padding: 10px 20px; border-radius: 999px;
+    font-size: 14px; font-weight: 500; text-decoration: none; transition: background 0.2s;
+  }
+  .nav-cta:hover { background: var(--violet); }
+  @media (max-width: 860px) { .nav-links, .nav-phase-pills { display: none; } }
+
+  /* ── Eyebrow / shared ── */
+  .eyebrow {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--coral); margin-bottom: 16px; display: block;
+  }
+  section { padding: 100px 0; }
+
+  /* ── HERO ── */
+  .hero { padding: 96px 0 80px; }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--violet-soft); color: var(--violet-deep);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 500; margin-bottom: 32px;
+  }
+  .hero-tag::before { content: ''; width: 7px; height: 7px; background: var(--coral); border-radius: 50%; }
+
+  .hero-campaign {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(48px, 7.5vw, 96px);
+    line-height: 0.97;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    margin-bottom: 32px;
+    max-width: 1040px;
+  }
+  .hero-campaign .line-1 {
+    display: block;
+    color: var(--ink-muted);
+    font-size: clamp(28px, 3.5vw, 48px);
+    letter-spacing: -0.01em;
+    font-style: italic;
+    margin-bottom: 8px;
+  }
+  .hero-campaign .line-2 {
+    display: block;
+    color: var(--ink);
+  }
+  .hero-campaign .line-2 em { font-style: normal; color: var(--coral); }
+  .hero-campaign .line-3 {
+    display: block;
+    font-size: clamp(16px, 1.8vw, 24px);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--ink-muted);
+    margin-top: 20px;
+    text-transform: none;
+  }
+  .hero-campaign .line-3 strong {
+    color: var(--violet);
+    font-family: 'DM Serif Display', serif;
+    font-weight: 400;
+    font-size: 1.15em;
+    font-style: italic;
+  }
+
+  .hero-sub {
+    font-size: 20px; color: var(--ink-soft); max-width: 600px;
+    margin-bottom: 40px; line-height: 1.55;
+  }
+  .hero-ctas { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 64px; }
+  .btn-primary {
+    background: var(--ink); color: var(--cream);
+    padding: 15px 28px; border-radius: 999px; font-size: 15px; font-weight: 500;
+    text-decoration: none; transition: background 0.2s;
+  }
+  .btn-primary:hover { background: var(--violet); }
+  .btn-ghost {
+    border: 1.5px solid var(--line-strong, rgba(26,21,48,0.2));
+    color: var(--ink); padding: 15px 28px; border-radius: 999px;
+    font-size: 15px; font-weight: 500; text-decoration: none; transition: border-color 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--violet); color: var(--violet); }
+
+  .hero-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px;
+    padding-top: 40px; border-top: 1px solid var(--line);
+  }
+  @media (max-width: 700px) { .hero-stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat-num {
+    font-family: 'DM Serif Display', serif; font-size: 44px; line-height: 1;
+    color: var(--violet); margin-bottom: 6px;
+  }
+  .stat-label { font-size: 14px; color: var(--ink-muted); }
+
+  /* ── PROBLEM ── */
+  .problem { background: var(--ink); }
+  .problem .eyebrow { color: var(--amber); }
+  .problem-head h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(36px, 4.5vw, 54px); line-height: 1.05;
+    letter-spacing: -0.02em; color: var(--cream); margin-bottom: 20px;
+  }
+  .problem-head p { font-size: 19px; color: rgba(251,247,238,0.72); max-width: 640px; line-height: 1.55; margin-bottom: 56px; }
+  .problem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+  .problem-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px; padding: 28px;
+  }
+  .p-icon {
+    width: 42px; height: 42px; border-radius: 10px; background: var(--coral);
+    color: var(--white); display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif; font-size: 20px; margin-bottom: 18px;
+  }
+  .problem-card h3 { font-family: 'DM Serif Display', serif; font-size: 21px; color: var(--cream); margin-bottom: 10px; }
+  .problem-card p { font-size: 14px; color: rgba(251,247,238,0.65); line-height: 1.55; }
+
+  /* ── PHASE INTRO ── */
+  .phase-intro { background: var(--cream); }
+  .phase-intro-head { text-align: center; max-width: 780px; margin: 0 auto 72px; }
+  .phase-intro-head h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(40px, 5.5vw, 68px); line-height: 1.02;
+    letter-spacing: -0.025em; margin-bottom: 20px;
+  }
+  .phase-intro-head h2 em { font-style: italic; color: var(--coral); }
+  .phase-intro-head p { font-size: 19px; color: var(--ink-soft); line-height: 1.55; }
+
+  /* Three phase pillars */
+  .phase-pillars {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 56px;
+  }
+  @media (max-width: 800px) { .phase-pillars { grid-template-columns: 1fr; } }
+
+  .phase-pillar {
+    border-radius: 24px; padding: 36px 32px;
+    display: flex; flex-direction: column; gap: 0;
+    position: relative; overflow: hidden;
+  }
+  .phase-pillar.explore { background: var(--explore-soft); }
+  .phase-pillar.test    { background: var(--test-soft); }
+  .phase-pillar.act     { background: var(--act-soft); }
+
+  .pp-phase {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .phase-pillar.explore .pp-phase { color: var(--violet-deep); }
+  .phase-pillar.test    .pp-phase { color: #b83d2e; }
+  .phase-pillar.act     .pp-phase { color: #005e48; }
+
+  .pp-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .phase-pillar.explore .pp-dot { background: var(--violet); }
+  .phase-pillar.test    .pp-dot { background: var(--coral); }
+  .phase-pillar.act     .pp-dot { background: var(--green); }
+
+  .pp-name {
+    font-family: 'DM Serif Display', serif; font-size: 42px; line-height: 1;
+    letter-spacing: -0.02em; margin-bottom: 16px;
+  }
+  .phase-pillar.explore .pp-name { color: var(--violet-deep); }
+  .phase-pillar.test    .pp-name { color: #b83d2e; }
+  .phase-pillar.act     .pp-name { color: #005e48; }
+
+  .pp-line { font-size: 16px; color: var(--ink-soft); margin-bottom: 24px; line-height: 1.5; }
+  .pp-products { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .pp-prod {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500;
+    background: rgba(255,255,255,0.65); padding: 7px 12px; border-radius: 999px;
+    color: var(--ink);
+  }
+  .pp-prod::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .phase-pillar.explore .pp-prod::before { background: var(--violet); }
+  .phase-pillar.test    .pp-prod::before { background: var(--coral); }
+  .phase-pillar.act     .pp-prod::before { background: var(--green); }
+
+  /* Smart portal spine */
+  .portal-spine {
+    background: var(--ink); border-radius: 20px; padding: 28px 36px;
+    display: flex; align-items: center; gap: 32px; flex-wrap: wrap;
+  }
+  .ps-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--amber); margin-bottom: 6px;
+  }
+  .ps-name {
+    font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--cream); line-height: 1;
+  }
+  .ps-name em { font-style: italic; color: var(--cyan); }
+  .ps-divider { width: 1px; height: 48px; background: rgba(255,255,255,0.1); }
+  @media (max-width: 700px) { .ps-divider { display: none; } }
+  .ps-desc { font-size: 15px; color: rgba(251,247,238,0.7); max-width: 560px; line-height: 1.55; flex: 1; }
+  .ps-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  @media (max-width: 900px) { .ps-chips { margin-left: 0; } }
+  .ps-chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: rgba(255,255,255,0.07); color: rgba(251,247,238,0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ── EXPLORE PHASE ── */
+  .phase-section { padding: 100px 0; }
+  .phase-section.explore-bg { background: var(--white); }
+  .phase-section.test-bg    { background: var(--cream); }
+  .phase-section.act-bg     { background: var(--white); }
+
+  .phase-header {
+    display: flex; align-items: flex-start; gap: 24px; margin-bottom: 64px;
+    padding-bottom: 40px; border-bottom: 1px solid var(--line);
+  }
+  .phase-badge {
+    flex-shrink: 0; padding: 10px 20px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .pb-explore { background: var(--explore-soft); color: var(--violet-deep); }
+  .pb-test    { background: var(--test-soft);    color: #b83d2e; }
+  .pb-act     { background: var(--act-soft);     color: #005e48; }
+
+  .phase-header-text h2 {
+    font-family: 'DM Serif Display', serif; font-size: clamp(34px, 4vw, 52px);
+    line-height: 1.05; letter-spacing: -0.02em; margin-bottom: 12px;
+  }
+  .phase-header-text p { font-size: 18px; color: var(--ink-soft); max-width: 640px; line-height: 1.55; }
+
+  /* Product cards within a phase */
+  .phase-products { display: flex; flex-direction: column; gap: 56px; }
+
+  .prod-row {
+    display: grid; grid-template-columns: 1fr 1.05fr; gap: 64px; align-items: center;
+    scroll-margin-top: 100px;
+  }
+  .prod-row.flip { direction: rtl; }
+  .prod-row.flip > * { direction: ltr; }
+  @media (max-width: 860px) { .prod-row, .prod-row.flip { grid-template-columns: 1fr; direction: ltr; gap: 32px; } }
+
+  .prod-step {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 14px; display: block;
+  }
+  .explore-col .prod-step { color: var(--violet); }
+  .test-col    .prod-step { color: var(--coral); }
+  .act-col     .prod-step { color: var(--green); }
+
+  .prod-col h3 {
+    font-family: 'DM Serif Display', serif; font-size: 38px; line-height: 1.05;
+    letter-spacing: -0.02em; color: var(--ink); margin-bottom: 14px;
+  }
+  .prod-payoff {
+    font-family: 'DM Serif Display', serif; font-style: italic; font-size: 21px;
+    line-height: 1.3; margin-bottom: 18px; padding-left: 16px;
+  }
+  .explore-col .prod-payoff { color: var(--violet);      border-left: 3px solid var(--violet); }
+  .test-col    .prod-payoff { color: var(--coral);       border-left: 3px solid var(--coral); }
+  .act-col     .prod-payoff { color: var(--green);       border-left: 3px solid var(--green); }
+
+  .prod-col p { font-size: 16px; color: var(--ink-soft); margin-bottom: 22px; line-height: 1.6; }
+
+  .prod-features { list-style: none; margin-bottom: 28px; }
+  .prod-features li {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 8px 0; font-size: 14px; color: var(--ink-soft);
+    border-top: 1px solid var(--line);
+  }
+  .prod-features li:first-child { border-top: none; }
+  .prod-features li::before {
+    content: ''; width: 16px; height: 16px; flex-shrink: 0; margin-top: 3px;
+    border-radius: 50%; background-size: 10px; background-repeat: no-repeat; background-position: center;
+  }
+  .explore-col .prod-features li::before {
+    background-color: var(--explore-soft);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236C5CE7' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  }
+  .test-col .prod-features li::before {
+    background-color: var(--test-soft);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF6B5B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  }
+  .act-col .prod-features li::before {
+    background-color: var(--act-soft);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300B894' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  }
+
+  .pricing-box {
+    background: var(--cream); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 22px; display: flex; gap: 28px; flex-wrap: wrap;
+  }
+  .price-block .p-label { font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 5px; }
+  .price-block .p-val { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--ink); }
+  .price-block.member .p-val { color: var(--violet); }
+
+  /* Product visual cards */
+  .prod-visual {
+    border-radius: 24px; padding: 40px; aspect-ratio: 4/3;
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  }
+  .pv-explore { background: var(--explore-soft); }
+  .pv-explore2 { background: var(--cyan-soft); }
+  .pv-test    { background: var(--test-soft); }
+  .pv-test2   { background: var(--amber-soft); }
+  .pv-act     { background: var(--act-soft); }
+
+  .pv-badge {
+    display: inline-flex; align-self: flex-start;
+    background: var(--white); padding: 6px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; color: var(--ink);
+  }
+  .pv-headline {
+    font-family: 'DM Serif Display', serif; font-size: 34px; line-height: 1.05; color: var(--ink);
+  }
+  .pv-headline em { font-style: italic; }
+  .pv-explore  .pv-headline em { color: var(--violet); }
+  .pv-explore2 .pv-headline em { color: var(--cyan); }
+  .pv-test     .pv-headline em { color: var(--coral); }
+  .pv-test2    .pv-headline em { color: #C88A1A; }
+  .pv-act      .pv-headline em { color: var(--green); }
+
+  .pv-meta { display: flex; gap: 20px; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
+  .pv-meta span strong { display: block; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 22px; color: var(--ink); margin-bottom: 2px; }
+
+  /* ── SMART PORTAL DEEP DIVE ── */
+  .portal-section { background: var(--ink); padding: 100px 0; }
+  .portal-section .eyebrow { color: var(--amber); }
+  .portal-top {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 80px;
+    align-items: center; margin-bottom: 64px;
+  }
+  @media (max-width: 860px) { .portal-top { grid-template-columns: 1fr; gap: 40px; } }
+  .portal-top h2 {
+    font-family: 'DM Serif Display', serif; font-size: clamp(38px, 5vw, 60px);
+    line-height: 1.02; letter-spacing: -0.025em; color: var(--cream); margin-bottom: 20px;
+  }
+  .portal-top h2 em { font-style: italic; color: var(--cyan); }
+  .portal-top > div > p { font-size: 18px; color: rgba(251,247,238,0.72); line-height: 1.6; margin-bottom: 28px; }
+
+  .portal-caps { display: flex; flex-direction: column; gap: 14px; }
+  .portal-cap {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 14px; padding: 18px;
+  }
+  .cap-icon {
+    width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+  .cap-icon.cyan   { background: rgba(46,196,211,0.18); }
+  .cap-icon.amber  { background: rgba(245,181,68,0.18); }
+  .cap-icon.violet { background: rgba(108,92,231,0.18); }
+  .cap-icon.coral  { background: rgba(255,107,91,0.18); }
+  .portal-cap h4 { font-size: 14px; font-weight: 600; color: var(--cream); margin-bottom: 3px; }
+  .portal-cap p  { font-size: 13px; color: rgba(251,247,238,0.6); line-height: 1.5; }
+
+  /* Portal mock interface */
+  .portal-mock {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 20px; padding: 24px; overflow: hidden;
+  }
+  .pm-header {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 20px;
+    padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+  .pm-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .pm-dot:nth-child(1) { background: var(--coral); }
+  .pm-dot:nth-child(2) { background: var(--amber); }
+  .pm-dot:nth-child(3) { background: var(--cyan); }
+  .pm-header span { margin-left: auto; font-size: 12px; color: rgba(251,247,238,0.4); }
+  .pm-credit-pill {
+    display: flex; align-items: center; gap: 7px; background: rgba(255,255,255,0.06);
+    border-radius: 999px; padding: 5px 11px; font-size: 12px; color: rgba(251,247,238,0.65);
+    margin-left: 0;
+  }
+  .pm-bar { width: 48px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; }
+  .pm-fill { height: 100%; width: 55%; background: var(--cyan); border-radius: 999px; }
+
+  .pm-query {
+    background: rgba(255,255,255,0.05); border-radius: 12px; padding: 13px 15px;
+    font-size: 14px; color: var(--cream); margin-bottom: 10px;
+  }
+  .pm-query::before { content: '> '; color: var(--amber); }
+  .pm-cost { display: inline-flex; align-items: center; gap: 6px; background: rgba(46,196,211,0.14); border-radius: 999px; padding: 4px 10px; font-size: 11px; color: var(--cyan); font-weight: 500; margin-bottom: 13px; }
+  .pm-response { font-size: 13px; color: rgba(251,247,238,0.68); line-height: 1.65; padding-left: 4px; margin-bottom: 16px; }
+  .pm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pm-btn { padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 500; border: none; cursor: pointer; }
+  .pm-btn.primary { background: var(--violet); color: var(--white); }
+  .pm-btn.ghost   { background: rgba(255,255,255,0.07); color: rgba(251,247,238,0.78); }
+  .pm-btn .cr { opacity: 0.6; margin-left: 4px; }
+
+  /* Phase connection strip under portal */
+  .portal-connects {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px;
+  }
+  @media (max-width: 700px) { .portal-connects { grid-template-columns: 1fr; } }
+  .pc-card {
+    border-radius: 16px; padding: 22px 24px;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .pc-card.explore { background: rgba(108,92,231,0.12); }
+  .pc-card.test    { background: rgba(255,107,91,0.12); }
+  .pc-card.act     { background: rgba(0,184,148,0.12); }
+  .pc-phase { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 10px; }
+  .pc-card.explore .pc-phase { color: rgba(174,166,251,0.9); }
+  .pc-card.test    .pc-phase { color: rgba(255,151,141,0.9); }
+  .pc-card.act     .pc-phase { color: rgba(81,214,184,0.9); }
+  .pc-card h4 { font-family: 'DM Serif Display', serif; font-size: 19px; color: var(--cream); margin-bottom: 6px; }
+  .pc-card p { font-size: 13px; color: rgba(251,247,238,0.58); line-height: 1.5; }
+
+  /* ── VERSUS ── */
+  .versus { background: var(--violet); }
+  .versus .eyebrow { color: var(--amber); }
+  .versus-head h2 {
+    font-family: 'DM Serif Display', serif; font-size: clamp(36px, 4.5vw, 54px);
+    line-height: 1.05; letter-spacing: -0.02em; color: var(--white); margin-bottom: 16px;
+  }
+  .versus-head p { font-size: 18px; color: rgba(255,255,255,0.78); max-width: 600px; margin-bottom: 52px; line-height: 1.55; }
+  .versus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 768px) { .versus-grid { grid-template-columns: 1fr; } }
+  .versus-card { border-radius: 22px; padding: 36px; }
+  .versus-card.old { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); }
+  .versus-card.new { background: var(--white); }
+  .versus-card h3 {
+    font-family: 'DM Serif Display', serif; font-size: 26px;
+    margin-bottom: 22px; display: flex; align-items: center; gap: 10px;
+  }
+  .versus-card.new h3 { color: var(--violet-deep); }
+  .vtag {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .versus-card.old .vtag { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.65); }
+  .versus-card.new .vtag { background: var(--coral-soft); color: var(--coral); }
+  .vlist { list-style: none; }
+  .vlist li { padding: 12px 0; font-size: 14px; display: flex; gap: 12px; align-items: flex-start; border-top: 1px solid rgba(255,255,255,0.08); }
+  .versus-card.new .vlist li { border-top-color: var(--line); }
+  .vlist li:first-child { border-top: none; }
+  .vmark { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-top: 1px; }
+  .versus-card.old .vmark { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.55); }
+  .versus-card.new .vmark { background: var(--violet-soft); color: var(--violet); }
+
+  /* ── MEMBERSHIP ── */
+  .membership { background: var(--cream); }
+  .mem-head h2 {
+    font-family: 'DM Serif Display', serif; font-size: clamp(36px, 4.5vw, 54px);
+    line-height: 1.05; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 16px;
+  }
+  .mem-head p { font-size: 18px; color: var(--ink-soft); max-width: 600px; margin-bottom: 56px; line-height: 1.55; }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 860px) { .plans { grid-template-columns: 1fr; } }
+  .plan {
+    background: var(--white); border: 1px solid var(--line);
+    border-radius: 22px; padding: 32px; display: flex; flex-direction: column; position: relative;
+  }
+  .plan.featured { background: var(--ink); border-color: var(--ink); transform: translateY(-10px); }
+  @media (max-width: 860px) { .plan.featured { transform: none; } }
+  .plan-badge {
+    position: absolute; top: -13px; right: 22px;
+    background: var(--coral); color: var(--white); padding: 5px 13px;
+    border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .plan-name { font-family: 'DM Serif Display', serif; font-size: 26px; margin-bottom: 6px; color: var(--ink); }
+  .plan.featured .plan-name { color: var(--cream); }
+  .plan-role { font-size: 13px; color: var(--ink-muted); margin-bottom: 24px; line-height: 1.4; min-height: 38px; }
+  .plan.featured .plan-role { color: rgba(251,247,238,0.55); }
+  .plan-price { font-family: 'DM Serif Display', serif; font-size: 44px; line-height: 1; color: var(--violet); margin-bottom: 3px; }
+  .plan.featured .plan-price { color: var(--amber); }
+  .plan-period { font-size: 12px; color: var(--ink-muted); margin-bottom: 24px; }
+  .plan.featured .plan-period { color: rgba(251,247,238,0.5); }
+  .plan-items { list-style: none; flex: 1; margin-bottom: 28px; }
+  .plan-items li {
+    font-size: 13px; padding: 9px 0; display: flex; gap: 9px; align-items: flex-start;
+    color: var(--ink-soft); border-top: 1px solid var(--line);
+  }
+  .plan-items li:first-child { border-top: none; }
+  .plan.featured .plan-items li { color: rgba(251,247,238,0.78); border-top-color: rgba(255,255,255,0.07); }
+  .plan-items li::before {
+    content: ''; width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236C5CE7' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+    background-size: contain; background-repeat: no-repeat;
+  }
+  .plan.featured .plan-items li::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5B544' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  }
+  .plan-credits {
+    margin-bottom: 20px; padding: 12px 14px;
+    background: var(--violet-soft); border-radius: 10px;
+    font-size: 13px; color: var(--violet-deep); line-height: 1.4;
+  }
+  .plan.featured .plan-credits { background: rgba(108,92,231,0.25); color: var(--violet-soft); }
+  .plan-credits strong { display: block; font-family: 'DM Serif Display', serif; font-size: 18px; margin-bottom: 2px; }
+  .plan-cta {
+    background: var(--violet); color: var(--white); border: none;
+    padding: 13px 22px; border-radius: 999px; font-size: 14px; font-weight: 500;
+    font-family: 'DM Sans', sans-serif; cursor: pointer; text-align: center;
+    text-decoration: none; display: block; transition: background 0.2s;
+  }
+  .plan.featured .plan-cta { background: var(--coral); }
+  .plan-cta:hover { background: var(--violet-deep); }
+  .plan.featured .plan-cta:hover { background: var(--white); color: var(--ink); }
+
+  /* ── CLOSE ── */
+  .close-section { background: var(--coral); text-align: center; padding: 100px 0; }
+  .close-section h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(44px, 6vw, 80px); line-height: 1.0;
+    letter-spacing: -0.025em; margin-bottom: 24px;
+    max-width: 900px; margin-left: auto; margin-right: auto; color: var(--white);
+  }
+  .close-section h2 em { font-style: italic; color: var(--ink); }
+  .close-section p { font-size: 19px; max-width: 560px; margin: 0 auto 40px; color: rgba(255,255,255,0.88); }
+  .close-cta {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--ink); color: var(--cream);
+    padding: 17px 34px; border-radius: 999px; font-size: 16px; font-weight: 500;
+    text-decoration: none; transition: transform 0.2s;
+  }
+  .close-cta:hover { transform: translateY(-2px); }
+
+  footer {
+    background: var(--ink); color: rgba(251,247,238,0.55);
+    padding: 36px 0; text-align: center; font-size: 14px;
+  }
+  footer a { color: var(--amber); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo">innovatr<span>.</span></div>
+    <div class="nav-links">
+      <a href="#problem">Why now</a>
+      <a href="#phases">The ecosystem</a>
+      <a href="#portal">Smart Portal</a>
+      <a href="#membership">Membership</a>
+    </div>
+    <div class="nav-phase-pills">
+      <a href="#explore" class="nav-pill np-explore">Explore</a>
+      <a href="#test"    class="nav-pill np-test">Test</a>
+      <a href="#act"     class="nav-pill np-act">Act</a>
+    </div>
+    <a href="#close" class="nav-cta">Start a project</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="container">
+    <div class="hero-tag">Conversational Insights by Innovatr</div>
+    <h1 class="hero-campaign">
+      <span class="line-1">Old research is dead.</span>
+      <span class="line-2">Stop being <em>told.</em><br>Start asking why.</span>
+      <span class="line-3">Introducing <strong>Conversational Insights</strong> by Innovatr.</span>
+    </h1>
+    <p class="hero-sub">We've moved beyond the research agency. Innovatr is now a smart growth ecosystem — where every question gets an answer, every insight becomes a strategy, and proof is guaranteed.</p>
+    <div class="hero-ctas">
+      <a href="#phases" class="btn-primary">See the ecosystem →</a>
+      <a href="#membership" class="btn-ghost">View membership</a>
+    </div>
+    <div class="hero-stats">
+      <div>
+        <div class="stat-num">50k+</div>
+        <div class="stat-label">SA consumers in our network</div>
+      </div>
+      <div>
+        <div class="stat-num">3</div>
+        <div class="stat-label">Phases: Explore, Test, Act</div>
+      </div>
+      <div>
+        <div class="stat-num">24hr</div>
+        <div class="stat-label">From question to proof</div>
+      </div>
+      <div>
+        <div class="stat-num">AI</div>
+        <div class="stat-label">Smart Portal at the centre</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- PROBLEM -->
+<section id="problem" class="problem">
+  <div class="container">
+    <div class="problem-head">
+      <span class="eyebrow">Why the old model is broken</span>
+      <h2>Traditional research was built for a world that no longer exists.</h2>
+      <p>Six-week studies. Half-million-rand briefs. PDFs that gather dust. Insights that arrive after the decision has already been made. Ambitious brands deserve better.</p>
+    </div>
+    <div class="problem-grid">
+      <div class="problem-card">
+        <div class="p-icon">1</div>
+        <h3>Too slow</h3>
+        <p>Markets move in days. Legacy research moves in quarters. The insight arrives after the decision has already been made — or the moment has passed.</p>
+      </div>
+      <div class="problem-card">
+        <div class="p-icon">2</div>
+        <h3>Too expensive</h3>
+        <p>One study consumes an entire learning budget. Ambitious teams end up testing one idea when they should be testing ten.</p>
+      </div>
+      <div class="problem-card">
+        <div class="p-icon">3</div>
+        <h3>Too disconnected</h3>
+        <p>Listening, testing, and validation live in separate silos — different agencies, timelines, invoices. Nothing compounds.</p>
+      </div>
+      <div class="problem-card">
+        <div class="p-icon">4</div>
+        <h3>Never actionable</h3>
+        <p>A 90-slide debrief is not a strategy. Teams receive data when they need direction. Insight without action is just overhead.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PHASE INTRO — THE ECOSYSTEM -->
+<section id="phases" class="phase-intro">
+  <div class="container">
+    <div class="phase-intro-head">
+      <span class="eyebrow">The Innovatr Growth Ecosystem</span>
+      <h2>Three phases. One <em>ecosystem</em>. Continuous growth.</h2>
+      <p>Every client journey moves through Explore, Test, and Act — a connected sequence designed so that each phase feeds the next, and insight is never wasted. The Smart Portal holds it all together.</p>
+    </div>
+
+    <div class="phase-pillars">
+      <div class="phase-pillar explore">
+        <div class="pp-phase"><div class="pp-dot"></div>Phase 01</div>
+        <div class="pp-name">Explore</div>
+        <div class="pp-line">Know your category, your consumer, and your opportunity — before you spend a cent on testing.</div>
+        <div class="pp-products">
+          <div class="pp-prod">Trends & Insights</div>
+          <div class="pp-prod">OneCliq Social Listening</div>
+          <div class="pp-prod">Consumer Sandboxing</div>
+        </div>
+      </div>
+      <div class="phase-pillar test">
+        <div class="pp-phase"><div class="pp-dot"></div>Phase 02</div>
+        <div class="pp-name">Test</div>
+        <div class="pp-line">Screen, validate, and probe your best ideas — at quantitative scale, in qualitative depth, in 24 hours.</div>
+        <div class="pp-products">
+          <div class="pp-prod">Test24 Basic</div>
+          <div class="pp-prod">Test24 Pro</div>
+          <div class="pp-prod">AI Video Interviewing</div>
+        </div>
+      </div>
+      <div class="phase-pillar act">
+        <div class="pp-phase"><div class="pp-dot"></div>Phase 03</div>
+        <div class="pp-name">Act</div>
+        <div class="pp-line">Insight is only valuable if it becomes action. Our consulting team takes your findings and turns them into a growth strategy.</div>
+        <div class="pp-products">
+          <div class="pp-prod">Strategic Consulting</div>
+          <div class="pp-prod">Growth Roadmapping</div>
+          <div class="pp-prod">Innovation Sprints</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Smart Portal spine -->
+    <div class="portal-spine">
+      <div>
+        <div class="ps-label">Underpinning everything</div>
+        <div class="ps-name">Smart Portal <em>AI</em></div>
+      </div>
+      <div class="ps-divider"></div>
+      <div class="ps-desc">Your always-on research assistant. Ask any business question. Get instant answers from your own research data — with strategic recommendations on what to do next.</div>
+      <div class="ps-chips">
+        <div class="ps-chip">Trend signals</div>
+        <div class="ps-chip">AI query</div>
+        <div class="ps-chip">Report builder</div>
+        <div class="ps-chip">Next step AI</div>
+        <div class="ps-chip">Deep research</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ EXPLORE ═══════════ -->
+<section id="explore" class="phase-section explore-bg">
+  <div class="container">
+    <div class="phase-header">
+      <div class="phase-badge pb-explore">Phase 01 — Explore</div>
+      <div class="phase-header-text">
+        <h2>Know before you go.</h2>
+        <p>The most expensive research mistake is testing a bad idea. Explore exists to surface what's real in your category — the cultural signals, the live consumer sentiment, and the directional read from your own consumer base — before you commit to formal testing.</p>
+      </div>
+    </div>
+
+    <div class="phase-products">
+
+      <!-- Trends & Insights -->
+      <div class="prod-row" id="p-trends">
+        <div class="prod-col explore-col">
+          <span class="prod-step">Explore · Product 01</span>
+          <h3>Trends & Insights</h3>
+          <div class="prod-payoff">Never walk into a strategy meeting without knowing what's next.</div>
+          <p>A growing library of bi-monthly signal reports across industries. What's emerging, what's plateauing, and what it means for your brand or innovation pipeline. Members get the full library. The rest get the highlights.</p>
+          <ul class="prod-features">
+            <li>Bi-monthly reports across multiple industries</li>
+            <li>Curated signals: emerging, plateauing, and declining</li>
+            <li>Unlimited library access for members</li>
+            <li>Category-level opportunity framing included</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block member"><div class="p-label">Members only</div><div class="p-val">Included</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-explore">
+          <div class="pv-badge">📚 Always growing</div>
+          <div class="pv-headline">A signal library, not a <em>report graveyard</em>.</div>
+          <div class="pv-meta">
+            <span><strong>Bi-monthly</strong>cadence</span>
+            <span><strong>Multi</strong>industry</span>
+            <span><strong>Unlimited</strong>for members</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- OneCliq -->
+      <div class="prod-row flip" id="p-onecliq">
+        <div class="prod-col explore-col">
+          <span class="prod-step">Explore · Product 02</span>
+          <h3>OneCliq</h3>
+          <div class="prod-payoff">Hear what consumers are really saying before your competitors do.</div>
+          <p>Real-time social and cultural listening across every major platform. Synthesise conversations, surface sentiment, and identify emerging tensions in your category — before you ever brief a survey.</p>
+          <ul class="prod-features">
+            <li>Real-time scanning across all major social platforms</li>
+            <li>Category, brand, and competitor conversation mapping</li>
+            <li>Trend, sentiment, and tension surfacing</li>
+            <li>Global listening with local South African nuance</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block"><div class="p-label">Non-member</div><div class="p-val">R20,000<span style="font-size:12px;color:var(--ink-muted);font-family:'DM Sans'"> / query</span></div></div>
+            <div class="price-block member"><div class="p-label">Member</div><div class="p-val">Included</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-explore2">
+          <div class="pv-badge">🌐 Always-on listening</div>
+          <div class="pv-headline">Surface <em>what's next</em> before anyone else does.</div>
+          <div class="pv-meta">
+            <span><strong>All</strong>platforms</span>
+            <span><strong>Real</strong>time</span>
+            <span><strong>Global</strong>reach</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sandboxing -->
+      <div class="prod-row" id="p-sandbox">
+        <div class="prod-col explore-col">
+          <span class="prod-step">Explore · Product 03</span>
+          <h3>Consumer Sandboxing</h3>
+          <div class="prod-payoff">Kill a bad idea in a day. Make a good one stronger before it costs you a cent.</div>
+          <p>Innovatr has spoken to over 50,000 South African consumers, averaging 10 minutes per conversation. That depth has been distilled into rich, behaviourally accurate consumer personas. Members can pressure-test ideas against these personas before committing budget to full research validation.</p>
+          <ul class="prod-features">
+            <li>Built from 50,000+ deep consumer conversations</li>
+            <li>Behaviourally rich, SA-specific persona panels</li>
+            <li>Stress-test directions before formal research</li>
+            <li>Iterate fast, validate with confidence</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block member"><div class="p-label">Members only</div><div class="p-val">Included</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-test2">
+          <div class="pv-badge">Members only</div>
+          <div class="pv-headline">Test ideas against <em>real personas</em>, not assumptions.</div>
+          <div class="pv-meta">
+            <span><strong>50k+</strong>conversations</span>
+            <span><strong>10min</strong>average</span>
+            <span><strong>SA</strong>focused</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /phase-products -->
+  </div>
+</section>
+
+<!-- ═══════════ TEST ═══════════ -->
+<section id="test" class="phase-section test-bg">
+  <div class="container">
+    <div class="phase-header">
+      <div class="phase-badge pb-test">Phase 02 — Test</div>
+      <div class="phase-header-text">
+        <h2>Validate fast. Probe deep. Decide confidently.</h2>
+        <p>Test24 brings quantitative scale and qualitative depth under one roof — so you stop choosing between speed and rigour, and start doing both. Screen ten ideas overnight. Validate your best one in days. Understand exactly why consumers react the way they do.</p>
+      </div>
+    </div>
+
+    <div class="phase-products">
+
+      <!-- Test24 Basic -->
+      <div class="prod-row flip" id="p-basic">
+        <div class="prod-col test-col">
+          <span class="prod-step">Test · Product 04</span>
+          <h3>Test24 Basic</h3>
+          <div class="prod-payoff">Test ten concepts for the price of one traditional study. Tomorrow.</div>
+          <p>Automated concept screening that turns ideas into directional reads in 24 hours. Charged per concept — not per survey — so testing a pipeline of ten ideas costs a fraction of what one traditional study would.</p>
+          <ul class="prod-features">
+            <li>5-minute automated survey, 100 consumers</li>
+            <li>Per-concept pricing — test more for less</li>
+            <li>Standardised metrics for clean comparison</li>
+            <li>Results in 24 hours, not weeks</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block"><div class="p-label">Non-member</div><div class="p-val">R10,000</div></div>
+            <div class="price-block member"><div class="p-label">Member</div><div class="p-val">R5,000</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-test">
+          <div class="pv-badge">⚡ 24-hour turnaround</div>
+          <div class="pv-headline">Test ten ideas for the price of <em>one</em>.</div>
+          <div class="pv-meta">
+            <span><strong>5min</strong>survey</span>
+            <span><strong>100</strong>consumers</span>
+            <span><strong>R5k</strong>per concept</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Test24 Pro + AI Qual -->
+      <div class="prod-row" id="p-pro">
+        <div class="prod-col test-col">
+          <span class="prod-step">Test · Product 05</span>
+          <h3>Test24 Pro <span style="color:var(--coral);font-size:17px;">+ AI Qual</span></h3>
+          <div class="prod-payoff">A focus group gives you 8 voices for R50,000. This gives you 100+ — with the "why" attached.</div>
+          <p>Custom audiences, custom questioning, and optional AI Video Interviewing bolted on. A single Test24 Pro study delivers the scale of a quantitative survey and the depth of a focus group — at one price, in one turnaround. The traditional model charges you twice. We don't.</p>
+          <ul class="prod-features">
+            <li>15-minute survey, 100+ consumers, fully custom audience</li>
+            <li>Optional AI Video Interviewing: 20% of sample or 100 consumers</li>
+            <li>Probe the "why" behind every "what" — at quantitative scale</li>
+            <li>Replaces both quant study and qual focus group at one price</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block"><div class="p-label">Non-member</div><div class="p-val">R60,000</div></div>
+            <div class="price-block member"><div class="p-label">Member</div><div class="p-val">R50,000</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-test">
+          <div class="pv-badge">Quant + Qual in one</div>
+          <div class="pv-headline">One study. <em>Scale and depth</em> at the same price.</div>
+          <div class="pv-meta">
+            <span><strong>15min</strong>survey</span>
+            <span><strong>100+</strong>voices</span>
+            <span><strong>AI Qual</strong>built in</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /phase-products -->
+  </div>
+</section>
+
+<!-- ═══════════ ACT ═══════════ -->
+<section id="act" class="phase-section act-bg">
+  <div class="container">
+    <div class="phase-header">
+      <div class="phase-badge pb-act">Phase 03 — Act</div>
+      <div class="phase-header-text">
+        <h2>Insight is only valuable when it becomes a decision.</h2>
+        <p>Most research agencies stop at the debrief. We don't. Act is Innovatr's consulting layer — where your research findings are turned into a clear growth strategy, a prioritised innovation roadmap, or a brief that's ready to execute. We hold your hand from question to answer to action.</p>
+      </div>
+    </div>
+
+    <div class="phase-products">
+
+      <!-- Strategic Consulting -->
+      <div class="prod-row flip" id="p-consulting">
+        <div class="prod-col act-col">
+          <span class="prod-step">Act · Strategic Consulting</span>
+          <h3>Growth Strategy & Consulting</h3>
+          <div class="prod-payoff">Don't just get answers. Get the plan that turns them into growth.</div>
+          <p>Innovatr's consulting offer sits on top of your research to deliver the strategic layer that transforms findings into direction. Whether it's a quarterly innovation roadmap, a brand positioning sprint, or a go-to-market strategy built on real consumer data — we turn insight into a plan your team can execute.</p>
+          <ul class="prod-features">
+            <li>Strategic interpretation of Explore and Test findings</li>
+            <li>Innovation roadmapping and opportunity prioritisation</li>
+            <li>Brand and consumer strategy development</li>
+            <li>Go-to-market planning grounded in your own data</li>
+            <li>Scale membership includes 10hrs; additional hours available</li>
+          </ul>
+          <div class="pricing-box">
+            <div class="price-block"><div class="p-label">Ad-hoc rate</div><div class="p-val">R2,000<span style="font-size:12px;color:var(--ink-muted);font-family:'DM Sans'"> / hr</span></div></div>
+            <div class="price-block member"><div class="p-label">Scale members</div><div class="p-val">10hrs included</div></div>
+          </div>
+        </div>
+        <div class="prod-visual pv-act">
+          <div class="pv-badge">Phase 03 — Act</div>
+          <div class="pv-headline">Research ends with a deck. We end with a <em>plan</em>.</div>
+          <div class="pv-meta">
+            <span><strong>Strategy</strong>layer</span>
+            <span><strong>Roadmap</strong>ready</span>
+            <span><strong>Action</strong>oriented</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /phase-products -->
+  </div>
+</section>
+
+<!-- ═══════════ SMART PORTAL ═══════════ -->
+<section id="portal" class="portal-section">
+  <div class="container">
+    <span class="eyebrow">The connective layer</span>
+    <div class="portal-top">
+      <div>
+        <h2>Your always-on <em>research assistant</em>.</h2>
+        <p>The Smart Portal is what makes Innovatr a growth ecosystem, not just a research agency. It sits beneath Explore, Test, and Act — connecting everything, surfacing what matters, and recommending what to do next.</p>
+        <p>Any team member can ask a business question in plain language and receive a strategic answer drawn from their own research data, trend signals, and consumer insights — with next steps included.</p>
+      </div>
+      <div class="portal-mock">
+        <div class="pm-header">
+          <div class="pm-dot"></div><div class="pm-dot"></div><div class="pm-dot"></div>
+          <span>Innovatr Smart Portal</span>
+          <div class="pm-credit-pill" style="margin-left:auto;">
+            <div class="pm-bar"><div class="pm-fill"></div></div>
+            <span style="color:var(--cyan);font-weight:600;">214</span> Portal Intelligence remaining
+          </div>
+        </div>
+        <div class="pm-query">What's the single biggest growth opportunity in our category right now?</div>
+        <div class="pm-cost">⚡ 2.5 Portal Intelligence · 214 remaining after this</div>
+        <div class="pm-response">
+          Based on your last two OneCliq scans and the Q3 Trends report, the strongest signal is a 38% rise in "weeknight wellness" conversations — high consumer intent, low brand saturation in your price tier. Your Test24 Pro from August surfaced this as an unmet tension (61% flagged no good options). The window is open and your closest competitor hasn't moved yet.<br><br>
+          <strong style="color:var(--cream);">Recommended next step:</strong> Sandbox two positioning concepts this week. If either scores above 65% intent, escalate to a Test24 Basic before end of quarter.
+        </div>
+        <div class="pm-actions">
+          <button class="pm-btn primary">Build PDF report <span class="cr">8 credits</span></button>
+          <button class="pm-btn ghost">Explore deeper <span class="cr">2.5 credits</span></button>
+          <button class="pm-btn ghost">Share with team</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="portal-caps">
+      <div class="portal-cap">
+        <div class="cap-icon cyan">📡</div>
+        <div><h4>Proactive trend signals</h4><p>The portal pushes relevant category signals to your team before you ask — so you're always informed, never caught off guard.</p></div>
+      </div>
+      <div class="portal-cap">
+        <div class="cap-icon amber">🧠</div>
+        <div><h4>Ask any business question</h4><p>Plain-language queries answered from your own research data. No analyst required. Results in seconds, not days.</p></div>
+      </div>
+      <div class="portal-cap">
+        <div class="cap-icon violet">📄</div>
+        <div><h4>AI report builder</h4><p>Build full PDF strategy reports from your research history. Formatted, referenced, and recommendation-led — ready to share with leadership.</p></div>
+      </div>
+      <div class="portal-cap">
+        <div class="cap-icon coral">🎯</div>
+        <div><h4>Strategic next steps</h4><p>Every answer comes with a recommended action — which phase to move to next, which product to use, and how to prioritise your research agenda.</p></div>
+      </div>
+    </div>
+
+    <div class="portal-connects">
+      <div class="pc-card explore">
+        <div class="pc-phase">Explore</div>
+        <h4>Signals & personas, always surfaced</h4>
+        <p>The portal aggregates your Trend reports and OneCliq scans and turns them into proactive signals — pushing what matters to your team without them needing to search.</p>
+      </div>
+      <div class="pc-card test">
+        <div class="pc-phase">Test</div>
+        <h4>Research results, instantly queryable</h4>
+        <p>Every Test24 study lands in the portal the moment it's complete. Ask questions across studies. Surface patterns. The portal gets smarter with every project.</p>
+      </div>
+      <div class="pc-card act">
+        <div class="pc-phase">Act</div>
+        <h4>Insight becomes strategy, automatically</h4>
+        <p>The portal recommends next steps, connects findings to your broader innovation pipeline, and gives your consulting team a head start on every strategy engagement.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VERSUS -->
+<section id="versus" class="versus">
+  <div class="container">
+    <div class="versus-head">
+      <span class="eyebrow">Why Innovatr</span>
+      <h2>Beyond the legacy research house.</h2>
+      <p>Kantar, IPSOS, Nielsen built the playbook for brands that launched twice a year. That era is over. Innovatr is built for brands that need to move now.</p>
+    </div>
+    <div class="versus-grid">
+      <div class="versus-card old">
+        <h3><span class="vtag">Traditional research</span></h3>
+        <ul class="vlist">
+          <li><span class="vmark">✕</span><span><strong>4–8 weeks</strong> per project. Decisions made before results land.</span></li>
+          <li><span class="vmark">✕</span><span><strong>R200k–R500k</strong> per study. One big bet instead of ten smart ones.</span></li>
+          <li><span class="vmark">✕</span><span>Quant and qual are <strong>separate contracts</strong> at separate prices.</span></li>
+          <li><span class="vmark">✕</span><span>Insight <strong>stops at the debrief</strong>. No strategy, no next steps, no action.</span></li>
+          <li><span class="vmark">✕</span><span>No connected platform. Every project <strong>starts from zero</strong>.</span></li>
+          <li><span class="vmark">✕</span><span>Agency relationship ends when the PDF lands. You're <strong>on your own</strong>.</span></li>
+        </ul>
+      </div>
+      <div class="versus-card new">
+        <h3><span class="vtag">Innovatr</span></h3>
+        <ul class="vlist">
+          <li><span class="vmark">✓</span><span><strong>24 hours</strong> on Test24 Basic. Days on everything else.</span></li>
+          <li><span class="vmark">✓</span><span>From <strong>R5k per concept</strong>. Membership gives you a full year for less than one traditional study.</span></li>
+          <li><span class="vmark">✓</span><span><strong>Quant and AI Qual in one study</strong>, one price, one turnaround.</span></li>
+          <li><span class="vmark">✓</span><span>Act phase turns every insight into a <strong>clear growth strategy</strong>.</span></li>
+          <li><span class="vmark">✓</span><span>Smart Portal connects every project. Your research <strong>compounds</strong> over time.</span></li>
+          <li><span class="vmark">✓</span><span>We're embedded in your growth cycle — <strong>from question to action</strong>, every time.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MEMBERSHIP -->
+<section id="membership" class="membership">
+  <div class="container">
+    <div class="mem-head">
+      <span class="eyebrow">Membership</span>
+      <h2>The smartest brands don't buy research. They invest in a growth ecosystem.</h2>
+      <p>Three tiers designed to match where your team is — and scale as your ambition grows. Every membership includes Smart Portal access and Portal Intelligence credits.</p>
+    </div>
+    <div class="plans">
+
+      <!-- Starter -->
+      <div class="plan">
+        <div class="plan-name">Starter</div>
+        <div class="plan-role">Platform access, trend intelligence, and your first taste of the ecosystem.</div>
+        <div class="plan-price">R75k</div>
+        <div class="plan-period">12 months · once-off</div>
+        <ul class="plan-items">
+          <li>Unlimited Trend Report library access</li>
+          <li>1× OneCliq query & report</li>
+          <li>1× Sandboxing query & report</li>
+          <li>50% off Test24 Basic · 20% off Test24 Pro</li>
+          <li>2hr Smart Portal onboarding session</li>
+          <li>Upsiide private dashboard access</li>
+        </ul>
+        <div class="plan-credits">
+          <strong>100 Portal Intelligence credits</strong>
+          ~200 queries or 12 full reports
+        </div>
+        <a href="#close" class="plan-cta">Get started</a>
+      </div>
+
+      <!-- Growth -->
+      <div class="plan featured">
+        <div class="plan-badge">Most popular</div>
+        <div class="plan-name">Growth</div>
+        <div class="plan-role">A real annual learning agenda — regular testing, consistent listening, continuous insight.</div>
+        <div class="plan-price">R175k</div>
+        <div class="plan-period">12 months · once-off or monthly</div>
+        <ul class="plan-items">
+          <li>Unlimited Trend Report library access</li>
+          <li>5× Test24 Basics included</li>
+          <li>1× Test24 Pro included</li>
+          <li>2× OneCliq queries & reports</li>
+          <li>4× Sandboxing queries & reports</li>
+          <li>50% off Test24 Basic · 20% off Test24 Pro</li>
+          <li>2hr Smart Portal onboarding session</li>
+          <li>Upsiide private dashboard access</li>
+        </ul>
+        <div class="plan-credits">
+          <strong>300 Portal Intelligence credits</strong>
+          ~600 queries or 37 full reports
+        </div>
+        <a href="#close" class="plan-cta">Choose Growth</a>
+      </div>
+
+      <!-- Scale -->
+      <div class="plan">
+        <div class="plan-name">Scale</div>
+        <div class="plan-role">For brands shipping innovation every quarter — with strategic support built in.</div>
+        <div class="plan-price">R310k</div>
+        <div class="plan-period">12 months · once-off or monthly</div>
+        <ul class="plan-items">
+          <li>Unlimited Trend Report library access</li>
+          <li>8× Test24 Basics included</li>
+          <li>2× Test24 Pros included</li>
+          <li>4× OneCliq queries & reports</li>
+          <li>Unlimited Sandboxing queries & reports</li>
+          <li>50% off Test24 Basic · 20% off Test24 Pro</li>
+          <li>10× strategic consulting hours included</li>
+          <li>2hr Smart Portal onboarding session</li>
+          <li>Upsiide private dashboard access</li>
+        </ul>
+        <div class="plan-credits">
+          <strong>800 Portal Intelligence credits</strong>
+          ~1,600 queries or 100 full reports
+        </div>
+        <a href="#close" class="plan-cta">Choose Scale</a>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- CLOSE -->
+<section id="close" class="close-section">
+  <div class="container">
+    <h2>Stop being told.<br><em>Start asking why.</em></h2>
+    <p>The old model is dead. Conversational Insights by Innovatr is how ambitious brands explore, test, and act — with proof guaranteed at every step.</p>
+    <a href="mailto:hello@innovatr.co.za" class="close-cta">Start a conversation →</a>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    innovatr<span style="color:var(--coral);">.</span> · Growth Ecosystem · <a href="https://innovatr.co.za">innovatr.co.za</a>
+  </div>
+</footer>
+
+</body>
+</html>
