@@ -50,6 +50,7 @@ const ActPage = lazy(() => import("@/pages/portal/ActPage"));
 const HealthPage = lazy(() => import("@/pages/portal/HealthPage"));
 const ReportDetailPage = lazy(() => import("@/pages/portal/ReportDetailPage"));
 const Sitemap = lazy(() => import("@/pages/Sitemap"));
+const SchemaAndJourneys = lazy(() => import("@/pages/SchemaAndJourneys"));
 
 /**
  * AdminOnly wraps a portal page so that only admins (Hannah, Richard, Alroy)
@@ -123,6 +124,7 @@ function Router() {
           <Route path="/claim-coupon" component={CouponSignup} />
           <Route path="/reset-password" component={ResetPassword} />
           <Route path="/sitemap" component={Sitemap} />
+          <Route path="/schema" component={SchemaAndJourneys} />
           <Route component={NotFound} />
         </Switch>
     </Suspense>
