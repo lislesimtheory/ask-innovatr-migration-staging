@@ -1295,6 +1295,366 @@ const homeMembershipPlans = [
   },
 ];
 
+/* ── Inline AI Chat (homepage embedded panel) ─────────────────────── */
+const HOME_AI_PROMPTS = [
+  "What trends are driving SA consumer behaviour right now?",
+  "How long does a Test24 study take?",
+  "What's the difference between Basic and Pro research?",
+  "Which industries do you cover?",
+  "How do I get started with a brief?",
+  "What makes Innovatr different from traditional research?",
+];
+
+interface HomeChatMsg {
+  role: "user" | "ai";
+  text: string;
+  streaming?: boolean;
+  error?: boolean;
+}
+
+function HomeAISection() {
+  const [messages, setMessages] = useState<HomeChatMsg[]>([]);
+  const [input, setInput]       = useState("");
+  const [busy, setBusy]         = useState(false);
+  const endRef  = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const send = useCallback(async (text?: string) => {
+    const q = (text ?? input).trim();
+    if (!q || busy) return;
+    setInput("");
+    setBusy(true);
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
+    setMessages(prev => [
+      ...prev,
+      { role: "user", text: q },
+      { role: "ai",   text: "", streaming: true },
+    ]);
+
+    try {
+      const res = await fetch("/api/ai/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: q, sources: "trends" }),
+        signal: ctrl.signal,
+      });
+
+      if (!res.ok || !res.body) throw new Error("Request failed");
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() ?? "";
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const ev = JSON.parse(line.slice(6));
+            if (ev.type === "token") {
+              setMessages(prev => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "ai") next[next.length - 1] = { ...last, text: last.text + ev.text };
+                return next;
+              });
+            } else if (ev.type === "done") {
+              setMessages(prev => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "ai") next[next.length - 1] = { ...last, streaming: false };
+                return next;
+              });
+            }
+          } catch { /* skip */ }
+        }
+      }
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === "AbortError") { setBusy(false); return; }
+      setMessages(prev => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === "ai") next[next.length - 1] = { role: "ai", text: "Something went wrong. Please try again.", error: true, streaming: false };
+        return next;
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [input, busy]);
+
+  return (
+    <section
+      aria-label="Ask Innovatr AI"
+      style={{ background: BRAND.dark, padding: "72px 32px" }}
+    >
+      <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", gap: 56, alignItems: "flex-start", flexWrap: "wrap" }}>
+
+        {/* ── Left: context ── */}
+        <div style={{ flex: "1 1 280px", minWidth: 260 }}>
+          <span style={{
+            fontFamily: '"DM Sans", sans-serif', fontSize: 11, fontWeight: 700,
+            color: BRAND.coral, letterSpacing: "0.14em", textTransform: "uppercase" as const,
+            display: "block", marginBottom: 14,
+          }}>
+            Ask Innovatr AI
+          </span>
+          <h2 style={{
+            fontFamily: '"DM Serif Display", serif',
+            fontSize: "clamp(1.7rem, 3vw, 2.4rem)",
+            fontWeight: 400, color: "#fff", margin: "0 0 16px", lineHeight: 1.2,
+            letterSpacing: "-0.02em",
+          }}>
+            Get instant answers about research & insights
+          </h2>
+          <p style={{
+            fontFamily: '"DM Sans", sans-serif', fontSize: 15, lineHeight: 1.7,
+            color: "rgba(255,255,255,0.55)", margin: "0 0 28px",
+          }}>
+            Ask anything about our methodology, turnaround times, pricing, or the South African market. Our AI draws from the Innovatr reports library in real time.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column" as const, gap: 8 }}>
+            <p style={{
+              fontFamily: '"DM Sans", sans-serif', fontSize: 11, fontWeight: 700,
+              color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" as const,
+              marginBottom: 4,
+            }}>
+              Try asking
+            </p>
+            {HOME_AI_PROMPTS.slice(0, 4).map(p => (
+              <button
+                key={p}
+                onClick={() => void send(p)}
+                style={{
+                  textAlign: "left" as const,
+                  fontFamily: '"DM Sans", sans-serif', fontSize: 13,
+                  color: "rgba(255,255,255,0.65)",
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 10, padding: "9px 14px",
+                  cursor: "pointer", transition: "background 0.15s",
+                  lineHeight: 1.4,
+                }}
+                onMouseEnter={e => { (e.currentTarget).style.background = `${BRAND.violet}40`; (e.currentTarget).style.borderColor = `${BRAND.violet}60`; (e.currentTarget).style.color = "#fff"; }}
+                onMouseLeave={e => { (e.currentTarget).style.background = "rgba(255,255,255,0.05)"; (e.currentTarget).style.borderColor = "rgba(255,255,255,0.1)"; (e.currentTarget).style.color = "rgba(255,255,255,0.65)"; }}
+                data-testid={`home-ai-prompt-${p.substring(0, 15).replace(/\s+/g, "-").toLowerCase()}`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Right: embedded chat panel ── */}
+        <div style={{
+          flex: "1 1 440px", minWidth: 320,
+          background: "#fff",
+          borderRadius: 20,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column" as const,
+          minHeight: 480,
+          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
+        }}>
+          {/* Panel header — matches Planning Assistant style */}
+          <div style={{
+            background: BRAND.darkMid,
+            borderBottom: "1px solid rgba(255,255,255,0.08)",
+            padding: "16px 20px",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            flexShrink: 0,
+          }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 10,
+              background: BRAND.coral,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              flexShrink: 0,
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" /><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14" />
+              </svg>
+            </div>
+            <div>
+              <div style={{ fontFamily: '"DM Sans", sans-serif', fontSize: 14, fontWeight: 700, color: "#fff", lineHeight: 1.2 }}>
+                Innovatr AI
+              </div>
+              <div style={{ fontFamily: '"DM Sans", sans-serif', fontSize: 12, color: "rgba(255,255,255,0.45)" }}>
+                Powered by the Innovatr reports library
+              </div>
+            </div>
+            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#34D399", display: "inline-block" }} />
+              <span style={{ fontFamily: '"DM Sans", sans-serif', fontSize: 11, fontWeight: 600, color: "#34D399" }}>Live</span>
+            </div>
+          </div>
+
+          {/* Messages area */}
+          <div style={{
+            flex: 1, overflowY: "auto", padding: "20px", display: "flex",
+            flexDirection: "column" as const, gap: 14,
+            background: "#FAFAFA",
+          }}>
+            {messages.length === 0 && (
+              <div style={{ display: "flex", flexDirection: "column" as const, alignItems: "center", justifyContent: "center", height: "100%", gap: 16, textAlign: "center", padding: "20px 0" }}>
+                <div style={{ width: 48, height: 48, borderRadius: 14, background: `${BRAND.coral}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={BRAND.coral} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <p style={{ fontFamily: '"DM Sans", sans-serif', fontSize: 14, fontWeight: 600, color: BRAND.dark, margin: "0 0 6px" }}>
+                    Ask anything about Innovatr
+                  </p>
+                  <p style={{ fontFamily: '"DM Sans", sans-serif', fontSize: 13, color: "#8A7260", margin: 0, lineHeight: 1.6 }}>
+                    Turnaround, pricing, methodology, SA market trends — we have answers.
+                  </p>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 8, justifyContent: "center", maxWidth: 380 }}>
+                  {HOME_AI_PROMPTS.slice(4).map(p => (
+                    <button
+                      key={p}
+                      onClick={() => void send(p)}
+                      style={{
+                        fontFamily: '"DM Sans", sans-serif', fontSize: 12,
+                        color: BRAND.violet,
+                        background: `${BRAND.violet}12`,
+                        border: `1px solid ${BRAND.violet}25`,
+                        borderRadius: 8, padding: "6px 12px", cursor: "pointer",
+                      }}
+                      data-testid={`home-ai-inline-${p.substring(0, 10).replace(/\s+/g, "-").toLowerCase()}`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((m, i) => (
+              <div
+                key={i}
+                style={{
+                  display: "flex",
+                  justifyContent: m.role === "user" ? "flex-end" : "flex-start",
+                }}
+              >
+                {m.role === "user" ? (
+                  <div style={{
+                    maxWidth: "78%",
+                    background: BRAND.violet,
+                    color: "#fff",
+                    borderRadius: 18,
+                    padding: "10px 16px",
+                    fontFamily: '"DM Sans", sans-serif',
+                    fontSize: 14,
+                    lineHeight: 1.55,
+                  }} data-testid={`home-ai-user-${i}`}>
+                    {m.text}
+                  </div>
+                ) : (
+                  <div style={{
+                    maxWidth: "88%",
+                    background: m.error ? "#FEF2F2" : "#fff",
+                    border: `1px solid ${m.error ? "#FBBEBE" : "#EBEBEB"}`,
+                    color: m.error ? "#E8503A" : BRAND.dark,
+                    borderRadius: 18,
+                    padding: "12px 16px",
+                    fontFamily: '"DM Sans", sans-serif',
+                    fontSize: 14,
+                    lineHeight: 1.65,
+                    whiteSpace: "pre-wrap" as const,
+                  }} data-testid={`home-ai-reply-${i}`}>
+                    {m.text || (
+                      <span style={{ color: "#A89078", display: "flex", alignItems: "center", gap: 6 }}>
+                        <span style={{
+                          display: "inline-block", width: 7, height: 7, borderRadius: "50%",
+                          background: BRAND.coral, animation: "pulse 1s ease-in-out infinite",
+                        }} />
+                        Analysing trends…
+                      </span>
+                    )}
+                    {m.streaming && m.text && (
+                      <span style={{
+                        display: "inline-block", width: 2, height: 13, borderRadius: 2,
+                        background: BRAND.coral, marginLeft: 2, verticalAlign: "middle",
+                        animation: "pulse 0.8s ease-in-out infinite",
+                      }} />
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div ref={endRef} />
+          </div>
+
+          {/* Input bar */}
+          <div style={{
+            borderTop: "1px solid #EBEBEB",
+            padding: "14px 16px",
+            display: "flex",
+            gap: 10,
+            background: "#fff",
+            flexShrink: 0,
+          }}>
+            <input
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+              placeholder="Ask about research, pricing, turnaround times…"
+              disabled={busy}
+              style={{
+                flex: 1,
+                fontFamily: '"DM Sans", sans-serif',
+                fontSize: 14,
+                color: BRAND.dark,
+                background: "#F5F5F5",
+                border: "1.5px solid #EBEBEB",
+                borderRadius: 12,
+                padding: "10px 14px",
+                outline: "none",
+                transition: "border-color 0.15s",
+              }}
+              onFocus={e => { e.target.style.borderColor = BRAND.coral; }}
+              onBlur={e =>  { e.target.style.borderColor = "#EBEBEB"; }}
+              data-testid="home-ai-input"
+            />
+            <button
+              onClick={() => void send()}
+              disabled={!input.trim() || busy}
+              style={{
+                width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+                background: BRAND.coral, border: "none", cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                opacity: (!input.trim() || busy) ? 0.4 : 1,
+                transition: "opacity 0.15s",
+              }}
+              data-testid="home-ai-send"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function HomeMembershipSection() {
   return (
     <section id="membership" aria-label="Membership" style={{ background: BRAND.coral, padding: "60px 32px", position: "relative", overflow: "hidden" }}>
@@ -2041,6 +2401,7 @@ export default function InnovatrHome() {
       <section id="consult" style={{ display: "none" }} />
       <section id="contact" style={{ display: "none" }} />
       <HomeMembershipSection />
+      <HomeAISection />
       <HomeTrendsSection />
       </main>
       <InnovatrFooter />
