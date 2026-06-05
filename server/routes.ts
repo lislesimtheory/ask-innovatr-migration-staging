@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
 import { insertCouponClaimSchema, insertMailerSubscriptionSchema, insertOrderSchema, insertOrderItemWithoutOrderIdSchema, insertReportSchema, insertDealSchema, insertCaseStudySchema, insertInquirySchema, insertSandboxRunSchema, type BriefSubmission, type Study, type ClientReport, type ClientReportDataFile } from "@shared/schema";
-import type { ResearchStudy, ClientReportContext, CsvDataSummary } from "./ai-query-handler";
+import type { ResearchStudy, ClientReportContext, CsvDataSummary, AISource } from "./ai-query-handler";
 import type { SearchResult } from "./pdf-library";
 import { PaymentService } from "./payments/service";
 import type { PaymentConfig } from "./payments/types";
@@ -6110,6 +6110,226 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       try {
         res.write(`data: ${JSON.stringify({ type: "error", message: error.message ?? "Query processing failed" })}\n\n`);
       } catch { /* headers already sent */ }
+      res.end();
+    }
+  });
+
+  // ── Research Assistant Routes ──────────────────────────
+  // Persisted multi-turn AI chat scoped to the Act phase.
+
+  // List threads for current user
+  app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const threads = await storage.getRaThreadsByUser(userId);
+      res.json(threads);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Create a new thread
+  app.post("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const { sources, title } = req.body;
+      const thread = await storage.createRaThread({
+        userId,
+        companyId,
+        sources: sources ?? "combined",
+        title: title ?? null,
+      });
+      res.json(thread);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Get messages for a thread
+  app.get("/api/ai/ra/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+      const messages = await storage.getRaMessagesByThread(threadId);
+      res.json(messages);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Delete a thread
+  app.delete("/api/ai/ra/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+      await storage.deleteRaThread(threadId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Stream a reply — saves user + assistant messages to DB, streams tokens via SSE
+  app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? undefined;
+      const { threadId } = req.params;
+      const { message, sources: sourcesParam } = req.body;
+
+      if (!message || typeof message !== "string") {
+        return res.status(400).json({ error: "message is required" });
+      }
+
+      const thread = await storage.getRaThread(threadId);
+      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+
+      const sources: AISource = (["trends", "research", "combined"].includes(sourcesParam) ? sourcesParam : thread.sources) as AISource;
+
+      // Persist user message immediately
+      await storage.createRaMessage({ threadId, role: "user", content: message, meta: null });
+
+      // Auto-title thread from first user message
+      if (!thread.title) {
+        const title = message.length > 60 ? message.slice(0, 57) + "…" : message;
+        await storage.updateRaThread(threadId, { title });
+      } else {
+        await storage.updateRaThread(threadId, {});
+      }
+
+      // Switch to SSE
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders();
+
+      type FlushableResponse = typeof res & { flush?: () => void };
+      const sendEvent = (data: object) => {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+        (res as FlushableResponse).flush?.();
+      };
+
+      const {
+        buildSummary,
+        extractFindings,
+        buildRecommendations,
+        buildCitations,
+        fetchAndSummarizeCsv,
+      } = await import("./ai-query-handler");
+      const { searchPDFs } = await import("./pdf-library");
+
+      // Load prior conversation for context (last 10 messages)
+      const priorMessages = await storage.getRaMessagesByThread(threadId);
+      const historyContext = priorMessages.slice(-10)
+        .map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+        .join("\n");
+
+      // Compose query with conversation history for better relevance
+      const enrichedQuery = historyContext
+        ? `${historyContext}\nUser: ${message}`
+        : message;
+
+      const [studiesRaw, company] = await Promise.all([
+        (companyId && (sources === "research" || sources === "combined"))
+          ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
+          : Promise.resolve([] as Study[]),
+        companyId
+          ? storage.getCompany(companyId).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
+        title: s.title,
+        status: s.status,
+        type: s.studyType ?? undefined,
+        description: s.description ?? undefined,
+        scores: (s as any).scores,
+      }));
+
+      let allowedIndustries: string[] | null = null;
+      try {
+        const { resolveIndustryGroups } = await import("./pdf-library");
+        allowedIndustries = resolveIndustryGroups(company?.industry ?? null);
+      } catch { /* no restriction */ }
+
+      const pdfSearchPromise: Promise<SearchResult[]> =
+        (sources === "trends" || sources === "combined")
+          ? searchPDFs(enrichedQuery, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
+          : Promise.resolve([] as SearchResult[]);
+
+      const clientDataPromise =
+        (companyId && (sources === "research" || sources === "combined"))
+          ? (async () => {
+              try {
+                const [companyReports, dataFiles] = await Promise.all([
+                  storage.getClientReportsByCompanyId(companyId),
+                  storage.getDataFilesByCompanyId(companyId),
+                ]);
+                const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
+                  title: cr.title,
+                  description: cr.description ?? undefined,
+                  studyType: cr.studyType ?? undefined,
+                  industry: cr.industry ?? undefined,
+                  verbatim1: cr.verbatim1 ?? undefined,
+                  verbatim2: cr.verbatim2 ?? undefined,
+                  topIdeaLabel: cr.topIdeaLabel ?? undefined,
+                  topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
+                  topIdeaInterest: cr.topIdeaInterest ?? undefined,
+                }));
+                const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
+                const csvResults = await Promise.all(
+                  dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
+                    fetchAndSummarizeCsv(df.fileUrl, df.filename, reportIdToTitle.get(df.clientReportId) ?? "Client Report").catch(() => null)
+                  )
+                );
+                const csvDataContext = csvResults.filter((s): s is CsvDataSummary => s !== null);
+                return { clientReportContext, csvDataContext };
+              } catch {
+                return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };
+              }
+            })()
+          : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
+
+      // Stream early tokens from PDF results
+      const trendResults = await pdfSearchPromise;
+      const earlySummary = buildSummary(message, trendResults, studies, sources, [], []);
+      for (const chunk of earlySummary.split(/(\s+)/)) {
+        if (!chunk) continue;
+        sendEvent({ type: "token", text: chunk });
+        await new Promise(r => setImmediate(r));
+      }
+
+      // Wait for client data then send structured meta
+      const { clientReportContext, csvDataContext } = await clientDataPromise;
+      const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
+      const recommendations = buildRecommendations(message, trendResults, studies, clientReportContext, csvDataContext);
+      const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
+      const finalSummary = buildSummary(message, trendResults, studies, sources, clientReportContext, csvDataContext);
+      const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
+
+      const meta = { findings, citations, recommendations, reportsAnalysed };
+
+      sendEvent({ type: "meta", summaryFinal: finalSummary, ...meta });
+      sendEvent({ type: "done" });
+      res.end();
+
+      // Persist assistant reply after streaming
+      await storage.createRaMessage({
+        threadId,
+        role: "assistant",
+        content: finalSummary,
+        meta: JSON.stringify(meta),
+      });
+
+    } catch (err: any) {
+      console.error("Research Assistant error:", err);
+      try { res.write(`data: ${JSON.stringify({ type: "error", message: err.message ?? "Failed" })}\n\n`); } catch { /* */ }
       res.end();
     }
   });

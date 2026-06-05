@@ -1082,3 +1082,32 @@ export const insertSandboxRunSchema = createInsertSchema(sandboxRuns).omit({
 
 export type InsertSandboxRun = z.infer<typeof insertSandboxRunSchema>;
 export type SandboxRun = typeof sandboxRuns.$inferSelect;
+
+// ─── Research Assistant Threads ──────────────────────────────────────────────
+
+export const raThreads = pgTable("ra_threads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  companyId: varchar("company_id"),
+  sources: varchar("sources", { length: 20 }).notNull().default("combined"),
+  title: text("title"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const raMessages = pgTable("ra_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull(),
+  role: varchar("role", { length: 10 }).notNull(),
+  content: text("content").notNull(),
+  meta: text("meta"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertRaThreadSchema = createInsertSchema(raThreads).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertRaMessageSchema = createInsertSchema(raMessages).omit({ id: true, createdAt: true });
+
+export type InsertRaThread = z.infer<typeof insertRaThreadSchema>;
+export type RaThread = typeof raThreads.$inferSelect;
+export type InsertRaMessage = z.infer<typeof insertRaMessageSchema>;
+export type RaMessage = typeof raMessages.$inferSelect;

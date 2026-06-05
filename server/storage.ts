@@ -90,6 +90,12 @@ import {
   insightMailers,
   adminPreferences,
   sandboxRuns,
+  raThreads,
+  raMessages,
+  type RaThread,
+  type InsertRaThread,
+  type RaMessage,
+  type InsertRaMessage,
 } from "@shared/schema";
 import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull } from "drizzle-orm";
 import { db } from "./db";
@@ -283,6 +289,15 @@ export interface IStorage {
   getDataFilesByCompanyId(companyId: string): Promise<ClientReportDataFile[]>;
   getClientReportDataFile(id: string): Promise<ClientReportDataFile | undefined>;
   deleteClientReportDataFile(id: string): Promise<void>;
+
+  // Research Assistant threads + messages
+  createRaThread(thread: InsertRaThread): Promise<RaThread>;
+  getRaThread(id: string): Promise<RaThread | undefined>;
+  getRaThreadsByUser(userId: string): Promise<RaThread[]>;
+  updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void>;
+  deleteRaThread(id: string): Promise<void>;
+  createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
+  getRaMessagesByThread(threadId: string): Promise<RaMessage[]>;
 
 }
 
@@ -2403,6 +2418,44 @@ export class DatabaseStorage implements IStorage {
 
   async deleteClientReportDataFile(id: string): Promise<void> {
     await db.delete(clientReportDataFiles).where(eq(clientReportDataFiles.id, id));
+  }
+
+  // ─── Research Assistant ───────────────────────────────────────────────────
+
+  async createRaThread(thread: InsertRaThread): Promise<RaThread> {
+    const [created] = await db.insert(raThreads).values(thread).returning();
+    return created;
+  }
+
+  async getRaThread(id: string): Promise<RaThread | undefined> {
+    const [result] = await db.select().from(raThreads).where(eq(raThreads.id, id));
+    return result;
+  }
+
+  async getRaThreadsByUser(userId: string): Promise<RaThread[]> {
+    return db.select().from(raThreads)
+      .where(eq(raThreads.userId, userId))
+      .orderBy(desc(raThreads.updatedAt));
+  }
+
+  async updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void> {
+    await db.update(raThreads).set({ ...updates, updatedAt: new Date() }).where(eq(raThreads.id, id));
+  }
+
+  async deleteRaThread(id: string): Promise<void> {
+    await db.delete(raMessages).where(eq(raMessages.threadId, id));
+    await db.delete(raThreads).where(eq(raThreads.id, id));
+  }
+
+  async createRaMessage(msg: InsertRaMessage): Promise<RaMessage> {
+    const [created] = await db.insert(raMessages).values(msg).returning();
+    return created;
+  }
+
+  async getRaMessagesByThread(threadId: string): Promise<RaMessage[]> {
+    return db.select().from(raMessages)
+      .where(eq(raMessages.threadId, threadId))
+      .orderBy(raMessages.createdAt);
   }
 
 }

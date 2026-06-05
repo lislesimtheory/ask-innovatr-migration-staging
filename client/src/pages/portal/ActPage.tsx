@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
@@ -15,6 +15,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { Study } from "@shared/schema";
 import { usePortalFeed } from "@/lib/portal-feed";
 import PortalLayout from "./PortalLayout";
+
+const ResearchAssistant = lazy(() => import("@/components/portal/ResearchAssistant"));
 
 /* ── Design System tokens ─────────────────────────────── */
 const VDK      = "#1E1B3A";
@@ -39,12 +41,13 @@ const CARD: React.CSSProperties = {
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
-const ACT_TAB_VALUES = ["gaps", "nextsteps", "planning"] as const;
+const ACT_TAB_VALUES = ["gaps", "nextsteps", "planning", "assistant"] as const;
 type Tab = typeof ACT_TAB_VALUES[number];
 const ACT_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "gaps", label: "Gaps", testId: "tab-act-gaps" },
   { value: "nextsteps", label: "Next Steps", testId: "tab-act-nextsteps" },
   { value: "planning", label: "Planning Assistant", testId: "tab-act-planning" },
+  { value: "assistant", label: "Research Assistant", testId: "tab-act-assistant" },
 ];
 
 const PLANNING_GREETING = "Loading your portfolio context…";
@@ -693,6 +696,17 @@ export default function ActPage() {
                 </div>
                 )}
               </div>
+            )}
+
+            {/* ── RESEARCH ASSISTANT TAB ── */}
+            {activeTab === "assistant" && (
+              <Suspense fallback={
+                <div className="flex items-center justify-center py-16">
+                  <div className="text-sm" style={{ color: "#8A7260" }}>Loading Research Assistant…</div>
+                </div>
+              }>
+                <ResearchAssistant />
+              </Suspense>
             )}
 
               </div>

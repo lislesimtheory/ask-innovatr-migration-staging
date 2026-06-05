@@ -1,0 +1,615 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  MessageSquare, Send, Plus, Trash2, ChevronRight,
+  BookOpen, FlaskConical, Layers, ExternalLink, RotateCcw,
+  Brain,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+/* ── Design tokens (match ActPage) ─────────────────────────── */
+const VDK    = "#1E1B3A";
+const VIO    = "#5566EE";
+const VIO_LT = "#E8ECFF";
+const CORAL  = "#E8503A";
+const N200   = "#EBEBEB";
+const N400   = "#A89078";
+const N500   = "#8A7260";
+const SUCCESS = "#2A9E5C";
+const SUC_LT  = "#D1FAE5";
+
+/* ── Types ─────────────────────────────────────────────────── */
+type Source = "trends" | "research" | "combined";
+
+interface RaThread {
+  id: string;
+  title: string | null;
+  sources: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface RaMessage {
+  id: string;
+  threadId: string;
+  role: "user" | "assistant";
+  content: string;
+  meta: string | null;
+  createdAt: string;
+}
+
+interface AIMeta {
+  findings: { text: string; sourceTitle: string; series: string }[];
+  citations: { id: string; title: string; series: string; excerpt: string; url: string; score: number }[];
+  recommendations: string[];
+  reportsAnalysed: number;
+}
+
+interface StreamMessage {
+  role: "user" | "assistant";
+  content: string;
+  meta?: AIMeta;
+  streaming?: boolean;
+}
+
+/* ── Starter questions (generated from studies context) ─────── */
+const STARTER_QUESTIONS = [
+  "Why did my top concept score the way it did?",
+  "What are the biggest risks before our next launch?",
+  "Which consumer segments responded best to our research?",
+  "How should I prioritise my next research brief?",
+  "What gaps in my evidence base should I close first?",
+  "How do my results compare to market benchmarks?",
+];
+
+/* ── Source pill ────────────────────────────────────────────── */
+const SOURCE_OPTIONS: { value: Source; label: string; icon: React.ReactNode }[] = [
+  { value: "combined", label: "Combined", icon: <Layers className="w-3 h-3" /> },
+  { value: "research", label: "My Studies", icon: <FlaskConical className="w-3 h-3" /> },
+  { value: "trends", label: "Reports Library", icon: <BookOpen className="w-3 h-3" /> },
+];
+
+function SourceToggle({ value, onChange }: { value: Source; onChange: (v: Source) => void }) {
+  return (
+    <div
+      className="flex items-center gap-1 p-1 rounded-lg"
+      style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}
+    >
+      {SOURCE_OPTIONS.map(opt => (
+        <button
+          key={opt.value}
+          onClick={() => onChange(opt.value)}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all"
+          style={
+            value === opt.value
+              ? { background: VIO, color: "#fff" }
+              : { background: "transparent", color: N500 }
+          }
+          data-testid={`ra-source-${opt.value}`}
+        >
+          {opt.icon}
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ── Citation card ──────────────────────────────────────────── */
+function CitationCard({ c }: { c: AIMeta["citations"][0] }) {
+  const seriesColor: Record<string, string> = {
+    "Raw Data": "#B8911A",
+    "Client Report": CORAL,
+    "AI": N400,
+    "IRL": VIO,
+    "Insights": SUCCESS,
+    "Launch": "#1A8FAD",
+  };
+  const color = seriesColor[c.series] ?? VIO;
+  return (
+    <div
+      className="rounded-lg p-3 text-xs"
+      style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}
+    >
+      <div className="flex items-start justify-between gap-2 mb-1 flex-wrap">
+        <span className="font-semibold" style={{ color: VDK }}>{c.title}</span>
+        <span
+          className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
+          style={{ background: `${color}18`, color }}
+        >
+          {c.series}
+        </span>
+      </div>
+      <p className="leading-relaxed" style={{ color: N500 }}>{c.excerpt.slice(0, 160)}{c.excerpt.length > 160 ? "…" : ""}</p>
+      {c.url && (
+        <a href={c.url} target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 mt-1.5 font-semibold"
+          style={{ color: VIO }}
+        >
+          View report <ExternalLink className="w-3 h-3" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+/* ── Message bubble ─────────────────────────────────────────── */
+function MessageBubble({ msg }: { msg: StreamMessage }) {
+  if (msg.role === "user") {
+    return (
+      <div className="flex justify-end">
+        <div
+          className="max-w-[78%] px-4 py-3 rounded-2xl text-sm text-white"
+          style={{ background: VIO }}
+          data-testid="ra-user-message"
+        >
+          {msg.content}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-3 max-w-[90%]">
+      <div
+        className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+        style={{ background: CORAL }}
+      >
+        <Brain className="w-4 h-4 text-white" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div
+          className="px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap"
+          style={{ background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }}
+          data-testid="ra-assistant-message"
+        >
+          {msg.streaming ? (
+            <span className="flex items-center gap-2">
+              {msg.content || ""}
+              <span
+                className="inline-block w-2 h-4 rounded-sm animate-pulse"
+                style={{ background: CORAL }}
+              />
+            </span>
+          ) : msg.content}
+        </div>
+
+        {msg.meta && !msg.streaming && (
+          <div className="mt-3 space-y-3">
+            {/* Recommendations */}
+            {msg.meta.recommendations.length > 0 && (
+              <div className="rounded-xl p-4" style={{ background: VIO_LT, border: `1px solid rgba(85,102,238,0.15)` }}>
+                <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: VIO }}>
+                  Recommended Next Steps
+                </div>
+                <ul className="space-y-2">
+                  {msg.meta.recommendations.map((r, i) => (
+                    <li key={i} className="flex items-start gap-2 text-xs" style={{ color: VDK }}>
+                      <ChevronRight className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: VIO }} />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Findings */}
+            {msg.meta.findings.length > 0 && (
+              <div>
+                <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
+                  Key Findings ({msg.meta.reportsAnalysed} sources analysed)
+                </div>
+                <div className="space-y-2">
+                  {msg.meta.findings.slice(0, 3).map((f, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs rounded-lg p-3"
+                      style={{ background: "#FAFAFA", border: `1px solid ${N200}` }}>
+                      <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold"
+                        style={{ background: SUC_LT, color: SUCCESS }}>
+                        {i + 1}
+                      </div>
+                      <div style={{ color: VDK }}>{f.text}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Citations */}
+            {msg.meta.citations.length > 0 && (
+              <div>
+                <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
+                  Sources
+                </div>
+                <div className="space-y-2">
+                  {msg.meta.citations.slice(0, 3).map(c => (
+                    <CitationCard key={c.id} c={c} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Thread list sidebar ────────────────────────────────────── */
+function ThreadList({
+  threads,
+  activeId,
+  onSelect,
+  onNew,
+  onDelete,
+}: {
+  threads: RaThread[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <div className="w-60 flex-shrink-0 flex flex-col gap-3">
+      <button
+        onClick={onNew}
+        className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold text-white"
+        style={{ background: CORAL }}
+        data-testid="ra-new-thread"
+      >
+        <Plus className="w-4 h-4" />
+        New conversation
+      </button>
+      <div className="space-y-1 overflow-y-auto" style={{ maxHeight: 480 }}>
+        {threads.length === 0 && (
+          <p className="text-xs text-center py-4" style={{ color: N500 }}>
+            No conversations yet
+          </p>
+        )}
+        {threads.map(t => (
+          <div
+            key={t.id}
+            className="flex items-center gap-2 px-3 py-2.5 rounded-xl cursor-pointer group"
+            style={{
+              background: activeId === t.id ? VIO_LT : "transparent",
+              border: `1px solid ${activeId === t.id ? "rgba(85,102,238,0.2)" : "transparent"}`,
+            }}
+            onClick={() => onSelect(t.id)}
+            data-testid={`ra-thread-${t.id}`}
+          >
+            <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" style={{ color: activeId === t.id ? VIO : N400 }} />
+            <span
+              className="flex-1 text-xs font-medium truncate"
+              style={{ color: activeId === t.id ? VIO : VDK }}
+            >
+              {t.title ?? "New conversation"}
+            </span>
+            <button
+              onClick={e => { e.stopPropagation(); onDelete(t.id); }}
+              className="opacity-0 group-hover:opacity-100 transition-opacity"
+              data-testid={`ra-delete-thread-${t.id}`}
+            >
+              <Trash2 className="w-3 h-3" style={{ color: N400 }} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── Main component ─────────────────────────────────────────── */
+export default function ResearchAssistant() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<StreamMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [source, setSource] = useState<Source>("combined");
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [showStarters, setShowStarters] = useState(true);
+
+  /* ── Queries ── */
+  const { data: threads = [], isLoading: threadsLoading } = useQuery<RaThread[]>({
+    queryKey: ["/api/ai/ra/threads"],
+    enabled: !!user,
+  });
+
+  const { data: savedMessages = [] } = useQuery<RaMessage[]>({
+    queryKey: ["/api/ai/ra/threads", activeThreadId, "messages"],
+    queryFn: async () => {
+      if (!activeThreadId) return [];
+      const res = await fetch(`/api/ai/ra/threads/${activeThreadId}/messages`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!activeThreadId,
+  });
+
+  /* Sync saved messages into local state when thread changes */
+  useEffect(() => {
+    if (!activeThreadId) return;
+    const mapped: StreamMessage[] = savedMessages.map(m => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+      meta: m.meta ? JSON.parse(m.meta) as AIMeta : undefined,
+    }));
+    setMessages(mapped);
+    setShowStarters(mapped.length === 0);
+  }, [savedMessages, activeThreadId]);
+
+  /* Auto-scroll */
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  /* ── Mutations ── */
+  const createThreadMutation = useMutation({
+    mutationFn: async (src: Source) => {
+      const res = await apiRequest("POST", "/api/ai/ra/threads", { sources: src });
+      return res.json() as Promise<RaThread>;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads"] }),
+  });
+
+  const deleteThreadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/ai/ra/threads/${id}`);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads"] }),
+  });
+
+  /* ── Handlers ── */
+  const handleNewThread = useCallback(async () => {
+    const thread = await createThreadMutation.mutateAsync(source);
+    setActiveThreadId(thread.id);
+    setMessages([]);
+    setShowStarters(true);
+    setInput("");
+  }, [createThreadMutation, source]);
+
+  const handleSelectThread = useCallback((id: string) => {
+    if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
+    setActiveThreadId(id);
+    setInput("");
+    setIsStreaming(false);
+  }, []);
+
+  const handleDeleteThread = useCallback(async (id: string) => {
+    await deleteThreadMutation.mutateAsync(id);
+    if (activeThreadId === id) {
+      setActiveThreadId(null);
+      setMessages([]);
+      setShowStarters(true);
+    }
+  }, [deleteThreadMutation, activeThreadId]);
+
+  const handleSend = useCallback(async (overrideMsg?: string) => {
+    const msg = (overrideMsg ?? input).trim();
+    if (!msg || isStreaming) return;
+
+    /* Ensure we have an active thread */
+    let threadId = activeThreadId;
+    if (!threadId) {
+      const thread = await createThreadMutation.mutateAsync(source);
+      threadId = thread.id;
+      setActiveThreadId(threadId);
+    }
+
+    setInput("");
+    setShowStarters(false);
+    setMessages(prev => [
+      ...prev,
+      { role: "user", content: msg },
+      { role: "assistant", content: "", streaming: true },
+    ]);
+    setIsStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch(`/api/ai/ra/threads/${threadId}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ message: msg, sources: source }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        throw new Error("Stream failed");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accText = "";
+      let finalMeta: AIMeta | undefined;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "token") {
+              accText += event.text;
+              setMessages(prev => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant") next[next.length - 1] = { ...last, content: accText };
+                return next;
+              });
+            } else if (event.type === "meta") {
+              accText = event.summaryFinal ?? accText;
+              finalMeta = {
+                findings: event.findings ?? [],
+                citations: event.citations ?? [],
+                recommendations: event.recommendations ?? [],
+                reportsAnalysed: event.reportsAnalysed ?? 0,
+              };
+            } else if (event.type === "done") {
+              setMessages(prev => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant") {
+                  next[next.length - 1] = { role: "assistant", content: accText, meta: finalMeta, streaming: false };
+                }
+                return next;
+              });
+              qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads"] });
+              qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads", threadId, "messages"] });
+            }
+          } catch { /* skip malformed */ }
+        }
+      }
+    } catch (err: any) {
+      if (err?.name !== "AbortError") {
+        toast({ title: "Error", description: "Could not reach the research assistant. Please try again.", variant: "destructive" });
+        setMessages(prev => prev.slice(0, -1));
+      }
+    } finally {
+      setIsStreaming(false);
+      abortRef.current = null;
+    }
+  }, [input, isStreaming, activeThreadId, source, createThreadMutation, qc, toast]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); }
+  };
+
+  /* ── Study count for context display ── */
+  const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
+    queryKey: ["/api/member/studies"],
+    enabled: !!user,
+  });
+
+  return (
+    <div className="flex gap-5 min-h-[560px]">
+      {/* Thread list */}
+      <ThreadList
+        threads={threads}
+        activeId={activeThreadId}
+        onSelect={handleSelectThread}
+        onNew={handleNewThread}
+        onDelete={handleDeleteThread}
+      />
+
+      {/* Chat panel */}
+      <div className="flex-1 min-w-0 flex flex-col portal-card overflow-hidden" style={{ minHeight: 560 }}>
+
+        {/* Header */}
+        <div className="px-5 py-4 flex items-center justify-between gap-3 flex-wrap flex-shrink-0"
+          style={{ borderBottom: `1px solid ${N200}` }}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+              style={{ background: CORAL }}>
+              <Brain className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
+              <div className="text-xs" style={{ color: N500 }}>
+                {studies.length} {studies.length === 1 ? "study" : "studies"} in context · {source === "combined" ? "Combined sources" : source === "research" ? "My studies only" : "Reports library only"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <SourceToggle value={source} onChange={setSource} />
+            {isStreaming && (
+              <button
+                onClick={() => { abortRef.current?.abort(); setIsStreaming(false); }}
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg"
+                style={{ background: "#FFF0EE", color: CORAL, border: `1px solid ${CORAL}30` }}
+                data-testid="ra-stop"
+              >
+                <RotateCcw className="w-3 h-3" /> Stop
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+
+          {/* Empty / starter state */}
+          {showStarters && messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center h-full min-h-[300px] gap-6">
+              <div className="text-center">
+                <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3"
+                  style={{ background: `${CORAL}15` }}>
+                  <Brain className="w-7 h-7" style={{ color: CORAL }} />
+                </div>
+                <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>Research Assistant</div>
+                <p className="text-xs max-w-xs text-center" style={{ color: N500 }}>
+                  Ask me anything about your studies and research results.
+                  {studies.length > 0 ? ` I have access to your ${studies.length} ${studies.length === 1 ? "study" : "studies"} and the Innovatr reports library.` : " Start by launching a brief in the Test phase."}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg">
+                {STARTER_QUESTIONS.map((q, i) => (
+                  <button
+                    key={i}
+                    onClick={() => void handleSend(q)}
+                    className="text-left px-4 py-3 rounded-xl text-xs font-medium transition-all"
+                    style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
+                    data-testid={`ra-starter-${i}`}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Message thread */}
+          {messages.map((msg, i) => (
+            <MessageBubble key={i} msg={msg} />
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input */}
+        <div className="p-4 flex-shrink-0" style={{ borderTop: `1px solid ${N200}` }}>
+          <div className="flex gap-2">
+            <textarea
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={1}
+              className="flex-1 rounded-xl px-4 py-3 text-sm focus:outline-none resize-none"
+              style={{ background: "#F5F5F5", border: `1.5px solid ${N200}`, color: VDK, minHeight: 44, maxHeight: 120 }}
+              placeholder="Ask about your research results, gaps, or next moves…"
+              data-testid="ra-input"
+              onFocus={e => (e.target.style.borderColor = CORAL)}
+              onBlur={e => (e.target.style.borderColor = N200)}
+              disabled={isStreaming}
+            />
+            <button
+              onClick={() => void handleSend()}
+              disabled={!input.trim() || isStreaming}
+              className="w-12 h-12 rounded-xl flex items-center justify-center text-white flex-shrink-0 transition-opacity"
+              style={{ background: CORAL, opacity: (!input.trim() || isStreaming) ? 0.4 : 1 }}
+              data-testid="ra-send"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          </div>
+          <p className="text-[10px] mt-1.5 text-center" style={{ color: N400 }}>
+            Press Enter to send · Shift+Enter for new line
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
