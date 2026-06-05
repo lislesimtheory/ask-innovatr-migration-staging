@@ -31,7 +31,7 @@ export interface AuthenticatedRequest extends Request {
   activeMembership?: MembershipWithCompany | null;
 }
 
-const ADMIN_EMAILS = ["hannah@innovatr.co.za", "richard@innovatr.co.za", "alroy@innovatr.co.za"];
+const ADMIN_EMAILS = ["hannah@innovatr.co.za", "richard@innovatr.co.za", "alroy@innovatr.co.za", "lisle@simulationtheory.co.za"];
 
 export function isAdminUser(email?: string | null): boolean {
   return email !== undefined && email !== null && ADMIN_EMAILS.includes(email);
