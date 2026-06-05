@@ -163,7 +163,8 @@ export function isAdminUser(email?: string | null, role?: string | null): boolea
   return (
     lowerEmail === "hannah@innovatr.co.za" ||
     lowerEmail === "richard@innovatr.co.za" ||
-    lowerEmail === "alroy@innovatr.co.za"
+    lowerEmail === "alroy@innovatr.co.za" ||
+    lowerEmail === "lisle@simulationtheory.co.za"
   );
 }
 

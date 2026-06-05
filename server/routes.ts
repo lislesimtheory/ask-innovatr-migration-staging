@@ -108,7 +108,8 @@ const isAdminUser = (email?: string) => {
   return (
     email === "hannah@innovatr.co.za" ||
     email === "richard@innovatr.co.za" ||
-    email === "alroy@innovatr.co.za"
+    email === "alroy@innovatr.co.za" ||
+    email === "lisle@simulationtheory.co.za"
   );
 };
 
