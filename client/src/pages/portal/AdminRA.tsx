@@ -53,6 +53,7 @@ interface PromptTemplate {
 }
 
 const PROMPT_KEYS = [
+  { key: "default",    label: "Default identity",            desc: "Defines who the RA is — applied on every response as a base persona." },
   { key: "no_reports",  label: "No reports (0 studies)",     desc: "Used when a company has no study data yet." },
   { key: "few_reports", label: "Few reports (1–3 studies)",   desc: "Used when a company has 1–3 studies." },
   { key: "good_data",   label: "Good data (4+ studies)",      desc: "Used when a company has 4 or more studies." },
@@ -68,6 +69,38 @@ function usageBg(pct: number) {
   if (pct >= 100) return "#FDECEA";
   if (pct >= 80)  return AMBER_LT;
   return SUC_LT;
+}
+
+/* ── Per-company message stats cell ─────────────────────────── */
+interface RaMsgStats {
+  count: number;
+  lastAt: string | null;
+}
+
+function MsgStatsCell({ companyId, field }: { companyId: string; field: "messages" | "lastActive" }) {
+  const { data, isLoading } = useQuery<RaMsgStats>({
+    queryKey: ["/api/admin/ra/stats", companyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/stats/${companyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+
+  if (isLoading) return <span className="text-xs" style={{ color: N400 }}>…</span>;
+
+  if (field === "messages") {
+    const count = data?.count ?? 0;
+    return <span className="text-xs font-medium" style={{ color: count > 0 ? VDK : N400 }}>{count.toLocaleString()}</span>;
+  }
+
+  const raw = data?.lastAt ?? null;
+  if (!raw) return <span className="text-xs" style={{ color: N400 }}>—</span>;
+  const d = new Date(raw);
+  const diffDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+  const label = diffDays === 0 ? "Today" : diffDays === 1 ? "Yesterday" : `${diffDays}d ago`;
+  return <span className="text-xs" style={{ color: N500 }}>{label}</span>;
 }
 
 /* ── Edit drawer for a single company's RA settings ─────────── */
@@ -424,10 +457,26 @@ export default function AdminRA() {
   });
 
   const companyMap = new Map(companies.map(c => [c.id, c.name]));
+  const settingsMap = new Map(allSettings.filter(s => s.companyId).map(s => [s.companyId!, s]));
+  const globalSettings = allSettings.find(s => !s.companyId) ?? null;
 
-  const editingCompanyName = editingCompanyId
-    ? (companyMap.get(editingCompanyId) ?? "Company")
-    : "";
+  const editingCompanyName = editingCompanyId === "_global"
+    ? "Global Defaults"
+    : editingCompanyId
+      ? (companyMap.get(editingCompanyId) ?? "Company")
+      : "";
+
+  // Merged rows: global first, then one row per company
+  type TableRow = { key: string; label: string; isGlobal: boolean; settings: RaSettings | null };
+  const tableRows: TableRow[] = [
+    { key: "_global", label: "Global Defaults", isGlobal: true, settings: globalSettings },
+    ...companies.map(c => ({
+      key: c.id,
+      label: c.name,
+      isGlobal: false,
+      settings: settingsMap.get(c.id) ?? null,
+    })),
+  ];
 
   return (
     <div className="space-y-6">
@@ -449,18 +498,12 @@ export default function AdminRA() {
       <div className="portal-card overflow-hidden">
         <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${N200}` }}>
           <div className="text-sm font-semibold" style={{ color: VDK }}>Company Usage</div>
-          <div className="text-xs" style={{ color: N400 }}>{allSettings.length} {allSettings.length === 1 ? "record" : "records"}</div>
+          <div className="text-xs" style={{ color: N400 }}>{companies.length} {companies.length === 1 ? "company" : "companies"}</div>
         </div>
 
         {settingsLoading ? (
           <div className="p-6 space-y-3">
             {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
-          </div>
-        ) : allSettings.length === 0 ? (
-          <div className="px-6 py-10 text-center">
-            <div className="text-sm" style={{ color: N400 }}>
-              No company-specific RA settings yet. Settings are created automatically on first RA use.
-            </div>
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -468,6 +511,8 @@ export default function AdminRA() {
               <tr style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
                 <th className="px-6 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Company</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Status</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Messages</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Last Active</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Usage</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Budget</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Reset</th>
@@ -475,72 +520,99 @@ export default function AdminRA() {
               </tr>
             </thead>
             <tbody>
-              {allSettings.map((s, i) => {
-                const cName = s.companyId ? (companyMap.get(s.companyId) ?? s.companyId) : "Global Default";
-                const pct = s.monthlyTokenBudget > 0 ? Math.round((s.tokensUsed / s.monthlyTokenBudget) * 100) : 0;
-                const resetDate = s.budgetResetAt
+              {tableRows.map((row, i) => {
+                const s = row.settings;
+                const pct = s && s.monthlyTokenBudget > 0 ? Math.round((s.tokensUsed / s.monthlyTokenBudget) * 100) : 0;
+                const resetDate = s?.budgetResetAt
                   ? new Date(s.budgetResetAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
                   : "—";
+                const isGlobalRow = row.isGlobal;
                 return (
                   <tr
-                    key={s.id ?? i}
-                    style={i < allSettings.length - 1 ? { borderBottom: `1px solid ${N200}` } : {}}
-                    data-testid={`ra-row-${s.companyId ?? "global"}`}
+                    key={row.key}
+                    style={{
+                      borderBottom: i < tableRows.length - 1 ? `1px solid ${N200}` : undefined,
+                      background: isGlobalRow ? "#FAFBFF" : undefined,
+                    }}
+                    data-testid={`ra-row-${row.key}`}
                   >
                     <td className="px-6 py-4">
-                      <div className="text-sm font-medium" style={{ color: VDK }}>{cName}</div>
-                      {s.systemPromptOverride && (
+                      <div className="flex items-center gap-2">
+                        <div className="text-sm font-medium" style={{ color: VDK }}>{row.label}</div>
+                        {isGlobalRow && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ background: VIO_LT, color: VIO }}>GLOBAL</span>
+                        )}
+                      </div>
+                      {s?.systemPromptOverride && (
                         <div className="text-[10px] mt-0.5" style={{ color: N400 }}>Custom prompt active</div>
+                      )}
+                      {!s && !isGlobalRow && (
+                        <div className="text-[10px] mt-0.5" style={{ color: N400 }}>Using global defaults</div>
                       )}
                     </td>
                     <td className="px-4 py-4">
                       <span
                         className="text-[10px] font-bold px-2 py-1 rounded-full"
                         style={{
-                          background: s.isEnabled ? SUC_LT : "#F5F5F5",
-                          color: s.isEnabled ? SUCCESS : N400,
+                          background: (s?.isEnabled ?? true) ? SUC_LT : "#F5F5F5",
+                          color: (s?.isEnabled ?? true) ? SUCCESS : N400,
                         }}
-                        data-testid={`ra-status-${s.companyId ?? "global"}`}
+                        data-testid={`ra-status-${row.key}`}
                       >
-                        {s.isEnabled ? "Enabled" : "Disabled"}
+                        {(s?.isEnabled ?? true) ? "Enabled" : "Disabled"}
                       </span>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-24 h-2 rounded-full overflow-hidden" style={{ background: N200 }}>
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{ width: `${Math.min(pct, 100)}%`, background: usageColor(pct) }}
-                          />
-                        </div>
-                        <span
-                          className="text-xs font-semibold"
-                          style={{ color: usageColor(pct) }}
-                        >
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="text-[10px] mt-0.5" style={{ color: N400 }}>
-                        {s.tokensUsed.toLocaleString()} / {s.monthlyTokenBudget.toLocaleString()}
-                      </div>
+                      {isGlobalRow ? (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      ) : (
+                        <MsgStatsCell companyId={row.key} field="messages" />
+                      )}
                     </td>
                     <td className="px-4 py-4">
-                      <span className="text-xs" style={{ color: VDK }}>{s.monthlyTokenBudget.toLocaleString()}</span>
+                      {isGlobalRow ? (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      ) : (
+                        <MsgStatsCell companyId={row.key} field="lastActive" />
+                      )}
                     </td>
                     <td className="px-4 py-4">
-                      <span className="text-xs" style={{ color: N500 }}>{resetDate}</span>
+                      {s ? (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <div className="w-20 h-2 rounded-full overflow-hidden" style={{ background: N200 }}>
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{ width: `${Math.min(pct, 100)}%`, background: usageColor(pct) }}
+                              />
+                            </div>
+                            <span className="text-xs font-semibold" style={{ color: usageColor(pct) }}>{pct}%</span>
+                          </div>
+                          <div className="text-[10px] mt-0.5" style={{ color: N400 }}>
+                            {s.tokensUsed.toLocaleString()} / {s.monthlyTokenBudget.toLocaleString()}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="text-xs" style={{ color: VDK }}>
+                        {s ? s.monthlyTokenBudget.toLocaleString() : "—"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="text-xs" style={{ color: N500 }}>{s ? resetDate : "—"}</span>
                     </td>
                     <td className="px-4 py-4 text-right">
-                      {s.companyId && (
-                        <button
-                          onClick={() => setEditingCompanyId(s.companyId!)}
-                          className="flex items-center gap-1.5 ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold"
-                          style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
-                          data-testid={`ra-edit-${s.companyId}`}
-                        >
-                          <Edit2 className="w-3 h-3" /> Edit
-                        </button>
-                      )}
+                      <button
+                        onClick={() => setEditingCompanyId(row.key)}
+                        className="flex items-center gap-1.5 ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold"
+                        style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
+                        data-testid={`ra-edit-${row.key}`}
+                      >
+                        <Edit2 className="w-3 h-3" /> Edit
+                      </button>
                     </td>
                   </tr>
                 );

@@ -2513,18 +2513,22 @@ export class DatabaseStorage implements IStorage {
 
   async incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null> {
     const now = new Date();
-    let settings = await this.getRaSettings(companyId);
+    // Strict company-only fetch — NEVER fall back to the global row in the increment path,
+    // otherwise multiple companies share / contaminate the global token counter.
+    const [companyRow] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
+    let settings = companyRow as RaSettings | undefined;
     // Auto-reset if budget period has passed
     if (settings?.budgetResetAt && settings.budgetResetAt < now) {
       const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
       settings = await this.upsertRaSettings(companyId, { tokensUsed: 0, budgetResetAt: nextReset });
     }
     if (!settings) {
-      // Create default entry on first use
+      // Create a company-specific row on first use; inherit defaults from the global row if present
+      const [globalRow] = await db.select().from(raSettings).where(isNull(raSettings.companyId));
       const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
       return this.upsertRaSettings(companyId, {
-        isEnabled: true,
-        monthlyTokenBudget: 100000,
+        isEnabled: globalRow?.isEnabled ?? true,
+        monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
         tokensUsed: tokens,
         budgetResetAt: nextReset,
       });

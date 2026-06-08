@@ -535,14 +535,24 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
         <div className="text-center max-w-sm">
           <div
             className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ background: `${N200}` }}
+            style={{ background: `${CORAL}12` }}
           >
-            <Lock className="w-8 h-8" style={{ color: N400 }} />
+            <Brain className="w-8 h-8" style={{ color: CORAL }} />
           </div>
-          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Research Assistant unavailable</div>
-          <p className="text-sm leading-relaxed" style={{ color: N500 }}>
-            The Research Assistant has been disabled for your account. Contact your account manager to re-enable it.
+          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Coming soon</div>
+          <p className="text-sm leading-relaxed mb-4" style={{ color: N500 }}>
+            The Research Assistant is not yet active for your account. Book a consultation to get set up.
           </p>
+          <a
+            href="https://calendly.com/innovatr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg text-white"
+            style={{ background: CORAL }}
+            data-testid="ra-book-consult"
+          >
+            Book a consultation
+          </a>
         </div>
       </div>
     );
@@ -634,7 +644,15 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
           >
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: AMBER_DK }} />
             <span style={{ color: AMBER_DK }}>
-              You've used <strong>{raStatus.pctUsed}%</strong> of your monthly Research Assistant budget ({raStatus.tokensUsed.toLocaleString()}/{raStatus.monthlyTokenBudget.toLocaleString()} tokens).
+              {(() => {
+                const remaining = raStatus.monthlyTokenBudget - raStatus.tokensUsed;
+                const queriesLeft = Math.max(0, Math.floor(remaining / 500));
+                return (
+                  <>
+                    <strong>{queriesLeft} {queriesLeft === 1 ? "query" : "queries"} remaining</strong> this month — you've used {raStatus.pctUsed}% of your budget.
+                  </>
+                );
+              })()}
             </span>
           </div>
         )}
