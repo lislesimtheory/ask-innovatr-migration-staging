@@ -6175,6 +6175,100 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
+  // ── Research Assistant member status ──────────────────
+  app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const companyId = req.user!.companyId ?? null;
+      const settings = await storage.getRaSettings(companyId);
+      const isEnabled = settings?.isEnabled ?? true;
+      const tokensUsed = settings?.tokensUsed ?? 0;
+      const monthlyTokenBudget = settings?.monthlyTokenBudget ?? 100000;
+      const pctUsed = monthlyTokenBudget > 0 ? Math.round((tokensUsed / monthlyTokenBudget) * 100) : 0;
+      res.json({ isEnabled, tokensUsed, monthlyTokenBudget, pctUsed, budgetResetAt: settings?.budgetResetAt ?? null });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ── Research Assistant admin routes ────────────────────
+  // List all company settings
+  app.get("/api/admin/ra/settings", requireAdmin, async (_req, res) => {
+    try {
+      const all = await storage.getAllRaSettings();
+      res.json(all);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Get or upsert settings for a specific company
+  app.get("/api/admin/ra/settings/:companyId", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const settings = await storage.getRaSettings(companyId === "_global" ? null : companyId);
+      res.json(settings ?? { isEnabled: true, monthlyTokenBudget: 100000, tokensUsed: 0, pctUsed: 0 });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put("/api/admin/ra/settings/:companyId", requireAdmin, async (req, res) => {
+    try {
+      const rawId = req.params.companyId;
+      const companyId = rawId === "_global" ? null : rawId;
+      const { isEnabled, monthlyTokenBudget, systemPromptOverride } = req.body;
+      const updated = await storage.upsertRaSettings(companyId, {
+        ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
+        ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
+        ...(systemPromptOverride !== undefined ? { systemPromptOverride: systemPromptOverride || null } : {}),
+      });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Reset token counter for a company
+  app.post("/api/admin/ra/reset-tokens/:companyId", requireAdmin, async (req, res) => {
+    try {
+      const rawId = req.params.companyId;
+      const companyId = rawId === "_global" ? null : rawId;
+      const updated = await storage.upsertRaSettings(companyId, { tokensUsed: 0 });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Get prompt template by key (with default fallback)
+  const DEFAULT_PROMPT_TEMPLATES: Record<string, string> = {
+    no_reports: "Your company doesn't have study data yet. I'm drawing on Innovatr's broader market intelligence to answer your question.",
+    few_reports: "Based on your early-stage research portfolio, the analysis below combines your study results with broader Innovatr market signals.",
+    good_data: "With multiple studies in your portfolio, the analysis draws on a rich evidence base — your company-specific data and broader Innovatr market intelligence.",
+  };
+
+  app.get("/api/admin/ra/prompts/:key", requireAdmin, async (req, res) => {
+    try {
+      const { key } = req.params;
+      const template = await storage.getRaPromptTemplate(key);
+      res.json({ key, body: template?.body ?? DEFAULT_PROMPT_TEMPLATES[key] ?? "" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put("/api/admin/ra/prompts/:key", requireAdmin, async (req, res) => {
+    try {
+      const { key } = req.params;
+      const { body } = req.body;
+      if (typeof body !== "string") return res.status(400).json({ error: "body is required" });
+      const updated = await storage.upsertRaPromptTemplate(key, body);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Stream a reply — saves user + assistant messages to DB, streams tokens via SSE
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
@@ -6189,6 +6283,15 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
       const thread = await storage.getRaThread(threadId);
       if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+
+      // ── Check RA enabled + budget before switching to SSE ──
+      const raSet = await storage.getRaSettings(companyId ?? null);
+      if (raSet && !raSet.isEnabled) {
+        return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
+      }
+      if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
+        return res.status(429).json({ error: "Monthly token budget reached. Please contact your account manager.", code: "RA_LIMIT_REACHED" });
+      }
 
       const sources: AISource = (["trends", "research", "combined"].includes(sourcesParam) ? sourcesParam : thread.sources) as AISource;
 
@@ -6318,12 +6421,42 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       sendEvent({ type: "done" });
       res.end();
 
+      // ── Token tracking + budget alert ──────────────────────
+      const tokenEstimate = Math.round(
+        (message.split(/\s+/).length + finalSummary.split(/\s+/).length) * 1.3
+      );
+      if (companyId) {
+        try {
+          const prevPct = raSet
+            ? Math.round((raSet.tokensUsed / raSet.monthlyTokenBudget) * 100)
+            : 0;
+          const updated = await storage.incrementRaTokens(companyId, tokenEstimate);
+          if (updated) {
+            const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
+            if (newPct >= 80 && prevPct < 80) {
+              const company = await storage.getCompany(companyId).catch(() => null);
+              const { sendRaBudgetAlert } = await import("./emails/email-service");
+              sendRaBudgetAlert({
+                companyId,
+                companyName: company?.name ?? companyId,
+                pctUsed: newPct,
+                tokensUsed: updated.tokensUsed,
+                monthlyTokenBudget: updated.monthlyTokenBudget,
+              }).catch(e => console.error("RA budget alert email failed:", e));
+            }
+          }
+        } catch (e) {
+          console.error("RA token increment failed:", e);
+        }
+      }
+
       // Persist assistant reply after streaming
       await storage.createRaMessage({
         threadId,
         role: "assistant",
         content: finalSummary,
         meta: JSON.stringify(meta),
+        tokenCount: tokenEstimate,
       });
 
     } catch (err: any) {

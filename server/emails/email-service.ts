@@ -2271,4 +2271,56 @@ export async function sendPredictiveModellingMailer(to: string, firstName: strin
   return response;
 }
 
+export async function sendRaBudgetAlert(data: {
+  companyId: string;
+  companyName: string;
+  pctUsed: number;
+  tokensUsed: number;
+  monthlyTokenBudget: number;
+}) {
+  const resend = await getResendClient();
+  const fromEmail = await getFromEmail();
+  const adminEmails = [
+    "hannah@innovatr.co.za",
+    "richard@innovatr.co.za",
+    "alroy@innovatr.co.za",
+    "lisle@simulationtheory.co.za",
+  ];
+  const html = `<!DOCTYPE html><html><body style="font-family:${EMAIL_FONT};background:${BG_COLOR};margin:0;padding:24px;">
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table width="560" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-radius:12px;padding:32px;">
+<tr><td>
+  <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${BRAND_COLOR};">Research Assistant Alert</p>
+  <h1 style="margin:0 0 20px;font-size:22px;color:${TEXT_COLOR};">Budget Threshold Reached</h1>
+  <p style="margin:0 0 16px;font-size:15px;color:${TEXT_COLOR};">
+    <strong>${data.companyName}</strong> has used <strong style="color:${CORAL_COLOR};">${data.pctUsed}%</strong> of their monthly Research Assistant token budget.
+  </p>
+  <table cellpadding="12" style="width:100%;background:#f5f5f5;border-radius:8px;margin-bottom:20px;">
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Company ID</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.companyId}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Tokens used</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.tokensUsed.toLocaleString()} / ${data.monthlyTokenBudget.toLocaleString()}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Usage</td>
+      <td style="font-size:13px;color:${CORAL_COLOR};font-weight:700;">${data.pctUsed}%</td>
+    </tr>
+  </table>
+  <p style="margin:0;font-size:13px;color:${MUTED_COLOR};">You can adjust the budget or disable the RA for this company in the Admin Portal under the Research Assistant tab.</p>
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+  await resend.emails.send({
+    from: `Innovatr <${fromEmail}>`,
+    to: adminEmails,
+    subject: `[Innovatr RA] ${data.companyName} at ${data.pctUsed}% token budget`,
+    html,
+    text: `Research Assistant Budget Alert\n\n${data.companyName} has used ${data.pctUsed}% of their monthly RA token budget.\n\nTokens: ${data.tokensUsed.toLocaleString()} / ${data.monthlyTokenBudget.toLocaleString()}\n\nAdjust in the Admin Portal > Research Assistant tab.`,
+  });
+}
+
 export { FRONTEND_URL };

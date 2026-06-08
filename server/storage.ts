@@ -92,12 +92,16 @@ import {
   sandboxRuns,
   raThreads,
   raMessages,
+  raSettings,
+  raPromptTemplates,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
   type InsertRaMessage,
+  type RaSettings,
+  type RaPromptTemplate,
 } from "@shared/schema";
-import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull } from "drizzle-orm";
+import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "./db";
 import { randomUUID } from "crypto";
 import { hashPassword, verifyPassword } from "./auth/password";
@@ -298,6 +302,14 @@ export interface IStorage {
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
   getRaMessagesByThread(threadId: string): Promise<RaMessage[]>;
+
+  // Research Assistant settings + prompt templates
+  getRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
+  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride">>): Promise<RaSettings>;
+  getAllRaSettings(): Promise<RaSettings[]>;
+  incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
+  getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined>;
+  upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate>;
 
 }
 
@@ -2456,6 +2468,86 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(raMessages)
       .where(eq(raMessages.threadId, threadId))
       .orderBy(raMessages.createdAt);
+  }
+
+  // ─── Research Assistant Settings + Prompt Templates ──────────────────────
+
+  async getRaSettings(companyId: string | null): Promise<RaSettings | undefined> {
+    if (companyId) {
+      const [row] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
+      if (row) return row;
+    }
+    const [globalRow] = await db.select().from(raSettings).where(isNull(raSettings.companyId));
+    return globalRow;
+  }
+
+  async upsertRaSettings(
+    companyId: string | null,
+    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride">>
+  ): Promise<RaSettings> {
+    const existing = companyId
+      ? await db.select().from(raSettings).where(eq(raSettings.companyId, companyId))
+      : await db.select().from(raSettings).where(isNull(raSettings.companyId));
+    if (existing.length > 0) {
+      const [updated] = await db.update(raSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(raSettings.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(raSettings)
+      .values({ companyId: companyId ?? null, ...data, updatedAt: new Date() } as any)
+      .returning();
+    return created;
+  }
+
+  async getAllRaSettings(): Promise<RaSettings[]> {
+    return db.select().from(raSettings).orderBy(desc(raSettings.updatedAt));
+  }
+
+  async incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null> {
+    const now = new Date();
+    let settings = await this.getRaSettings(companyId);
+    // Auto-reset if budget period has passed
+    if (settings?.budgetResetAt && settings.budgetResetAt < now) {
+      const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      settings = await this.upsertRaSettings(companyId, { tokensUsed: 0, budgetResetAt: nextReset });
+    }
+    if (!settings) {
+      // Create default entry on first use
+      const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      return this.upsertRaSettings(companyId, {
+        isEnabled: true,
+        monthlyTokenBudget: 100000,
+        tokensUsed: tokens,
+        budgetResetAt: nextReset,
+      });
+    }
+    const [updated] = await db.update(raSettings)
+      .set({ tokensUsed: sql`${raSettings.tokensUsed} + ${tokens}`, updatedAt: new Date() })
+      .where(eq(raSettings.id, settings.id))
+      .returning();
+    return updated ?? null;
+  }
+
+  async getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined> {
+    const [row] = await db.select().from(raPromptTemplates).where(eq(raPromptTemplates.key, key));
+    return row;
+  }
+
+  async upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate> {
+    const existing = await this.getRaPromptTemplate(key);
+    if (existing) {
+      const [updated] = await db.update(raPromptTemplates)
+        .set({ body, updatedAt: new Date() })
+        .where(eq(raPromptTemplates.key, key))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(raPromptTemplates)
+      .values({ key, body, updatedAt: new Date() })
+      .returning();
+    return created;
   }
 
 }

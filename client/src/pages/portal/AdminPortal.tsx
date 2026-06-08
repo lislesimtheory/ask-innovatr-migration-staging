@@ -12,8 +12,9 @@ import AdminCompanies from "./AdminCompanies";
 import AdminMembers from "./AdminMembers";
 import AdminBriefs from "./AdminBriefs";
 import AdminOverview from "./AdminOverview";
+import AdminRA from "./AdminRA";
 
-const ADMIN_TAB_VALUES = ["overview", "companies", "members", "reports", "briefs", "orders", "offers", "casestudies"] as const;
+const ADMIN_TAB_VALUES = ["overview", "companies", "members", "reports", "briefs", "orders", "offers", "casestudies", "ra"] as const;
 type AdminTab = typeof ADMIN_TAB_VALUES[number];
 
 const ADMIN_TABS: { value: AdminTab; label: string; testId: string }[] = [
@@ -25,6 +26,7 @@ const ADMIN_TABS: { value: AdminTab; label: string; testId: string }[] = [
   { value: "orders", label: "Orders", testId: "tab-admin-orders" },
   { value: "offers", label: "Offers", testId: "tab-admin-offers" },
   { value: "casestudies", label: "Case Studies", testId: "tab-admin-casestudies" },
+  { value: "ra", label: "Research Assistant", testId: "tab-admin-ra" },
 ];
 
 export default function AdminPortal() {
@@ -85,6 +87,10 @@ export default function AdminPortal() {
 
           <PortalTabContent value="casestudies" className="mt-6">
             <AdminCaseStudies />
+          </PortalTabContent>
+
+          <PortalTabContent value="ra" className="mt-6">
+            <AdminRA />
           </PortalTabContent>
         </PortalTabs>
         </div>

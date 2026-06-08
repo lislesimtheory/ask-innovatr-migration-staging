@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   MessageSquare, Send, Plus, Trash2, ChevronRight,
   BookOpen, FlaskConical, Layers, ExternalLink, RotateCcw,
-  Brain,
+  Brain, AlertTriangle, Lock,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -19,6 +19,8 @@ const N400   = "#A89078";
 const N500   = "#8A7260";
 const SUCCESS = "#2A9E5C";
 const SUC_LT  = "#D1FAE5";
+const AMBER_DK = "#B8911A";
+const AMBER_LT = "#FEF6D6";
 
 /* ── Types ─────────────────────────────────────────────────── */
 type Source = "trends" | "research" | "combined";
@@ -52,6 +54,14 @@ interface StreamMessage {
   content: string;
   meta?: AIMeta;
   streaming?: boolean;
+}
+
+interface RaStatus {
+  isEnabled: boolean;
+  tokensUsed: number;
+  monthlyTokenBudget: number;
+  pctUsed: number;
+  budgetResetAt: string | null;
 }
 
 /* ── Starter questions (generated from studies context) ─────── */
@@ -300,7 +310,7 @@ function ThreadList({
 }
 
 /* ── Main component ─────────────────────────────────────────── */
-export default function ResearchAssistant() {
+export default function ResearchAssistant({ defaultSource = "combined" }: { defaultSource?: Source }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -310,9 +320,16 @@ export default function ResearchAssistant() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<StreamMessage[]>([]);
   const [input, setInput] = useState("");
-  const [source, setSource] = useState<Source>("combined");
+  const [source, setSource] = useState<Source>(defaultSource);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showStarters, setShowStarters] = useState(true);
+
+  /* ── RA status (enabled + budget) ── */
+  const { data: raStatus } = useQuery<RaStatus>({
+    queryKey: ["/api/member/ra/status"],
+    enabled: !!user,
+    staleTime: 30_000,
+  });
 
   /* ── Queries ── */
   const { data: threads = [], isLoading: threadsLoading } = useQuery<RaThread[]>({
@@ -423,6 +440,21 @@ export default function ResearchAssistant() {
       });
 
       if (!res.ok || !res.body) {
+        const errorData = await res.json().catch(() => ({}));
+        if (errorData.code === "RA_DISABLED") {
+          setMessages(prev => prev.slice(0, -1));
+          toast({ title: "Research Assistant unavailable", description: "This feature has been disabled for your account.", variant: "destructive" });
+          qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
+          setIsStreaming(false);
+          return;
+        }
+        if (errorData.code === "RA_LIMIT_REACHED") {
+          setMessages(prev => prev.slice(0, -1));
+          toast({ title: "Monthly limit reached", description: "Your Research Assistant token budget is exhausted. Contact your account manager.", variant: "destructive" });
+          qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
+          setIsStreaming(false);
+          return;
+        }
         throw new Error("Stream failed");
       }
 
@@ -470,6 +502,7 @@ export default function ResearchAssistant() {
               });
               qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads"] });
               qc.invalidateQueries({ queryKey: ["/api/ai/ra/threads", threadId, "messages"] });
+              qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
             }
           } catch { /* skip malformed */ }
         }
@@ -494,6 +527,59 @@ export default function ResearchAssistant() {
     queryKey: ["/api/member/studies"],
     enabled: !!user,
   });
+
+  /* ── Disabled state ── */
+  if (raStatus && !raStatus.isEnabled) {
+    return (
+      <div className="flex items-center justify-center min-h-[420px]">
+        <div className="text-center max-w-sm">
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+            style={{ background: `${N200}` }}
+          >
+            <Lock className="w-8 h-8" style={{ color: N400 }} />
+          </div>
+          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Research Assistant unavailable</div>
+          <p className="text-sm leading-relaxed" style={{ color: N500 }}>
+            The Research Assistant has been disabled for your account. Contact your account manager to re-enable it.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Limit exhausted state ── */
+  if (raStatus && raStatus.pctUsed >= 100) {
+    const resetDate = raStatus.budgetResetAt
+      ? new Date(raStatus.budgetResetAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      : null;
+    return (
+      <div className="flex items-center justify-center min-h-[420px]">
+        <div className="text-center max-w-sm">
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+            style={{ background: AMBER_LT }}
+          >
+            <AlertTriangle className="w-8 h-8" style={{ color: AMBER_DK }} />
+          </div>
+          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Monthly limit reached</div>
+          <p className="text-sm leading-relaxed mb-3" style={{ color: N500 }}>
+            Your account has used {raStatus.tokensUsed.toLocaleString()} of {raStatus.monthlyTokenBudget.toLocaleString()} monthly tokens.
+            {resetDate ? ` Budget resets on ${resetDate}.` : " Contact your account manager to increase your budget."}
+          </p>
+          <a
+            href="mailto:hannah@innovatr.co.za"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg text-white"
+            style={{ background: CORAL }}
+          >
+            Contact us
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const isNearLimit = raStatus && raStatus.pctUsed >= 80 && raStatus.pctUsed < 100;
 
   return (
     <div className="flex gap-5 min-h-[560px]">
@@ -538,6 +624,20 @@ export default function ResearchAssistant() {
             )}
           </div>
         </div>
+
+        {/* Near-limit warning banner */}
+        {isNearLimit && (
+          <div
+            className="px-5 py-2.5 flex items-center gap-2 text-xs flex-shrink-0"
+            style={{ background: AMBER_LT, borderBottom: `1px solid rgba(184,145,26,0.2)` }}
+            data-testid="ra-budget-warning"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: AMBER_DK }} />
+            <span style={{ color: AMBER_DK }}>
+              You've used <strong>{raStatus.pctUsed}%</strong> of your monthly Research Assistant budget ({raStatus.tokensUsed.toLocaleString()}/{raStatus.monthlyTokenBudget.toLocaleString()} tokens).
+            </span>
+          </div>
+        )}
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">

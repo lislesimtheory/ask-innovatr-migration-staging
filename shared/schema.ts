@@ -1101,13 +1101,38 @@ export const raMessages = pgTable("ra_messages", {
   role: varchar("role", { length: 10 }).notNull(),
   content: text("content").notNull(),
   meta: text("meta"),
+  tokenCount: integer("token_count").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Per-company (or global) Research Assistant settings
+export const raSettings = pgTable("ra_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"),               // null = global default
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  monthlyTokenBudget: integer("monthly_token_budget").notNull().default(100000),
+  tokensUsed: integer("tokens_used").notNull().default(0),
+  budgetResetAt: timestamp("budget_reset_at"),
+  systemPromptOverride: text("system_prompt_override"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Editable system-prompt templates keyed by tier
+export const raPromptTemplates = pgTable("ra_prompt_templates", {
+  key: varchar("key").primaryKey(),               // "no_reports" | "few_reports" | "good_data"
+  body: text("body").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const insertRaThreadSchema = createInsertSchema(raThreads).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRaMessageSchema = createInsertSchema(raMessages).omit({ id: true, createdAt: true });
+export const insertRaSettingsSchema = createInsertSchema(raSettings).omit({ id: true, updatedAt: true });
+export const insertRaPromptTemplateSchema = createInsertSchema(raPromptTemplates).omit({ updatedAt: true });
 
 export type InsertRaThread = z.infer<typeof insertRaThreadSchema>;
 export type RaThread = typeof raThreads.$inferSelect;
 export type InsertRaMessage = z.infer<typeof insertRaMessageSchema>;
 export type RaMessage = typeof raMessages.$inferSelect;
+export type InsertRaSettings = z.infer<typeof insertRaSettingsSchema>;
+export type RaSettings = typeof raSettings.$inferSelect;
+export type RaPromptTemplate = typeof raPromptTemplates.$inferSelect;
