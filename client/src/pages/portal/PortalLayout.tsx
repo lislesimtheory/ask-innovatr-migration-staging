@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -31,6 +31,8 @@ import {
   Palette,
   Layers,
   ChevronsUpDown,
+  Search,
+  ChevronDown,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -89,8 +91,36 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
   const {
     user, logout, isAuthenticated, isLoading, isPaidMember, isAdmin,
     impersonation, exitImpersonation, isViewingAsCompany, viewingCompanyName,
-    memberships, activeCompany, switchCompany,
+    memberships, activeCompany, switchCompany, impersonateCompany,
   } = useAuth();
+
+  // Admin company switcher state
+  const [adminCompanySearch, setAdminCompanySearch] = useState("");
+  const [adminPickerOpen, setAdminPickerOpen] = useState(false);
+  const adminPickerRef = useRef<HTMLDivElement>(null);
+
+  // Fetch all companies for admin picker (only when admin and not impersonating)
+  const { data: allCompanies = [] } = useQuery<{ id: string; name: string; tier: string }[]>({
+    queryKey: ["/api/admin/companies"],
+    enabled: isAdmin && !impersonation.isImpersonating,
+    select: (data: any[]) => data.map((c) => ({ id: c.id, name: c.name, tier: c.tier })),
+  });
+
+  const filteredAdminCompanies = allCompanies.filter((c) =>
+    c.name.toLowerCase().includes(adminCompanySearch.toLowerCase())
+  );
+
+  // Close picker when clicking outside
+  useEffect(() => {
+    if (!adminPickerOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (adminPickerRef.current && !adminPickerRef.current.contains(e.target as Node)) {
+        setAdminPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [adminPickerOpen]);
 
   const { data: trendsStatus } = useQuery<{ hasNew: boolean }>({
     queryKey: ["/api/trends/has-new"],
@@ -253,6 +283,79 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                     <Shield />
                     <span>Admin</span>
                   </SidebarMenuButton>
+                </SidebarMenuItem>
+
+                {/* Admin company switcher */}
+                <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                  <div ref={adminPickerRef} className="relative w-full">
+                    <button
+                      onClick={() => { setAdminPickerOpen(o => !o); setAdminCompanySearch(""); }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground hover-elevate transition-colors"
+                      data-testid="button-admin-company-picker"
+                      title="Switch company view"
+                    >
+                      <Building2 className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/60" />
+                      <span className="flex-1 truncate text-left text-sidebar-foreground/80">
+                        View as Company…
+                      </span>
+                      <ChevronDown className={`h-3 w-3 shrink-0 text-sidebar-foreground/50 transition-transform ${adminPickerOpen ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {adminPickerOpen && (
+                      <div
+                        className="absolute bottom-full left-0 z-50 mb-1 w-64 rounded-lg border border-border bg-popover shadow-lg"
+                        style={{ maxHeight: 320 }}
+                      >
+                        {/* Search */}
+                        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+                          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <input
+                            autoFocus
+                            value={adminCompanySearch}
+                            onChange={e => setAdminCompanySearch(e.target.value)}
+                            placeholder="Search companies…"
+                            className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                            data-testid="input-admin-company-search"
+                          />
+                        </div>
+
+                        {/* Company list */}
+                        <div className="overflow-y-auto" style={{ maxHeight: 256 }}>
+                          {filteredAdminCompanies.length === 0 ? (
+                            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                              {allCompanies.length === 0 ? "Loading…" : "No companies found"}
+                            </p>
+                          ) : (
+                            filteredAdminCompanies.map((company) => (
+                              <button
+                                key={company.id}
+                                onClick={async () => {
+                                  setAdminPickerOpen(false);
+                                  await impersonateCompany(company.id);
+                                  setLocation("/portal/dashboard");
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs hover-elevate transition-colors"
+                                data-testid={`button-view-company-${company.id}`}
+                              >
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-bold uppercase text-muted-foreground">
+                                  {company.name.charAt(0)}
+                                </span>
+                                <span className="flex-1 truncate font-medium text-foreground">{company.name}</span>
+                                <span className="shrink-0 rounded px-1 py-0.5 text-[10px] font-semibold uppercase"
+                                  style={{
+                                    background: company.tier === "SCALE" ? "#FEF3C7" : company.tier === "GROWTH" ? "#EDE9FE" : "#F3F4F6",
+                                    color: company.tier === "SCALE" ? "#92400E" : company.tier === "GROWTH" ? "#5B21B6" : "#6B7280",
+                                  }}
+                                >
+                                  {company.tier}
+                                </span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
