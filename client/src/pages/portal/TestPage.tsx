@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, lazy, Suspense } from "react";
 import { useLocation } from "wouter";
 import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -148,67 +148,8 @@ function mapReportToStudy(r: ClientReport, companyName?: string) {
   };
 }
 
-/* ── Derive Research Assistant data from a ClientReport ── */
-function buildAssistantData(r: ClientReport) {
-  const idea       = r.topIdeaIdeaScore   ?? 0;
-  const interest   = r.topIdeaInterest    ?? 0;
-  const commitment = r.topIdeaCommitment  ?? 0;
-  const lowIdea    = r.lowestIdeaIdeaScore ?? 0;
-  const commitGap  = interest - commitment;
 
-  const ideaColor = idea >= 75 ? "#2A9E5C" : idea >= 60 ? "#B8911A" : "#E8503A";
-  const intColor  = interest >= 70 ? "#3B82F6" : "#B8911A";
-  const cmtColor  = commitment >= 60 ? "#2A9E5C" : "#E8503A";
-
-  const metrics = [
-    { label: "Idea Score",    valStr: `${idea}%`,       sub: idea >= 75 ? "Above norm" : idea >= 60 ? "At norm" : "Below norm", color: ideaColor },
-    { label: "Interest",      valStr: `${interest}%`,   sub: "",                                                                  color: intColor  },
-    { label: "Commitment",    valStr: `${commitment}%`, sub: commitGap >= 10 ? "Gap flagged" : "Strong",                          color: cmtColor  },
-    { label: "Lowest Concept",valStr: `${lowIdea}%`,    sub: "Watch",                                                             color: "#B8911A" },
-  ].filter(m => m.valStr !== "0%");
-
-  const drivers = [
-    r.topIdeaLabel && idea > 0 ? {
-      ok: true, highlight: "#2A9E5C",
-      title: r.topIdeaLabel,
-      sub: `Primary concept — ${idea}% idea score, ${interest}% interest rate`,
-    } : null,
-    interest > 0 && commitment > 0 ? {
-      ok: commitGap < 10,
-      highlight: commitGap < 10 ? "#5566EE" : "#B8911A",
-      title: "Commitment alignment",
-      sub: commitGap >= 10
-        ? `${commitGap}pp commitment gap (Interest ${interest}% → Commitment ${commitment}%) — purchase narrative needs work`
-        : `Strong alignment at ${commitment}% commitment — concept is purchase-ready`,
-    } : null,
-    r.lowestIdeaLabel && lowIdea > 0 ? {
-      ok: false, highlight: "#B8911A",
-      title: r.lowestIdeaLabel,
-      sub: `Lowest concept — ${lowIdea}% idea score. Review before next investment cycle.`,
-    } : null,
-  ].filter((d): d is NonNullable<typeof d> => d !== null);
-
-  return {
-    title: r.title,
-    type: r.studyType ?? "TEST24 BASIC",
-    metrics,
-    drivers,
-    keyTakeout: r.topIdeaLabel
-      ? `${r.topIdeaLabel} scored ${idea}% idea score and ${interest}% interest — ${idea >= 75 ? "strong performance above norms" : "promising but needs refinement before launch"}.`
-      : "Review the full study report for key findings.",
-    watchSignal: commitGap >= 10
-      ? `Commitment gap of ${commitGap}pp detected — a price-anchoring or messaging test is the recommended next step.`
-      : r.lowestIdeaLabel && lowIdea < 60
-        ? `${r.lowestIdeaLabel} (${lowIdea}% idea score) is the weakest concept — review positioning before further investment.`
-        : "No critical watch signals — all key metrics are tracking within acceptable ranges.",
-    queries: [
-      "What drove the commitment gap?",
-      "Which concept should I prioritise for launch?",
-      "What's the recommended next step from this study?",
-      "How do these results compare to category norms?",
-    ],
-  };
-}
+const ResearchAssistant = lazy(() => import("@/components/portal/ResearchAssistant"));
 
 function RankingMiniChart({ studyId }: { studyId: string }) {
   const { data, isLoading } = useDigRanking(studyId);
@@ -309,10 +250,6 @@ export default function TestPage() {
     "tab",
     parseAsStringLiteral(TEST_TAB_VALUES).withDefault("studies"),
   );
-  /* Research Assistant tab state */
-  const [assistantInput, setAssistantInput]     = useState("");
-  const [assistantMsgs, setAssistantMsgs]       = useState<{ role: "user" | "ai"; text: string }[]>([]);
-  const [selectedAssistStudy, setSelectedAssistStudy] = useState("");
 
   /* Real client reports — scoped to this company by the server */
   const { data: clientReports = [], isLoading: isLoadingStudies } = useQuery<ClientReport[]>({
@@ -348,39 +285,12 @@ export default function TestPage() {
     [clientReports, user?.name],
   );
 
-  /* Auto-select first study for Research Assistant when data loads */
-  useEffect(() => {
-    if (!selectedAssistStudy && clientReports.length > 0) {
-      setSelectedAssistStudy(clientReports[0].id);
-    }
-  }, [clientReports, selectedAssistStudy]);
-
-  /* Derive Research Assistant data from the currently selected study */
-  const selectedReport = useMemo(
-    () => clientReports.find(r => r.id === selectedAssistStudy) ?? null,
-    [clientReports, selectedAssistStudy],
-  );
-  const assistantData = useMemo(
-    () => selectedReport ? buildAssistantData(selectedReport) : null,
-    [selectedReport],
-  );
-
   const initials = (name?: string) => {
     if (!name) return "?";
     const p = name.split(" ");
     return p.length >= 2 ? (p[0][0] + p[1][0]).toUpperCase() : name[0].toUpperCase();
   };
 
-  const handleSendAssistant = () => {
-    if (!assistantInput.trim()) return;
-    const q = assistantInput;
-    setAssistantInput("");
-    setAssistantMsgs(prev => [
-      ...prev,
-      { role: "user", text: q },
-      { role: "ai",   text: "Based on the study data, the township intent gap is driven primarily by value-for-money perception. At 52% intent vs. 84% for urban 25–34, the R12–15 price point appears to be the key unlock. An entry SKU strategy is recommended before the premium launch." },
-    ]);
-  };
 
   const mColor = (val: number, signal: string | null) => {
     if (signal === "Watch") return CORAL;
@@ -449,97 +359,6 @@ export default function TestPage() {
             {/* ── STUDIES ── */}
             {activeTab === "studies" && (
               <div>
-                {/* ── Research Assistant (inline at top of Studies) ── */}
-                {clientReports.length === 0 && !isLoadingStudies ? null : (
-                  <div className="mb-7">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="text-[11px] font-bold tracking-widest uppercase" style={{ color: CORAL }}>Research Assistant</div>
-                      {clientReports.length > 0 && (
-                        <select
-                          value={selectedAssistStudy}
-                          onChange={e => setSelectedAssistStudy(e.target.value)}
-                          className="rounded-lg px-3 py-1.5 text-xs focus:outline-none max-w-[220px] truncate"
-                          style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
-                          data-testid="select-assistant-study-inline"
-                        >
-                          {clientReports.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
-                        </select>
-                      )}
-                    </div>
-
-                    {assistantData && (
-                      <>
-                        {/* Study title bar */}
-                        <div className="px-5 py-3 rounded-xl mb-4" style={{ background: VDK }}>
-                          <div className="text-[10px] font-bold tracking-widest uppercase text-white opacity-80">
-                            {assistantData.title} · {assistantData.type}
-                          </div>
-                        </div>
-
-                        {/* Key metrics */}
-                        <div className="grid gap-2 mb-4" style={{ gridTemplateColumns: `repeat(${Math.min(assistantData.metrics.length, 4)}, 1fr)` }}>
-                          {assistantData.metrics.map(m => (
-                            <div key={m.label} className="portal-card p-3 text-center">
-                              <div className="text-2xl font-bold font-mono leading-none mb-0.5" style={{ color: m.color }}>{m.valStr}</div>
-                              <div className="text-[9px] font-bold uppercase tracking-wide leading-tight mb-0.5" style={{ color: N500 }}>{m.label}</div>
-                              {m.sub && <div className="text-[9px] leading-tight" style={{ color: m.sub === "Watch" || m.sub === "Gap flagged" ? CORAL : N400 }}>{m.sub}</div>}
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Key Drivers */}
-                        {assistantData.drivers.length > 0 && (
-                          <div className="portal-card mb-4 p-5">
-                            <div className="text-sm font-semibold mb-0.5" style={{ color: VDK }}>Key Drivers</div>
-                            <div className="text-xs mb-4" style={{ color: N500 }}>What moved the needle in this study</div>
-                            <div className="space-y-2">
-                              {assistantData.drivers.map((d, i) => (
-                                <div key={i} className="flex gap-3 items-start p-3 rounded-xl" style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}>
-                                  <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: d.highlight + "22" }}>
-                                    {d.ok
-                                      ? <CheckCircle2 className="w-4 h-4" style={{ color: d.highlight }} />
-                                      : <AlertTriangle className="w-4 h-4" style={{ color: d.highlight }} />
-                                    }
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-semibold" style={{ color: VDK }}>{d.title}</div>
-                                    <div className="text-xs" style={{ color: N500 }}>{d.sub}</div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Strategic Takeout */}
-                        <div className="portal-card mb-4 p-5">
-                          <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: CORAL }}>Strategic Takeout</div>
-                          <p className="text-xs leading-relaxed mb-3" style={{ color: VDK }}>{assistantData.keyTakeout}</p>
-                          {assistantData.watchSignal && (
-                            <div className="flex gap-2 items-start p-2.5 rounded-lg" style={{ background: "#FDECEA", border: "1px solid rgba(232,80,58,0.15)" }}>
-                              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" style={{ color: CORAL }} />
-                              <p className="text-xs leading-relaxed" style={{ color: CORAL }}>{assistantData.watchSignal}</p>
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-
-                    {isLoadingStudies && (
-                      <div className="portal-card p-5 mb-4">
-                        <Skeleton className="h-4 w-1/3 mb-3" />
-                        <div className="grid grid-cols-3 gap-2">
-                          <Skeleton className="h-16" />
-                          <Skeleton className="h-16" />
-                          <Skeleton className="h-16" />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Divider */}
-                    <div className="border-t mt-2 mb-6" style={{ borderColor: N200 }} />
-                  </div>
-                )}
 
                 {/* Filter bar */}
                 <div className="flex flex-wrap items-center gap-2 mb-5">
@@ -787,155 +606,27 @@ export default function TestPage() {
 
             {/* ── RESEARCH ASSISTANT ── */}
             {activeTab === "assistant" && (
-              <div>
-                {/* Empty state — no studies yet */}
-                {clientReports.length === 0 && !isLoadingStudies && (
-                  <div className="portal-card p-10 text-center">
-                    <BarChart2 className="w-10 h-10 mx-auto mb-3" style={{ color: N400 }} />
-                    <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>No study data available</div>
-                    <div className="text-xs" style={{ color: N500 }}>Complete your first study to use the Research Assistant.</div>
-                  </div>
-                )}
-
-                {/* Study selector */}
-                {clientReports.length > 0 && (
-                  <>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="text-[11px] font-bold tracking-widest uppercase" style={{ color: CORAL }}>Study Results</div>
-                      <select
-                        value={selectedAssistStudy}
-                        onChange={e => setSelectedAssistStudy(e.target.value)}
-                        className="rounded-lg px-3 py-1.5 text-xs focus:outline-none max-w-[220px] truncate"
-                        style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
-                        data-testid="select-assistant-study"
-                      >
-                        {clientReports.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
-                      </select>
-                    </div>
-
-                    {assistantData && (
-                      <>
-                        {/* Study header bar */}
-                        <div className="px-5 py-3 rounded-xl mb-4" style={{ background: VDK }}>
-                          <div className="text-[10px] font-bold tracking-widest uppercase text-white opacity-80">
-                            {assistantData.title} · {assistantData.type}
-                          </div>
-                        </div>
-
-                        {/* Key metrics */}
-                        <div className={`grid gap-2 mb-4`} style={{ gridTemplateColumns: `repeat(${Math.min(assistantData.metrics.length, 4)}, 1fr)` }}>
-                          {assistantData.metrics.map(m => (
-                            <div key={m.label} className="portal-card p-3 text-center">
-                              <div className="text-2xl font-bold font-mono leading-none mb-0.5" style={{ color: m.color }}>{m.valStr}</div>
-                              <div className="text-[9px] font-bold uppercase tracking-wide leading-tight mb-0.5" style={{ color: N500 }}>{m.label}</div>
-                              {m.sub && <div className="text-[9px] leading-tight" style={{ color: m.sub === "Watch" || m.sub === "Gap flagged" ? CORAL : N400 }}>{m.sub}</div>}
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Key Drivers */}
-                        {assistantData.drivers.length > 0 && (
-                          <div className="portal-card mb-4 p-5">
-                            <div className="text-sm font-semibold mb-0.5" style={{ color: VDK }}>Key Drivers</div>
-                            <div className="text-xs mb-4" style={{ color: N500 }}>What moved the needle in this study</div>
-                            <div className="space-y-2">
-                              {assistantData.drivers.map((d, i) => (
-                                <div key={i} className="flex gap-3 items-start p-3 rounded-xl" style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}>
-                                  <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: d.highlight + "22" }}>
-                                    {d.ok
-                                      ? <CheckCircle2 className="w-4 h-4" style={{ color: d.highlight }} />
-                                      : <AlertTriangle className="w-4 h-4" style={{ color: d.highlight }} />
-                                    }
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-semibold" style={{ color: VDK }}>{d.title}</div>
-                                    <div className="text-xs" style={{ color: N500 }}>{d.sub}</div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Key takeout */}
-                        <div className="portal-card mb-4 p-5">
-                          <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: CORAL }}>Strategic Takeout</div>
-                          <p className="text-xs leading-relaxed mb-3" style={{ color: VDK }}>{assistantData.keyTakeout}</p>
-                          {assistantData.watchSignal && (
-                            <div className="flex gap-2 items-start p-2.5 rounded-lg" style={{ background: "#FDECEA", border: "1px solid rgba(232,80,58,0.15)" }}>
-                              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" style={{ color: CORAL }} />
-                              <p className="text-xs leading-relaxed" style={{ color: CORAL }}>{assistantData.watchSignal}</p>
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-
-                {/* Chat messages (if any sent from assistant panel) */}
-                {assistantMsgs.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    {assistantMsgs.map((m, i) => (
-                      <div key={i} className={`text-xs p-3 rounded-xl leading-relaxed ${m.role === "user" ? "ml-4" : ""}`} style={{ background: m.role === "user" ? "#EEF0FF" : "#F0FDF4", border: `1px solid ${m.role === "user" ? N200 : "rgba(42,158,92,0.15)"}`, color: VDK }}>
-                        {m.text}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <Suspense fallback={
+                <div className="flex items-center justify-center py-16">
+                  <div className="text-sm" style={{ color: N500 }}>Loading Research Assistant…</div>
+                </div>
+              }>
+                <ResearchAssistant defaultSource="research" />
+              </Suspense>
             )}
           </div>
 
           {/* Right: AI Panel — hidden on mobile */}
           {!isMobile && (
           <div className="portal-ai-rail">
-            {activeTab === "assistant" ? (
-              /* ── Research Assistant Panel ── */
-              <div className="flex flex-col h-full">
-                {/* Static analysis summary from real study */}
-                {assistantData ? (
-                  <div className="flex-shrink-0 px-5 py-4 space-y-3 overflow-y-auto" style={{ maxHeight: 280, borderBottom: `1px solid ${N200}` }}>
-                    <div>
-                      <div className="text-xs font-bold mb-1.5" style={{ color: VDK }}>Key Takeout</div>
-                      <p className="text-xs leading-relaxed" style={{ color: N500 }}>{assistantData.keyTakeout}</p>
-                    </div>
-                    <div className="rounded-xl p-3" style={{ background: AMBER_LT, border: `1px solid ${AMBER_DK}22` }}>
-                      <div className="text-xs font-bold mb-1" style={{ color: AMBER_DK }}>Watch Signal</div>
-                      <p className="text-xs leading-relaxed" style={{ color: N500 }}>{assistantData.watchSignal}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex-shrink-0 px-5 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
-                    <p className="text-xs" style={{ color: N400 }}>Select a study to view key findings.</p>
-                  </div>
-                )}
-                {/* AI Query — pulls from this client's research */}
-                <div className="flex-1 overflow-hidden">
-                  <AIQueryPanel
-                    accentColor={TEST_COLOR}
-                    label="Research AI"
-                    suggestedPrompts={assistantData?.queries ?? [
-                      "What drove the commitment gap?",
-                      "Which segment to prioritise?",
-                      "What are the recommended next steps?",
-                      "How do results compare to category norms?",
-                    ]}
-                    defaultSource="research"
-                  />
-                </div>
-              </div>
-            ) : (
-              /* ── Normal Research AI Panel ── */
-              <div className="flex-1 overflow-hidden">
-                <AIQueryPanel
-                  accentColor={TEST_COLOR}
-                  label="Research AI"
-                  suggestedPrompts={AI_PROMPTS}
-                  defaultSource="combined"
-                />
-              </div>
-            )}
+            <div className="flex-1 overflow-hidden">
+              <AIQueryPanel
+                accentColor={TEST_COLOR}
+                label="Research AI"
+                suggestedPrompts={AI_PROMPTS}
+                defaultSource="research"
+              />
+            </div>
           </div>
           )}
         </div>

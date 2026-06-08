@@ -94,12 +94,14 @@ import {
   raMessages,
   raSettings,
   raPromptTemplates,
+  raNotificationLog,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
   type InsertRaMessage,
   type RaSettings,
   type RaPromptTemplate,
+  type RaNotificationLog,
 } from "@shared/schema";
 import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "./db";
@@ -305,11 +307,15 @@ export interface IStorage {
 
   // Research Assistant settings + prompt templates
   getRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
-  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride">>): Promise<RaSettings>;
+  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier">>): Promise<RaSettings>;
   getAllRaSettings(): Promise<RaSettings[]>;
   incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
   getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined>;
+  getAllRaPromptTemplates(): Promise<RaPromptTemplate[]>;
   upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate>;
+  logRaNotification(data: { companyId?: string | null; companyName?: string | null; pctUsed: number; tokensUsed: number; monthlyTokenBudget: number; raTier?: string | null }): Promise<RaNotificationLog>;
+  getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
+  getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null }>;
 
 }
 
@@ -2483,7 +2489,7 @@ export class DatabaseStorage implements IStorage {
 
   async upsertRaSettings(
     companyId: string | null,
-    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride">>
+    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier">>
   ): Promise<RaSettings> {
     const existing = companyId
       ? await db.select().from(raSettings).where(eq(raSettings.companyId, companyId))
@@ -2535,6 +2541,10 @@ export class DatabaseStorage implements IStorage {
     return row;
   }
 
+  async getAllRaPromptTemplates(): Promise<RaPromptTemplate[]> {
+    return db.select().from(raPromptTemplates).orderBy(raPromptTemplates.key);
+  }
+
   async upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate> {
     const existing = await this.getRaPromptTemplate(key);
     if (existing) {
@@ -2548,6 +2558,44 @@ export class DatabaseStorage implements IStorage {
       .values({ key, body, updatedAt: new Date() })
       .returning();
     return created;
+  }
+
+  async logRaNotification(data: { companyId?: string | null; companyName?: string | null; pctUsed: number; tokensUsed: number; monthlyTokenBudget: number; raTier?: string | null }): Promise<RaNotificationLog> {
+    const [created] = await db.insert(raNotificationLog)
+      .values({
+        companyId: data.companyId ?? null,
+        companyName: data.companyName ?? null,
+        pctUsed: data.pctUsed,
+        tokensUsed: data.tokensUsed,
+        monthlyTokenBudget: data.monthlyTokenBudget,
+        raTier: data.raTier ?? null,
+        sentAt: new Date(),
+      })
+      .returning();
+    return created;
+  }
+
+  async getRaNotificationLog(limit = 20): Promise<RaNotificationLog[]> {
+    return db.select().from(raNotificationLog)
+      .orderBy(desc(raNotificationLog.sentAt))
+      .limit(limit);
+  }
+
+  async getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null }> {
+    try {
+      const threads = await db.select({ id: raThreads.id })
+        .from(raThreads)
+        .where(eq(raThreads.companyId, companyId));
+      if (threads.length === 0) return { count: 0, lastAt: null };
+      const threadIds = threads.map(t => t.id);
+      const msgs = await db.select({ createdAt: raMessages.createdAt })
+        .from(raMessages)
+        .where(sql`${raMessages.threadId} = ANY(${sql.raw(`ARRAY[${threadIds.map(id => `'${id}'`).join(",")}]::text[]`)})`)
+        .orderBy(desc(raMessages.createdAt));
+      return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null };
+    } catch {
+      return { count: 0, lastAt: null };
+    }
   }
 
 }

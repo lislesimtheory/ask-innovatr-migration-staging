@@ -1114,20 +1114,35 @@ export const raSettings = pgTable("ra_settings", {
   tokensUsed: integer("tokens_used").notNull().default(0),
   budgetResetAt: timestamp("budget_reset_at"),
   systemPromptOverride: text("system_prompt_override"),
+  raTier: varchar("ra_tier"),                     // "STARTER" | "GROWTH" | "SCALE" | "ENTERPRISE" | null
+  createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 // Editable system-prompt templates keyed by tier
 export const raPromptTemplates = pgTable("ra_prompt_templates", {
-  key: varchar("key").primaryKey(),               // "no_reports" | "few_reports" | "good_data"
+  key: varchar("key").primaryKey(),               // "no_reports" | "few_reports" | "good_data" | "default"
   body: text("body").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Log of budget-alert notification emails sent to admins
+export const raNotificationLog = pgTable("ra_notification_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"),
+  companyName: text("company_name"),
+  pctUsed: integer("pct_used").notNull(),
+  tokensUsed: integer("tokens_used").notNull(),
+  monthlyTokenBudget: integer("monthly_token_budget").notNull(),
+  raTier: varchar("ra_tier"),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+});
+
 export const insertRaThreadSchema = createInsertSchema(raThreads).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRaMessageSchema = createInsertSchema(raMessages).omit({ id: true, createdAt: true });
-export const insertRaSettingsSchema = createInsertSchema(raSettings).omit({ id: true, updatedAt: true });
+export const insertRaSettingsSchema = createInsertSchema(raSettings).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRaPromptTemplateSchema = createInsertSchema(raPromptTemplates).omit({ updatedAt: true });
+export const insertRaNotificationLogSchema = createInsertSchema(raNotificationLog).omit({ id: true, sentAt: true });
 
 export type InsertRaThread = z.infer<typeof insertRaThreadSchema>;
 export type RaThread = typeof raThreads.$inferSelect;
@@ -1136,3 +1151,4 @@ export type RaMessage = typeof raMessages.$inferSelect;
 export type InsertRaSettings = z.infer<typeof insertRaSettingsSchema>;
 export type RaSettings = typeof raSettings.$inferSelect;
 export type RaPromptTemplate = typeof raPromptTemplates.$inferSelect;
+export type RaNotificationLog = typeof raNotificationLog.$inferSelect;

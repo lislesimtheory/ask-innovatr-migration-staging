@@ -6216,11 +6216,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     try {
       const rawId = req.params.companyId;
       const companyId = rawId === "_global" ? null : rawId;
-      const { isEnabled, monthlyTokenBudget, systemPromptOverride } = req.body;
+      const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier } = req.body;
       const updated = await storage.upsertRaSettings(companyId, {
         ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
         ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
         ...(systemPromptOverride !== undefined ? { systemPromptOverride: systemPromptOverride || null } : {}),
+        ...(raTier !== undefined ? { raTier: raTier || null } : {}),
       });
       res.json(updated);
     } catch (err: any) {
@@ -6240,13 +6241,49 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
-  // Get prompt template by key (with default fallback)
+  // Prompt template defaults
   const DEFAULT_PROMPT_TEMPLATES: Record<string, string> = {
+    default: "You are the Innovatr Research Assistant — a sharp, commercially-minded intelligence partner for brand teams.",
     no_reports: "Your company doesn't have study data yet. I'm drawing on Innovatr's broader market intelligence to answer your question.",
     few_reports: "Based on your early-stage research portfolio, the analysis below combines your study results with broader Innovatr market signals.",
     good_data: "With multiple studies in your portfolio, the analysis draws on a rich evidence base — your company-specific data and broader Innovatr market intelligence.",
   };
 
+  // List all prompt templates (with defaults merged)
+  app.get("/api/admin/ra/prompts", requireAdmin, async (_req, res) => {
+    try {
+      const templates = await storage.getAllRaPromptTemplates();
+      const byKey: Record<string, string> = { ...DEFAULT_PROMPT_TEMPLATES };
+      templates.forEach(t => { byKey[t.key] = t.body; });
+      const result = Object.entries(byKey).map(([key, body]) => ({ key, body }));
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Notification log (last 20 budget alerts sent)
+  app.get("/api/admin/ra/notification-log", requireAdmin, async (_req, res) => {
+    try {
+      const log = await storage.getRaNotificationLog(20);
+      res.json(log);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // RA message stats for a company
+  app.get("/api/admin/ra/stats/:companyId", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const stats = await storage.getRaMessageStatsByCompanyId(companyId);
+      res.json(stats);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Get prompt template by key (with default fallback)
   app.get("/api/admin/ra/prompts/:key", requireAdmin, async (req, res) => {
     try {
       const { key } = req.params;
@@ -6337,13 +6374,14 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         ? `${historyContext}\nUser: ${message}`
         : message;
 
-      const [studiesRaw, company] = await Promise.all([
+      const [studiesRaw, company, defaultTemplate] = await Promise.all([
         (companyId && (sources === "research" || sources === "combined"))
           ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
         companyId
           ? storage.getCompany(companyId).catch(() => null)
           : Promise.resolve(null),
+        storage.getRaPromptTemplate("default").catch(() => null),
       ]);
 
       const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
@@ -6353,6 +6391,19 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         description: s.description ?? undefined,
         scores: (s as any).scores,
       }));
+
+      // Adaptive system prompt selection: override → tier template → default
+      const tierKey = studies.length === 0 ? "no_reports" : studies.length <= 3 ? "few_reports" : "good_data";
+      let systemPromptPrefix: string;
+      if (raSet?.systemPromptOverride) {
+        systemPromptPrefix = raSet.systemPromptOverride;
+      } else {
+        const tierTemplate = await storage.getRaPromptTemplate(tierKey).catch(() => null);
+        systemPromptPrefix = tierTemplate?.body
+          ?? DEFAULT_PROMPT_TEMPLATES[tierKey]
+          ?? defaultTemplate?.body
+          ?? DEFAULT_PROMPT_TEMPLATES["default"];
+      }
 
       let allowedIndustries: string[] | null = null;
       try {
@@ -6412,7 +6463,9 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
       const recommendations = buildRecommendations(message, trendResults, studies, clientReportContext, csvDataContext);
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
-      const finalSummary = buildSummary(message, trendResults, studies, sources, clientReportContext, csvDataContext);
+      const rawSummary = buildSummary(message, trendResults, studies, sources, clientReportContext, csvDataContext);
+      // Apply adaptive system prompt prefix to the final response
+      const finalSummary = systemPromptPrefix ? `${systemPromptPrefix}\n\n${rawSummary}` : rawSummary;
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
       const meta = { findings, citations, recommendations, reportsAnalysed };
@@ -6434,15 +6487,17 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           if (updated) {
             const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
             if (newPct >= 80 && prevPct < 80) {
-              const company = await storage.getCompany(companyId).catch(() => null);
               const { sendRaBudgetAlert } = await import("./emails/email-service");
-              sendRaBudgetAlert({
+              const alertData = {
                 companyId,
                 companyName: company?.name ?? companyId,
                 pctUsed: newPct,
                 tokensUsed: updated.tokensUsed,
                 monthlyTokenBudget: updated.monthlyTokenBudget,
-              }).catch(e => console.error("RA budget alert email failed:", e));
+                raTier: raSet?.raTier ?? null,
+              };
+              sendRaBudgetAlert(alertData).catch(e => console.error("RA budget alert email failed:", e));
+              storage.logRaNotification(alertData).catch(e => console.error("RA notification log failed:", e));
             }
           }
         } catch (e) {

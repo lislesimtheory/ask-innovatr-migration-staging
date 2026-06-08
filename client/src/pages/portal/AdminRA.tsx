@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const VDK   = "#1E1B3A";
@@ -25,8 +25,22 @@ interface RaSettings {
   tokensUsed: number;
   budgetResetAt?: string | null;
   systemPromptOverride?: string | null;
+  raTier?: string | null;
   updatedAt?: string;
 }
+
+interface RaNotificationLog {
+  id: string;
+  companyId?: string | null;
+  companyName?: string | null;
+  pctUsed: number;
+  tokensUsed: number;
+  monthlyTokenBudget: number;
+  raTier?: string | null;
+  sentAt: string;
+}
+
+const RA_TIERS = ["STARTER", "GROWTH", "SCALE", "ENTERPRISE"] as const;
 
 interface Company {
   id: string;
@@ -81,10 +95,12 @@ function EditDrawer({
   const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
   const [budget, setBudget] = useState<string>("");
   const [promptOverride, setPromptOverride] = useState<string>("");
+  const [tierVal, setTierVal] = useState<string>("");
 
   const effectiveEnabled = isEnabled ?? settings?.isEnabled ?? true;
   const effectiveBudget  = budget !== "" ? budget : String(settings?.monthlyTokenBudget ?? 100000);
   const effectivePrompt  = promptOverride !== "" ? promptOverride : (settings?.systemPromptOverride ?? "");
+  const effectiveTier    = tierVal !== "" ? tierVal : (settings?.raTier ?? "");
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -92,6 +108,7 @@ function EditDrawer({
         isEnabled: effectiveEnabled,
         monthlyTokenBudget: parseInt(effectiveBudget, 10),
         systemPromptOverride: effectivePrompt || null,
+        raTier: effectiveTier || null,
       });
     },
     onSuccess: () => {
@@ -183,6 +200,24 @@ function EditDrawer({
               <div className="text-xs mt-1" style={{ color: N400 }}>
                 Current usage: {(settings?.tokensUsed ?? 0).toLocaleString()} tokens
               </div>
+            </div>
+
+            {/* RA Tier */}
+            <div>
+              <label className="block text-sm font-semibold mb-1" style={{ color: VDK }}>
+                RA Tier
+                <span className="ml-1 text-[10px] font-normal" style={{ color: N400 }}>(optional — for reporting)</span>
+              </label>
+              <select
+                value={effectiveTier}
+                onChange={e => setTierVal(e.target.value)}
+                className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                data-testid="ra-input-tier"
+              >
+                <option value="">— None —</option>
+                {RA_TIERS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
             </div>
 
             {/* System prompt override */}
@@ -518,6 +553,9 @@ export default function AdminRA() {
       {/* Prompt template editor */}
       <PromptTemplateEditor />
 
+      {/* Notification log */}
+      <NotificationLog />
+
       {/* Edit drawer */}
       {editingCompanyId && (
         <EditDrawer
@@ -525,6 +563,97 @@ export default function AdminRA() {
           companyName={editingCompanyName}
           onClose={() => setEditingCompanyId(null)}
         />
+      )}
+    </div>
+  );
+}
+
+/* ── Budget alert notification log ──────────────────────────── */
+function NotificationLog() {
+  const { data: log = [], isLoading } = useQuery<RaNotificationLog[]>({
+    queryKey: ["/api/admin/ra/notification-log"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/ra/notification-log", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load");
+      return res.json();
+    },
+  });
+
+  return (
+    <div className="portal-card overflow-hidden">
+      <div className="px-6 py-4 flex items-center gap-2" style={{ borderBottom: `1px solid ${N200}` }}>
+        <Bell className="w-4 h-4" style={{ color: AMBER_DK }} />
+        <div>
+          <div className="text-sm font-semibold" style={{ color: VDK }}>Budget Alert Log</div>
+          <div className="text-xs" style={{ color: N500 }}>Last 20 80%-threshold emails sent to admins.</div>
+        </div>
+      </div>
+      {isLoading ? (
+        <div className="p-6 space-y-3">
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full" />)}
+        </div>
+      ) : log.length === 0 ? (
+        <div className="px-6 py-8 text-center">
+          <div className="text-sm" style={{ color: N400 }}>No budget alerts sent yet.</div>
+        </div>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
+              <th className="px-6 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Company</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Tier</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Usage at alert</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Tokens</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Sent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {log.map((entry, i) => {
+              const remaining = entry.monthlyTokenBudget - entry.tokensUsed;
+              const remainingPct = entry.monthlyTokenBudget > 0
+                ? Math.round((remaining / entry.monthlyTokenBudget) * 100)
+                : 0;
+              return (
+                <tr
+                  key={entry.id}
+                  style={i < log.length - 1 ? { borderBottom: `1px solid ${N200}` } : {}}
+                  data-testid={`ra-alert-row-${i}`}
+                >
+                  <td className="px-6 py-3">
+                    <div className="text-sm font-medium" style={{ color: VDK }}>
+                      {entry.companyName ?? entry.companyId ?? "—"}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {entry.raTier ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: VIO_LT, color: VIO }}>
+                        {entry.raTier}
+                      </span>
+                    ) : <span className="text-xs" style={{ color: N400 }}>—</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="text-xs font-semibold" style={{ color: usageColor(entry.pctUsed) }}>
+                      {entry.pctUsed}%
+                    </span>
+                    <span className="text-[10px] ml-1" style={{ color: N400 }}>
+                      ({remainingPct}% left)
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="text-xs" style={{ color: VDK }}>
+                      {entry.tokensUsed.toLocaleString()} / {entry.monthlyTokenBudget.toLocaleString()}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="text-xs" style={{ color: N500 }}>
+                      {new Date(entry.sentAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </div>
   );

@@ -705,7 +705,7 @@ export default function ActPage() {
                   <div className="text-sm" style={{ color: "#8A7260" }}>Loading Research Assistant…</div>
                 </div>
               }>
-                <ResearchAssistant />
+                <ResearchAssistant defaultSource="combined" />
               </Suspense>
             )}
 

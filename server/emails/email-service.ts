@@ -2277,6 +2277,7 @@ export async function sendRaBudgetAlert(data: {
   pctUsed: number;
   tokensUsed: number;
   monthlyTokenBudget: number;
+  raTier?: string | null;
 }) {
   const resend = await getResendClient();
   const fromEmail = await getFromEmail();
@@ -2286,6 +2287,12 @@ export async function sendRaBudgetAlert(data: {
     "alroy@innovatr.co.za",
     "lisle@simulationtheory.co.za",
   ];
+  const remaining = data.monthlyTokenBudget - data.tokensUsed;
+  const tierRow = data.raTier ? `
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">RA Tier</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.raTier}</td>
+    </tr>` : "";
   const html = `<!DOCTYPE html><html><body style="font-family:${EMAIL_FONT};background:${BG_COLOR};margin:0;padding:24px;">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table width="560" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-radius:12px;padding:32px;">
@@ -2293,23 +2300,28 @@ export async function sendRaBudgetAlert(data: {
   <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${BRAND_COLOR};">Research Assistant Alert</p>
   <h1 style="margin:0 0 20px;font-size:22px;color:${TEXT_COLOR};">Budget Threshold Reached</h1>
   <p style="margin:0 0 16px;font-size:15px;color:${TEXT_COLOR};">
-    <strong>${data.companyName}</strong> has used <strong style="color:${CORAL_COLOR};">${data.pctUsed}%</strong> of their monthly Research Assistant token budget.
+    <strong>${data.companyName}</strong> has used <strong style="color:${CORAL_COLOR};">${data.pctUsed}%</strong> of their monthly Research Assistant token budget
+    — <strong>${remaining.toLocaleString()} tokens remaining</strong>.
   </p>
   <table cellpadding="12" style="width:100%;background:#f5f5f5;border-radius:8px;margin-bottom:20px;">
     <tr>
-      <td style="font-size:13px;color:${MUTED_COLOR};">Company ID</td>
-      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.companyId}</td>
-    </tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Company</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.companyName} (${data.companyId})</td>
+    </tr>${tierRow}
     <tr>
       <td style="font-size:13px;color:${MUTED_COLOR};">Tokens used</td>
       <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${data.tokensUsed.toLocaleString()} / ${data.monthlyTokenBudget.toLocaleString()}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Remaining</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${remaining.toLocaleString()} tokens (${100 - data.pctUsed}%)</td>
     </tr>
     <tr>
       <td style="font-size:13px;color:${MUTED_COLOR};">Usage</td>
       <td style="font-size:13px;color:${CORAL_COLOR};font-weight:700;">${data.pctUsed}%</td>
     </tr>
   </table>
-  <p style="margin:0;font-size:13px;color:${MUTED_COLOR};">You can adjust the budget or disable the RA for this company in the Admin Portal under the Research Assistant tab.</p>
+  <p style="margin:0;font-size:13px;color:${MUTED_COLOR};">Adjust the budget or disable the RA for this company in the Admin Portal under the Research Assistant tab.</p>
 </td></tr>
 </table>
 </td></tr></table>
@@ -2317,9 +2329,9 @@ export async function sendRaBudgetAlert(data: {
   await resend.emails.send({
     from: `Innovatr <${fromEmail}>`,
     to: adminEmails,
-    subject: `[Innovatr RA] ${data.companyName} at ${data.pctUsed}% token budget`,
+    subject: `[Innovatr RA] ${data.companyName} at ${data.pctUsed}% token budget${data.raTier ? ` (${data.raTier})` : ""}`,
     html,
-    text: `Research Assistant Budget Alert\n\n${data.companyName} has used ${data.pctUsed}% of their monthly RA token budget.\n\nTokens: ${data.tokensUsed.toLocaleString()} / ${data.monthlyTokenBudget.toLocaleString()}\n\nAdjust in the Admin Portal > Research Assistant tab.`,
+    text: `Research Assistant Budget Alert\n\n${data.companyName} has used ${data.pctUsed}% of their monthly RA token budget.\nRemaining: ${remaining.toLocaleString()} tokens (${100 - data.pctUsed}%)\n${data.raTier ? `Tier: ${data.raTier}\n` : ""}Tokens: ${data.tokensUsed.toLocaleString()} / ${data.monthlyTokenBudget.toLocaleString()}\n\nAdjust in the Admin Portal > Research Assistant tab.`,
   });
 }
 
