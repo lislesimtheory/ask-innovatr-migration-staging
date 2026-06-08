@@ -166,6 +166,55 @@ export async function requireAdmin(
   });
 }
 
+/**
+ * Optional authentication middleware.
+ * Populates req.user / req.session / etc. when a valid session cookie is
+ * present, but always calls next() — never returns a 401.
+ * Use on public endpoints that benefit from richer context when logged in
+ * (e.g. the homepage AI query which scopes results to the user's company).
+ */
+export async function optionalAuth(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const sessionToken = req.cookies?.session;
+    if (!sessionToken) { next(); return; }
+
+    const tokenHash = hashSessionToken(sessionToken);
+    const session = await storage.getSessionByTokenHash(tokenHash);
+    if (!session || isExpired(session.expiresAt)) { next(); return; }
+
+    const user = await storage.getUser(session.userId);
+    if (!user || !user.isActive) { next(); return; }
+
+    let tenantContext = await resolveTenantContext(user.id, session.companyId);
+    if (hasPlatformAdminAccess(user) && session.companyId && tenantContext.activeCompany?.id !== session.companyId) {
+      const adminCompany = await storage.getCompany(session.companyId);
+      if (adminCompany) {
+        tenantContext = {
+          memberships: tenantContext.memberships,
+          activeMembership: null,
+          activeCompany: adminCompany,
+        };
+      }
+    }
+
+    req.user = applyTenantContextToUser(
+      redactUser(user),
+      tenantContext,
+    ) as AuthenticatedRequest["user"];
+    req.session = session as unknown as AuthenticatedRequest["session"];
+    req.memberships = tenantContext.memberships;
+    req.activeCompany = tenantContext.activeCompany;
+    req.activeMembership = tenantContext.activeMembership;
+  } catch {
+    // Silently ignore auth errors — public access still proceeds
+  }
+  next();
+}
+
 export function apiError(res: Response, status: number, error: string, code?: string): void {
   res.status(status).json({ error, code: code || "ERROR" });
 }

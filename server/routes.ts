@@ -18,7 +18,7 @@ import { digApi, DigApiError } from "./integrations/dig-etl";
 import { generateInvoicePdf } from "./invoices/generator";
 import { createAndUploadPlaceholderPDF } from "./pdf-generator";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateResetToken, hashResetToken, getResetTokenExpiry, generateSessionToken, getSessionExpiry, isExpired, hashSessionToken } from "./auth/password";
-import { requireAuth, requireAdmin, redactUser, redactUsers, isAdminUser as isAdminUserMiddleware, apiError, type AuthenticatedRequest } from "./middleware";
+import { requireAuth, requireAdmin, optionalAuth, redactUser, redactUsers, isAdminUser as isAdminUserMiddleware, apiError, type AuthenticatedRequest } from "./middleware";
 import { getPortalFeedData } from "./portal-feed";
 import { applyTenantContextToUser, resolveTenantContext } from "./tenant-context";
 
@@ -5950,7 +5950,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     // always scoped to the authenticated user's company via req.user.companyId
   });
 
-  app.post("/api/ai/query", requireAuth, async (req: AuthenticatedRequest, res) => {
+  app.post("/api/ai/query", optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const parsed = aiQuerySchema.safeParse(req.body);
       if (!parsed.success) {
@@ -6199,8 +6199,6 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       if (!thread.title) {
         const title = message.length > 60 ? message.slice(0, 57) + "…" : message;
         await storage.updateRaThread(threadId, { title });
-      } else {
-        await storage.updateRaThread(threadId, {});
       }
 
       // Switch to SSE
