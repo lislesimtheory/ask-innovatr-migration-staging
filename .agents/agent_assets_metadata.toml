@@ -6,3 +6,9 @@ id = "RTwvQceqIR9m5xFZZchLc"
 uri = "file://innovatr-backend-reference.md"
 type = "text"
 title = "Innovatr — Full Backend Reference"
+
+[[outputs]]
+id = "uFaMgMNVGjkB-WFrYb7X2"
+uri = "file://exports/innovatr-research-assistant-architecture.md"
+type = "text"
+title = "Research Assistant Architecture — Innovatr"

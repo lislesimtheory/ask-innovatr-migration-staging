@@ -111,7 +111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const isAdmin = dbUser.role === "ADMIN" ||
       dbUser.email === "hannah@innovatr.co.za" ||
       dbUser.email === "richard@innovatr.co.za" ||
-      dbUser.email === "alroy@innovatr.co.za";
+      dbUser.email === "alroy@innovatr.co.za" ||
+      dbUser.email === "lisle@simulationtheory.co.za";
 
     const tierMap: Record<string, UserTier> = {
       STARTER: "starter",
