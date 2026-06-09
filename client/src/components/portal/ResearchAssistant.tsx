@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   MessageSquare, Send, Plus, Trash2, ChevronRight,
   BookOpen, FlaskConical, Layers, ExternalLink, RotateCcw,
-  Brain, AlertTriangle, Lock,
+  Brain, AlertTriangle, Lock, FileText,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -91,7 +91,7 @@ function SourceToggle({ value, onChange }: { value: Source; onChange: (v: Source
         <button
           key={opt.value}
           onClick={() => onChange(opt.value)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
           style={
             value === opt.value
               ? { background: VIO, color: "#fff" }
@@ -611,26 +611,26 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
       <div className="flex-1 min-w-0 flex flex-col portal-card overflow-hidden" style={{ minHeight: 560 }}>
 
         {/* Header */}
-        <div className="px-5 py-4 flex items-center justify-between gap-3 flex-wrap flex-shrink-0"
+        <div className="px-5 py-4 flex items-center justify-between gap-3 flex-shrink-0"
           style={{ borderBottom: `1px solid ${N200}` }}>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{ background: CORAL }}>
               <Brain className="w-5 h-5 text-white" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
-              <div className="text-xs" style={{ color: N500 }}>
-                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined sources" : source === "research" ? "My studies only" : "Reports library only"}
+              <div className="text-xs truncate" style={{ color: N500 }}>
+                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined" : source === "research" ? "My studies" : "Reports library"}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             <SourceToggle value={source} onChange={setSource} />
             {isStreaming && (
               <button
                 onClick={() => { abortRef.current?.abort(); setIsStreaming(false); }}
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg"
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
                 style={{ background: "#FFF0EE", color: CORAL, border: `1px solid ${CORAL}30` }}
                 data-testid="ra-stop"
               >
@@ -667,7 +667,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
 
           {/* Empty / starter state */}
           {showStarters && messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full min-h-[300px] gap-6">
+            <div className="flex flex-col items-center justify-center h-full min-h-[300px] gap-5">
               <div className="text-center">
                 <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3"
                   style={{ background: `${CORAL}15` }}>
@@ -675,16 +675,53 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
                 </div>
                 <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>Research Assistant</div>
                 <p className="text-xs max-w-xs text-center" style={{ color: N500 }}>
-                  Ask me anything about your studies and research results.
-                  {studies.length > 0 ? ` I have access to your ${studies.length} ${studies.length === 1 ? "study" : "studies"} and the Innovatr reports library.` : " Start by launching a brief in the Test phase."}
+                  Ask me anything about your research. I'll search across the sources below.
                 </p>
               </div>
+
+              {/* Sources in context */}
+              {source !== "trends" && contextCount > 0 && (
+                <div className="w-full max-w-lg rounded-xl p-3" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
+                  <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
+                    Sources in context
+                  </div>
+                  <div className="space-y-1.5">
+                    {studies.map(s => (
+                      <div key={s.id} className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FlaskConical className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
+                          <span className="text-xs truncate" style={{ color: VDK }}>{s.title}</span>
+                        </div>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
+                          style={{ background: `${CORAL}15`, color: CORAL }}
+                        >
+                          {s.status}
+                        </span>
+                      </div>
+                    ))}
+                    {clientReports.map(r => (
+                      <div key={r.id} className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
+                        <span className="text-xs truncate" style={{ color: VDK }}>{r.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {source !== "trends" && contextCount === 0 && (
+                <div className="w-full max-w-lg rounded-xl p-3 text-center" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
+                  <p className="text-xs" style={{ color: N500 }}>No studies or reports yet — launch a brief in the Test phase to get started.</p>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg">
                 {STARTER_QUESTIONS.map((q, i) => (
                   <button
                     key={i}
                     onClick={() => void handleSend(q)}
-                    className="text-left px-4 py-3 rounded-xl text-xs font-medium transition-all"
+                    className="text-left px-4 py-3 rounded-xl text-xs font-medium transition-colors"
                     style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
                     data-testid={`ra-starter-${i}`}
                   >
