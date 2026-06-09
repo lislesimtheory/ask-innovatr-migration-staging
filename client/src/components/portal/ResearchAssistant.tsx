@@ -83,31 +83,47 @@ const STARTER_QUESTIONS = [
 const SOURCE_OPTIONS: { value: Source; label: string; icon: React.ReactNode }[] = [
   { value: "combined", label: "Combined", icon: <Layers className="w-3 h-3" /> },
   { value: "research", label: "My Studies", icon: <FlaskConical className="w-3 h-3" /> },
-  { value: "trends", label: "Reports Library", icon: <BookOpen className="w-3 h-3" /> },
+  { value: "trends", label: "Library", icon: <BookOpen className="w-3 h-3" /> },
 ];
 
-function SourceToggle({ value, onChange }: { value: Source; onChange: (v: Source) => void }) {
+function SourceToggle({
+  value,
+  onChange,
+  counts,
+}: {
+  value: Source;
+  onChange: (v: Source) => void;
+  counts: Record<Source, number>;
+}) {
   return (
     <div
       className="flex items-center gap-1 p-1 rounded-lg"
       style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}
     >
-      {SOURCE_OPTIONS.map(opt => (
-        <button
-          key={opt.value}
-          onClick={() => onChange(opt.value)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
-          style={
-            value === opt.value
-              ? { background: VIO, color: "#fff" }
-              : { background: "transparent", color: N500 }
-          }
-          data-testid={`ra-source-${opt.value}`}
-        >
-          {opt.icon}
-          {opt.label}
-        </button>
-      ))}
+      {SOURCE_OPTIONS.map(opt => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            onClick={() => onChange(opt.value)}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
+            style={active ? { background: VIO, color: "#fff" } : { background: "transparent", color: N500 }}
+            data-testid={`ra-source-${opt.value}`}
+          >
+            {opt.icon}
+            {opt.label}
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+              style={{
+                background: active ? "rgba(255,255,255,0.25)" : `${VIO}18`,
+                color: active ? "#fff" : VIO,
+              }}
+            >
+              {counts[opt.value]}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -258,13 +274,24 @@ function ThreadList({
   onSelect,
   onNew,
   onDelete,
+  source,
+  studies,
+  clientReports,
+  trendReports,
 }: {
   threads: RaThread[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  source: Source;
+  studies: { id: string; title: string; status: string }[];
+  clientReports: { id: string; title: string }[];
+  trendReports: { id: string; title: string }[];
 }) {
+  const showStudies   = source !== "trends" && (studies.length > 0 || clientReports.length > 0);
+  const showLibrary   = source !== "research" && trendReports.length > 0;
+
   return (
     <div className="w-60 flex-shrink-0 flex flex-col gap-3">
       <button
@@ -276,7 +303,7 @@ function ThreadList({
         <Plus className="w-4 h-4" />
         New conversation
       </button>
-      <div className="space-y-1 overflow-y-auto" style={{ maxHeight: 480 }}>
+      <div className="space-y-1 overflow-y-auto" style={{ maxHeight: 220 }}>
         {threads.length === 0 && (
           <p className="text-xs text-center py-4" style={{ color: N500 }}>
             No conversations yet
@@ -310,6 +337,54 @@ function ThreadList({
           </div>
         ))}
       </div>
+
+      {/* Sources panel */}
+      {(showStudies || showLibrary) && (
+        <div className="rounded-xl p-3 flex flex-col gap-2" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
+          <div className="text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>
+            Sources
+          </div>
+
+          {showStudies && (
+            <div className="flex flex-col gap-1.5">
+              {studies.map(s => (
+                <div key={s.id} className="flex items-start gap-1.5 min-w-0">
+                  <FlaskConical className="w-3 h-3 flex-shrink-0 mt-0.5" style={{ color: CORAL }} />
+                  <div className="min-w-0">
+                    <div className="text-[11px] leading-tight truncate font-medium" style={{ color: VDK }}>{s.title}</div>
+                    <div className="text-[10px]" style={{ color: N500 }}>{s.status}</div>
+                  </div>
+                </div>
+              ))}
+              {clientReports.map(r => (
+                <div key={r.id} className="flex items-center gap-1.5 min-w-0">
+                  <FileText className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
+                  <span className="text-[11px] truncate font-medium" style={{ color: VDK }}>{r.title}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {showLibrary && (
+            <div className="flex items-center gap-1.5">
+              <BookOpen className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
+              <span className="text-[11px] font-medium" style={{ color: VDK }}>Innovatr reports library</span>
+              <span
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0 ml-auto"
+                style={{ background: `${VIO}15`, color: VIO }}
+              >
+                {trendReports.length}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {source !== "trends" && studies.length === 0 && clientReports.length === 0 && (
+        <div className="rounded-xl p-3 text-center" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
+          <p className="text-[10px]" style={{ color: N500 }}>No private studies yet — launch a brief in Test to get started.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -618,6 +693,10 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
         onSelect={handleSelectThread}
         onNew={handleNewThread}
         onDelete={handleDeleteThread}
+        source={source}
+        studies={studies}
+        clientReports={clientReports}
+        trendReports={trendReports}
       />
 
       {/* Chat panel */}
@@ -639,7 +718,15 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
             </div>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <SourceToggle value={source} onChange={setSource} />
+            <SourceToggle
+              value={source}
+              onChange={setSource}
+              counts={{
+                combined: privateCount + trendReports.length,
+                research: privateCount,
+                trends: trendReports.length,
+              }}
+            />
             {isStreaming && (
               <button
                 onClick={() => { abortRef.current?.abort(); setIsStreaming(false); }}
