@@ -1,1 +1,2 @@
 - [React Query stable defaults](react-query-stable-defaults.md) — inline `= []` in useQuery causes infinite loops when used as useEffect dependency; use module-level constants instead.
+- [RA LLM integration](ra-llm.md) — RA uses real OpenAI GPT-4o-mini; strict per-company data isolation in server/ra-llm.ts; real token tracking via stream_options.include_usage.
