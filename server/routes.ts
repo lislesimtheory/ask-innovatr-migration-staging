@@ -6321,10 +6321,24 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const thread = await storage.getRaThread(threadId);
       if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
 
+      // ── Validate OPENAI_API_KEY before committing to SSE ──
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(500).json({
+          error: "Research Assistant is not configured. Please contact your administrator.",
+          code: "RA_NOT_CONFIGURED",
+        });
+      }
+
       // ── Check RA enabled + budget before switching to SSE ──
-      const raSet = await storage.getRaSettings(companyId ?? null);
+      // Run reset check first so a company whose period expired is not incorrectly blocked.
+      let raSet = await storage.getRaSettings(companyId ?? null);
       if (raSet && !raSet.isEnabled) {
         return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
+      }
+      if (companyId && raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
+        // Period has expired — reset now so the budget check below uses fresh counts
+        const resetSettings = await storage.incrementRaTokens(companyId, 0).catch(() => null);
+        if (resetSettings) raSet = resetSettings;
       }
       if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
         return res.status(429).json({ error: "Monthly token budget reached. Please contact your account manager.", code: "RA_LIMIT_REACHED" });
