@@ -108,16 +108,16 @@ export default function ExplorePage() {
               Use Explore for category context, market signals, and lightweight sandbox checks before choosing what to test.
             </p>
           </div>
-          <AIChatWidget
-            title="Explore AI"
-            subtitle="Pulls from the Explore trend library"
-            prompts={["What's the biggest trend in my category?", "Which signals have commercial potential?"]}
-            placeholder="Ask about market trends…"
-            accentColor={VIO}
-            responses={AI_EXPLORE_RESPONSES}
-            testIdPrefix="explore-ai"
-          />
         </div>
+        <AIChatWidget
+          title="Explore AI"
+          subtitle="Ask about market trends and signals"
+          prompts={["What's the biggest trend in my category?", "Which signals have commercial potential?"]}
+          placeholder="Ask about market trends…"
+          accentColor={VIO}
+          responses={AI_EXPLORE_RESPONSES}
+          testIdPrefix="explore-ai"
+        />
 
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={EXPLORE_TABS} accentColor={CORAL}>
         {/* Body */}

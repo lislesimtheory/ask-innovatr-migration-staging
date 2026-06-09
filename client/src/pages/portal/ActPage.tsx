@@ -245,16 +245,16 @@ export default function ActPage() {
                   Use Act after evidence exists, when you need gaps, recommendations, and planning prompts for the next move.
                 </p>
               </div>
-              <AIChatWidget
-                title="Act AI"
-                subtitle="Asks about your gaps and next steps"
-                prompts={["What should I prioritise next?", "Which gap is most urgent to close?"]}
-                placeholder="Ask about your next move…"
-                accentColor={CORAL}
-                responses={AI_ACT_RESPONSES}
-                testIdPrefix="act-ai"
-              />
             </div>
+            <AIChatWidget
+              title="Act AI"
+              subtitle="Ask about your gaps and next steps"
+              prompts={["What should I prioritise next?", "Which gap is most urgent to close?"]}
+              placeholder="Ask about your next move…"
+              accentColor={CORAL}
+              responses={AI_ACT_RESPONSES}
+              testIdPrefix="act-ai"
+            />
 
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
 

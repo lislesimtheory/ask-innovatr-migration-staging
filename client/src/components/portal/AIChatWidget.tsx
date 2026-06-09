@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Sparkles, Send, X } from "lucide-react";
+import { Sparkles, Send, X, Brain } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const VDK    = "#1E1B3A";
 const N200   = "#EBEBEB";
@@ -66,14 +67,17 @@ export function AIChatWidget({
   testIdPrefix = "ai-widget",
   defaultSource = "trends",
 }: AIChatWidgetProps) {
+  const isMobile = useIsMobile();
+  const fabBottom   = isMobile ? 72 : 28;
+  const panelBottom = isMobile ? 136 : 92;
+
   const [open, setOpen]         = useState(false);
   const [input, setInput]       = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isPending, setIsPending] = useState(false);
-  const [panelPos, setPanelPos] = useState({ top: 0, right: 0 });
 
-  const buttonRef      = useRef<HTMLButtonElement>(null);
   const panelRef       = useRef<HTMLDivElement>(null);
+  const fabRef         = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortRef       = useRef<AbortController | null>(null);
 
@@ -89,7 +93,7 @@ export function AIChatWidget({
     function handleClick(e: MouseEvent) {
       if (
         panelRef.current && !panelRef.current.contains(e.target as Node) &&
-        buttonRef.current && !buttonRef.current.contains(e.target as Node)
+        fabRef.current && !fabRef.current.contains(e.target as Node)
       ) {
         setOpen(false);
       }
@@ -97,17 +101,6 @@ export function AIChatWidget({
     if (open) document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
-
-  const handleOpen = () => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setPanelPos({
-        top: rect.bottom + 8,
-        right: window.innerWidth - rect.right,
-      });
-    }
-    setOpen(o => !o);
-  };
 
   const handleSend = useCallback(async (text?: string) => {
     const q = (text ?? input).trim();
@@ -206,29 +199,46 @@ export function AIChatWidget({
   }, [input, isPending, defaultSource]);
 
   return (
-    <div className="flex-shrink-0">
+    <>
+      {/* FAB button — fixed bottom-right */}
       <button
-        ref={buttonRef}
-        onClick={handleOpen}
+        ref={fabRef}
+        onClick={() => setOpen(o => !o)}
         data-testid={`button-${testIdPrefix}-open`}
-        className="portal-glass text-xs font-semibold px-4 py-2.5 text-white flex items-center gap-2 transition-opacity hover:opacity-90"
+        className="fixed z-[9998] flex items-center justify-center transition-transform active:scale-95"
+        style={{
+          bottom: fabBottom,
+          right: 28,
+          width: 52,
+          height: 52,
+          borderRadius: "50%",
+          background: accentColor,
+          boxShadow: "0 4px 20px rgba(0,0,0,0.22), 0 1px 6px rgba(0,0,0,0.12)",
+          border: "none",
+          cursor: "pointer",
+        }}
+        aria-label={`Open ${title}`}
       >
-        <Sparkles className="w-3.5 h-3.5" />
-        Ask AI
+        {open
+          ? <X className="w-5 h-5 text-white" />
+          : <Brain className="w-5 h-5 text-white" />
+        }
       </button>
 
+      {/* Chat panel — fixed above FAB */}
       {open && (
         <div
           ref={panelRef}
           style={{
             position: "fixed",
-            top: panelPos.top,
-            right: panelPos.right,
-            width: 340,
+            bottom: panelBottom,
+            right: 28,
+            width: isMobile ? "calc(100vw - 32px)" : 360,
+            maxHeight: `min(520px, calc(100vh - ${panelBottom + 20}px))`,
             background: "#fff",
             border: `1px solid ${N200}`,
             borderRadius: 16,
-            boxShadow: "0 8px 32px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.08)",
+            boxShadow: "0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08)",
             overflow: "hidden",
             zIndex: 9999,
             display: "flex",
@@ -241,10 +251,10 @@ export function AIChatWidget({
             style={{ background: VDK, borderBottom: `1px solid rgba(255,255,255,0.08)` }}
           >
             <div
-              className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0"
+              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
               style={{ background: accentColor }}
             >
-              <Sparkles className="w-3.5 h-3.5 text-white" />
+              <Brain className="w-4 h-4 text-white" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold text-white leading-tight">{title}</div>
@@ -262,16 +272,16 @@ export function AIChatWidget({
 
           {/* Messages */}
           <div
-            className="overflow-y-auto px-3 py-3 space-y-3"
-            style={{ maxHeight: 320, background: "#FAFAFA" }}
+            className="overflow-y-auto px-3 py-3 space-y-3 flex-1"
+            style={{ background: "#FAFAFA" }}
           >
             {messages.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-6 text-center gap-2">
+              <div className="flex flex-col items-center justify-center py-8 text-center gap-2">
                 <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
+                  className="w-11 h-11 rounded-2xl flex items-center justify-center"
                   style={{ background: `linear-gradient(135deg, ${accentColor}, ${accentColor}99)` }}
                 >
-                  <Sparkles className="w-5 h-5 text-white" />
+                  <Brain className="w-5 h-5 text-white" />
                 </div>
                 <p className="text-xs font-semibold" style={{ color: VDK }}>{title}</p>
                 <p className="text-[11px]" style={{ color: N500 }}>{subtitle}</p>
@@ -367,6 +377,6 @@ export function AIChatWidget({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

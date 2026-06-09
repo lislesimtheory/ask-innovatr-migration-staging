@@ -522,11 +522,16 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); }
   };
 
-  /* ── Study count for context display ── */
+  /* ── Context count: studies (briefs) + delivered client reports ── */
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
     queryKey: ["/api/member/studies"],
     enabled: !!user,
   });
+  const { data: clientReports = [] } = useQuery<{ id: string; title: string }[]>({
+    queryKey: ["/api/member/client-reports"],
+    enabled: !!user,
+  });
+  const contextCount = studies.length + clientReports.length;
 
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
@@ -616,7 +621,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
             <div>
               <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
               <div className="text-xs" style={{ color: N500 }}>
-                {studies.length} {studies.length === 1 ? "study" : "studies"} in context · {source === "combined" ? "Combined sources" : source === "research" ? "My studies only" : "Reports library only"}
+                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined sources" : source === "research" ? "My studies only" : "Reports library only"}
               </div>
             </div>
           </div>
