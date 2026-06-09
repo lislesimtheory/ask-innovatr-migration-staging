@@ -6468,14 +6468,41 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         systemPromptOverride: raSet?.systemPromptOverride,
       });
 
+      // ── Stream prose tokens; hold back potential delimiter characters ────
+      const RA_DELIM = "---RECOMMENDATIONS---";
       let fullAssistantText = "";
+      let streamedUpTo = 0;
+      let delimiterFound = false;
+
       for await (const chunk of textStream) {
         fullAssistantText += chunk;
-        sendEvent({ type: "token", text: chunk });
+
+        if (!delimiterFound) {
+          const delimIdx = fullAssistantText.indexOf(RA_DELIM);
+          if (delimIdx !== -1) {
+            // Delimiter confirmed — emit all prose before it that hasn't been sent yet
+            delimiterFound = true;
+            const toEmit = fullAssistantText.slice(streamedUpTo, delimIdx);
+            if (toEmit) sendEvent({ type: "token", text: toEmit });
+            streamedUpTo = delimIdx;
+          } else {
+            // Not found yet — emit up to the safe boundary (hold back last DELIM.length-1 chars
+            // so a delimiter split across chunks is never partially emitted)
+            const safeEnd = Math.max(streamedUpTo, fullAssistantText.length - (RA_DELIM.length - 1));
+            if (safeEnd > streamedUpTo) {
+              sendEvent({ type: "token", text: fullAssistantText.slice(streamedUpTo, safeEnd) });
+              streamedUpTo = safeEnd;
+            }
+          }
+        }
       }
 
-      // ── Split prose from LLM-generated recommendations ──────────────────
-      const RA_DELIM = "---RECOMMENDATIONS---";
+      // Flush any held-back prose if the delimiter never appeared
+      if (!delimiterFound && streamedUpTo < fullAssistantText.length) {
+        sendEvent({ type: "token", text: fullAssistantText.slice(streamedUpTo) });
+      }
+
+      // ── Parse prose vs LLM recommendations ──────────────────────────────
       const delimIdx = fullAssistantText.indexOf(RA_DELIM);
       let proseText = fullAssistantText;
       let llmRecommendations: string[] = [];
