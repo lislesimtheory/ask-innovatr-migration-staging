@@ -33,6 +33,11 @@ interface RaThread {
   updatedAt: string;
 }
 
+/* Stable empty-array constants — prevents useEffect re-fire on every render
+   when a query's data is still undefined (inline [] creates a new ref each time) */
+const EMPTY_THREADS: RaThread[] = [];
+const EMPTY_MESSAGES: RaMessage[] = [];
+
 interface RaMessage {
   id: string;
   threadId: string;
@@ -332,12 +337,12 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   });
 
   /* ── Queries ── */
-  const { data: threads = [], isLoading: threadsLoading } = useQuery<RaThread[]>({
+  const { data: threads = EMPTY_THREADS, isLoading: threadsLoading } = useQuery<RaThread[]>({
     queryKey: ["/api/ai/ra/threads"],
     enabled: !!user,
   });
 
-  const { data: savedMessages = [] } = useQuery<RaMessage[]>({
+  const { data: savedMessages = EMPTY_MESSAGES } = useQuery<RaMessage[]>({
     queryKey: ["/api/ai/ra/threads", activeThreadId, "messages"],
     queryFn: async () => {
       if (!activeThreadId) return [];
@@ -522,7 +527,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); }
   };
 
-  /* ── Context count: studies (briefs) + delivered client reports ── */
+  /* ── Context count: studies + client reports + reports library ── */
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
     queryKey: ["/api/member/studies"],
     enabled: !!user,
@@ -531,7 +536,15 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
     queryKey: ["/api/member/client-reports"],
     enabled: !!user,
   });
-  const contextCount = studies.length + clientReports.length;
+  const { data: trendReports = [] } = useQuery<{ id: string; title: string }[]>({
+    queryKey: ["/api/reports"],
+    enabled: !!user,
+  });
+  const privateCount = studies.length + clientReports.length;
+  const contextCount =
+    source === "research" ? privateCount
+    : source === "trends"  ? trendReports.length
+    : privateCount + trendReports.length; // combined
 
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
@@ -680,13 +693,14 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               </div>
 
               {/* Sources in context */}
-              {source !== "trends" && contextCount > 0 && (
+              {contextCount > 0 && (
                 <div className="w-full max-w-lg rounded-xl p-3" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
                   <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
                     Sources in context
                   </div>
                   <div className="space-y-1.5">
-                    {studies.map(s => (
+                    {/* Private: studies */}
+                    {source !== "trends" && studies.map(s => (
                       <div key={s.id} className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <FlaskConical className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
@@ -700,17 +714,33 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
                         </span>
                       </div>
                     ))}
-                    {clientReports.map(r => (
+                    {/* Private: client reports */}
+                    {source !== "trends" && clientReports.map(r => (
                       <div key={r.id} className="flex items-center gap-2 min-w-0">
                         <FileText className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
                         <span className="text-xs truncate" style={{ color: VDK }}>{r.title}</span>
                       </div>
                     ))}
+                    {/* Reports library row */}
+                    {source !== "research" && trendReports.length > 0 && (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <BookOpen className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
+                        <span className="text-xs" style={{ color: VDK }}>
+                          Innovatr reports library
+                        </span>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
+                          style={{ background: `${VIO}15`, color: VIO }}
+                        >
+                          {trendReports.length} reports
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
-              {source !== "trends" && contextCount === 0 && (
+              {contextCount === 0 && source === "research" && (
                 <div className="w-full max-w-lg rounded-xl p-3 text-center" style={{ background: "#F9F9F9", border: `1px solid ${N200}` }}>
                   <p className="text-xs" style={{ color: N500 }}>No studies or reports yet — launch a brief in the Test phase to get started.</p>
                 </div>

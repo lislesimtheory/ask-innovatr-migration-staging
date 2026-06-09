@@ -1,0 +1,1 @@
+- [React Query stable defaults](react-query-stable-defaults.md) — inline `= []` in useQuery causes infinite loops when used as useEffect dependency; use module-level constants instead.
