@@ -1,6 +1,5 @@
 import { useState, useMemo, lazy, Suspense } from "react";
 import { useLocation } from "wouter";
-import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Sparkles,
@@ -616,19 +615,6 @@ export default function TestPage() {
             )}
           </div>
 
-          {/* Right: AI Panel — hidden on mobile */}
-          {!isMobile && (
-          <div className="portal-ai-rail">
-            <div className="flex-1 overflow-hidden">
-              <AIQueryPanel
-                accentColor={TEST_COLOR}
-                label="Research AI"
-                suggestedPrompts={AI_PROMPTS}
-                defaultSource="research"
-              />
-            </div>
-          </div>
-          )}
         </div>
         </PortalTabs>
       </div>

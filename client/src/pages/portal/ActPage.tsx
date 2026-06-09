@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AIChatWidget } from "@/components/portal/AIChatWidget";
-import AIQueryPanel from "@/components/portal/AIQueryPanel";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -710,21 +709,6 @@ export default function ActPage() {
             )}
 
               </div>
-              {!isMobile && activeTab === "gaps" && (
-                <div className="portal-ai-rail">
-                  <AIQueryPanel
-                    accentColor={ACT_COLOR}
-                    label="Act AI"
-                    suggestedPrompts={[
-                      "What's the biggest strategic gap in my category?",
-                      "Which pillar should I address first?",
-                      "How do I close the commitment gap?",
-                      "Find trends on indulgence and snacking",
-                    ]}
-                    defaultSource="combined"
-                  />
-                </div>
-              )}
             </div>
             </PortalTabs>
       </div>

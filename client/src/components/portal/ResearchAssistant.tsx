@@ -293,7 +293,7 @@ function ThreadList({
               className="flex-1 text-xs font-medium truncate"
               style={{ color: activeId === t.id ? VIO : VDK }}
             >
-              {t.title ?? "New conversation"}
+              {t.title ?? `Chat · ${new Date(t.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}`}
             </span>
             <button
               onClick={e => { e.stopPropagation(); onDelete(t.id); }}
