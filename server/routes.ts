@@ -6370,7 +6370,6 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
       const {
         extractFindings,
-        buildRecommendations,
         buildCitations,
         fetchAndSummarizeCsv,
       } = await import("./ai-query-handler");
@@ -6475,15 +6474,33 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         sendEvent({ type: "token", text: chunk });
       }
 
+      // ── Split prose from LLM-generated recommendations ──────────────────
+      const RA_DELIM = "---RECOMMENDATIONS---";
+      const delimIdx = fullAssistantText.indexOf(RA_DELIM);
+      let proseText = fullAssistantText;
+      let llmRecommendations: string[] = [];
+      if (delimIdx !== -1) {
+        proseText = fullAssistantText.slice(0, delimIdx).trimEnd();
+        const recsRaw = fullAssistantText.slice(delimIdx + RA_DELIM.length).trim();
+        try {
+          const parsed = JSON.parse(recsRaw);
+          if (Array.isArray(parsed)) {
+            llmRecommendations = parsed
+              .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+              .slice(0, 4);
+          }
+        } catch { /* fall back to empty array — no crash */ }
+      }
+
       // Build structured sidebar data from assembled sources
       const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
-      const recommendations = buildRecommendations(message, trendResults, studies, clientReportContext, csvDataContext);
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
-      const meta = { findings, citations, recommendations, reportsAnalysed };
+      const meta = { findings, citations, recommendations: llmRecommendations, reportsAnalysed };
 
-      sendEvent({ type: "meta", summaryFinal: fullAssistantText, ...meta });
+      // summaryFinal uses prose-only text — corrects the client display (overrides any streamed delimiter/JSON)
+      sendEvent({ type: "meta", summaryFinal: proseText, ...meta });
       sendEvent({ type: "done" });
       res.end();
 
@@ -6519,11 +6536,11 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         }
       }
 
-      // Persist assistant reply after streaming
+      // Persist assistant reply after streaming — prose only (no delimiter/JSON)
       await storage.createRaMessage({
         threadId,
         role: "assistant",
-        content: fullAssistantText,
+        content: proseText,
         meta: JSON.stringify(meta),
         tokenCount,
       });

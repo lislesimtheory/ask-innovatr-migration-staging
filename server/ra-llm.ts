@@ -67,7 +67,11 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
 
   const format = `
 
-RESPONSE FORMAT: Write in flowing prose — no bullet lists, no numbered lists, no headers. Aim for 3–5 coherent paragraphs. Be specific: reference actual report titles, study names, or data points from the provided context. Be direct and commercially sharp. Do not pad with generic statements about "the importance of research". End with a clear implication or recommended next action.`;
+RESPONSE FORMAT:
+1. Write in flowing prose — no bullet lists, no numbered lists, no headers. Aim for 3–5 coherent paragraphs. Be specific: reference actual report titles, study names, concept scores, or consumer verbatims from the provided context. Be direct and commercially sharp. Do not pad with generic statements about "the importance of research".
+2. After your prose, on a new line write exactly: ---RECOMMENDATIONS---
+3. On the next line write a JSON array of 2–4 concise, specific, actionable recommendation strings. Each recommendation must reference actual data from the provided context — specific report titles, concept names, scores, or verbatims. Do NOT write generic advice. Example format: ["Your 'Concept A' scored 71% INTEREST — build Q3 messaging around it before exploring variants.", "The 'Banking Monogamy' report's switching trigger data maps directly to your onboarding copy gap."]
+4. Write nothing after the JSON array.`;
 
   return `${baseRole}${isolationRule}${sourceContext}${dataState}${format}`;
 }
@@ -163,7 +167,7 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     ],
     stream: true,
     stream_options: { include_usage: true },
-    max_tokens: 1200,
+    max_tokens: 1500,
     temperature: 0.7,
   });
 
