@@ -6355,33 +6355,31 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       };
 
       const {
-        buildSummary,
         extractFindings,
         buildRecommendations,
         buildCitations,
         fetchAndSummarizeCsv,
       } = await import("./ai-query-handler");
       const { searchPDFs } = await import("./pdf-library");
+      const { streamRaResponse } = await import("./ra-llm");
 
-      // Load prior conversation for context (last 10 messages)
+      // Load prior conversation — structured for LLM history, plain string for PDF search
       const priorMessages = await storage.getRaMessagesByThread(threadId);
-      const historyContext = priorMessages.slice(-10)
-        .map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
-        .join("\n");
-
-      // Compose query with conversation history for better relevance
-      const enrichedQuery = historyContext
-        ? `${historyContext}\nUser: ${message}`
+      const conversationHistory = priorMessages.slice(-10).map(m => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      }));
+      const enrichedQuery = conversationHistory.length > 0
+        ? conversationHistory.map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`).join("\n") + `\nUser: ${message}`
         : message;
 
-      const [studiesRaw, company, defaultTemplate] = await Promise.all([
+      const [studiesRaw, company] = await Promise.all([
         (companyId && (sources === "research" || sources === "combined"))
           ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
         companyId
           ? storage.getCompany(companyId).catch(() => null)
           : Promise.resolve(null),
-        storage.getRaPromptTemplate("default").catch(() => null),
       ]);
 
       const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
@@ -6392,25 +6390,13 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         scores: (s as any).scores,
       }));
 
-      // Adaptive system prompt selection: override → tier template → default
-      const tierKey = studies.length === 0 ? "no_reports" : studies.length <= 3 ? "few_reports" : "good_data";
-      let systemPromptPrefix: string;
-      if (raSet?.systemPromptOverride) {
-        systemPromptPrefix = raSet.systemPromptOverride;
-      } else {
-        const tierTemplate = await storage.getRaPromptTemplate(tierKey).catch(() => null);
-        systemPromptPrefix = tierTemplate?.body
-          ?? DEFAULT_PROMPT_TEMPLATES[tierKey]
-          ?? defaultTemplate?.body
-          ?? DEFAULT_PROMPT_TEMPLATES["default"];
-      }
-
       let allowedIndustries: string[] | null = null;
       try {
         const { resolveIndustryGroups } = await import("./pdf-library");
         allowedIndustries = resolveIndustryGroups(company?.industry ?? null);
       } catch { /* no restriction */ }
 
+      // Kick off trend PDFs and company data fetches in parallel
       const pdfSearchPromise: Promise<SearchResult[]> =
         (sources === "trends" || sources === "combined")
           ? searchPDFs(enrichedQuery, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
@@ -6449,41 +6435,55 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
             })()
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
-      // Stream early tokens from PDF results
-      const trendResults = await pdfSearchPromise;
-      const earlySummary = buildSummary(message, trendResults, studies, sources, [], []);
-      for (const chunk of earlySummary.split(/(\s+)/)) {
-        if (!chunk) continue;
+      // Await ALL data before calling LLM — eliminates contradictory partial responses
+      const [trendResults, { clientReportContext, csvDataContext }] = await Promise.all([
+        pdfSearchPromise,
+        clientDataPromise,
+      ]);
+
+      // Stream real LLM response — context is strictly isolated per companyId
+      const { textStream, getUsage } = await streamRaResponse({
+        query: message,
+        sources,
+        companyId,
+        companyName: company?.name,
+        studies,
+        clientReportContext,
+        csvDataContext,
+        trendResults,
+        conversationHistory,
+        systemPromptOverride: raSet?.systemPromptOverride,
+      });
+
+      let fullAssistantText = "";
+      for await (const chunk of textStream) {
+        fullAssistantText += chunk;
         sendEvent({ type: "token", text: chunk });
-        await new Promise(r => setImmediate(r));
       }
 
-      // Wait for client data then send structured meta
-      const { clientReportContext, csvDataContext } = await clientDataPromise;
+      // Build structured sidebar data from assembled sources
       const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
       const recommendations = buildRecommendations(message, trendResults, studies, clientReportContext, csvDataContext);
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
-      const rawSummary = buildSummary(message, trendResults, studies, sources, clientReportContext, csvDataContext);
-      // Apply adaptive system prompt prefix to the final response
-      const finalSummary = systemPromptPrefix ? `${systemPromptPrefix}\n\n${rawSummary}` : rawSummary;
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
       const meta = { findings, citations, recommendations, reportsAnalysed };
 
-      sendEvent({ type: "meta", summaryFinal: finalSummary, ...meta });
+      sendEvent({ type: "meta", summaryFinal: fullAssistantText, ...meta });
       sendEvent({ type: "done" });
       res.end();
 
-      // ── Token tracking + budget alert ──────────────────────
-      const tokenEstimate = Math.round(
-        (message.split(/\s+/).length + finalSummary.split(/\s+/).length) * 1.3
-      );
+      // ── Token tracking — use real OpenAI token counts ───────
+      const usageData = getUsage();
+      const tokenCount = usageData?.totalTokens
+        ?? Math.round((message.split(/\s+/).length + fullAssistantText.split(/\s+/).length) * 1.3);
+
       if (companyId) {
         try {
           const prevPct = raSet
             ? Math.round((raSet.tokensUsed / raSet.monthlyTokenBudget) * 100)
             : 0;
-          const updated = await storage.incrementRaTokens(companyId, tokenEstimate);
+          const updated = await storage.incrementRaTokens(companyId, tokenCount);
           if (updated) {
             const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
             if (newPct >= 80 && prevPct < 80) {
@@ -6509,9 +6509,9 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       await storage.createRaMessage({
         threadId,
         role: "assistant",
-        content: finalSummary,
+        content: fullAssistantText,
         meta: JSON.stringify(meta),
-        tokenCount: tokenEstimate,
+        tokenCount,
       });
 
     } catch (err: any) {
