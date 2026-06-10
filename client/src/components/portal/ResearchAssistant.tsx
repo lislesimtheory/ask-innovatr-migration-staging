@@ -166,6 +166,61 @@ function CitationCard({ c }: { c: AIMeta["citations"][0] }) {
   );
 }
 
+/* ── Thinking indicator (shown before first token arrives) ─── */
+const THINKING_PHASES = [
+  "Scanning the trend library…",
+  "Reading your research…",
+  "Connecting the dots…",
+  "Synthesising insights…",
+  "Almost there…",
+];
+
+function ThinkingIndicator() {
+  const [phaseIdx, setPhaseIdx] = useState(0);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setVisible(false);
+      setTimeout(() => {
+        setPhaseIdx(i => (i + 1) % THINKING_PHASES.length);
+        setVisible(true);
+      }, 250);
+    }, 1800);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-3 py-1">
+      {/* Bouncing dots */}
+      <div className="flex items-center gap-1.5">
+        {[0, 1, 2].map(i => (
+          <span
+            key={i}
+            className="inline-block w-2 h-2 rounded-full animate-bounce"
+            style={{
+              background: i === 0 ? CORAL : i === 1 ? VIO : CORAL,
+              opacity: i === 1 ? 0.7 : 1,
+              animationDelay: `${i * 160}ms`,
+              animationDuration: "900ms",
+            }}
+          />
+        ))}
+      </div>
+      {/* Cycling phase text */}
+      <span
+        className="text-xs font-medium transition-opacity duration-200"
+        style={{
+          color: N400,
+          opacity: visible ? 1 : 0,
+        }}
+      >
+        {THINKING_PHASES[phaseIdx]}
+      </span>
+    </div>
+  );
+}
+
 /* ── Message bubble ─────────────────────────────────────────── */
 function MessageBubble({ msg }: { msg: StreamMessage }) {
   if (msg.role === "user") {
@@ -182,10 +237,12 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
     );
   }
 
+  const isThinking = msg.streaming && !msg.content;
+
   return (
     <div className="flex items-start gap-3 max-w-[90%]">
       <div
-        className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+        className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 transition-all${msg.streaming ? " animate-pulse" : ""}`}
         style={{ background: CORAL }}
       >
         <Brain className="w-4 h-4 text-white" />
@@ -196,9 +253,11 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
           style={{ background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }}
           data-testid="ra-assistant-message"
         >
-          {msg.streaming ? (
+          {isThinking ? (
+            <ThinkingIndicator />
+          ) : msg.streaming ? (
             <span className="flex items-center gap-2">
-              {msg.content || ""}
+              {msg.content}
               <span
                 className="inline-block w-2 h-4 rounded-sm animate-pulse"
                 style={{ background: CORAL }}
