@@ -6135,6 +6135,13 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     try {
       const userId = req.user!.id;
       const companyId = req.user!.companyId ?? null;
+
+      // Block thread creation when RA is disabled for this company
+      const raSet = await storage.getRaSettings(companyId);
+      if (raSet && raSet.isEnabled === false) {
+        return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
+      }
+
       const { sources, title } = req.body;
       const thread = await storage.createRaThread({
         userId,

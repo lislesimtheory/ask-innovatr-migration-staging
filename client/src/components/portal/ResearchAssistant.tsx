@@ -467,7 +467,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: raStatus } = useQuery<RaStatus>({
     queryKey: ["/api/member/ra/status"],
     enabled: !!user,
-    staleTime: 30_000,
+    staleTime: 0,
   });
 
   /* ── Queries ── */
@@ -691,9 +691,9 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
           >
             <Brain className="w-8 h-8" style={{ color: CORAL }} />
           </div>
-          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Coming soon</div>
+          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Research Assistant unavailable</div>
           <p className="text-sm leading-relaxed mb-4" style={{ color: N500 }}>
-            The Research Assistant is not yet active for your account. Book a consultation to get set up.
+            The Research Assistant has been disabled for your account. Please contact your account manager to get access.
           </p>
           <a
             href="https://calendly.com/innovatr"
@@ -703,7 +703,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
             style={{ background: CORAL }}
             data-testid="ra-book-consult"
           >
-            Book a consultation
+            Contact us
           </a>
         </div>
       </div>
@@ -929,13 +929,13 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               data-testid="ra-input"
               onFocus={e => (e.target.style.borderColor = CORAL)}
               onBlur={e => (e.target.style.borderColor = N200)}
-              disabled={isStreaming}
+              disabled={isStreaming || raStatus?.isEnabled === false}
             />
             <button
               onClick={() => void handleSend()}
-              disabled={!input.trim() || isStreaming}
+              disabled={!input.trim() || isStreaming || raStatus?.isEnabled === false}
               className="w-12 h-12 rounded-xl flex items-center justify-center text-white flex-shrink-0 transition-opacity"
-              style={{ background: CORAL, opacity: (!input.trim() || isStreaming) ? 0.4 : 1 }}
+              style={{ background: CORAL, opacity: (!input.trim() || isStreaming || raStatus?.isEnabled === false) ? 0.4 : 1 }}
               data-testid="ra-send"
             >
               <Send className="w-5 h-5" />
