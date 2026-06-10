@@ -2452,8 +2452,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRaThreadsByUser(userId: string, companyId: string | null): Promise<RaThread[]> {
+    const companyFilter = companyId === null
+      ? isNull(raThreads.companyId)
+      : eq(raThreads.companyId, companyId);
     return db.select().from(raThreads)
-      .where(and(eq(raThreads.userId, userId), eq(raThreads.companyId, companyId)))
+      .where(and(eq(raThreads.userId, userId), companyFilter))
       .orderBy(desc(raThreads.updatedAt));
   }
 
