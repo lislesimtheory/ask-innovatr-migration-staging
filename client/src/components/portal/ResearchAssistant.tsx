@@ -476,14 +476,14 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
 
   /* ── RA status (enabled + budget) ── */
   const { data: raStatus } = useQuery<RaStatus>({
-    queryKey: ["/api/member/ra/status"],
+    queryKey: ["/api/member/ra/status", user?.companyId],
     enabled: !!user,
     staleTime: 0,
   });
 
   /* ── Queries ── */
   const { data: threads = EMPTY_THREADS, isLoading: threadsLoading } = useQuery<RaThread[]>({
-    queryKey: ["/api/ai/ra/threads"],
+    queryKey: ["/api/ai/ra/threads", user?.companyId],
     enabled: !!user,
   });
 
@@ -674,11 +674,11 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
 
   /* ── Context count: studies + client reports + reports library ── */
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
-    queryKey: ["/api/member/studies"],
+    queryKey: ["/api/member/studies", user?.companyId],
     enabled: !!user,
   });
   const { data: clientReports = [] } = useQuery<{ id: string; title: string }[]>({
-    queryKey: ["/api/member/client-reports"],
+    queryKey: ["/api/member/client-reports", user?.companyId],
     enabled: !!user,
   });
   const { data: trendReports = [] } = useQuery<{ id: string; title: string }[]>({
