@@ -6119,10 +6119,16 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   // Persisted multi-turn AI chat scoped to the Act phase.
 
   // List threads for current user
+  // ── RA helper: session-scoped company ID ─────────────────────
+  // All member RA routes use req.user!.companyId (session company, view-as-
+  // aware) so that the entire RA experience reflects whichever company the
+  // user is currently acting as — their own when logged in normally, or the
+  // viewed company when an admin is in view-as mode.
+
   app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const threads = await storage.getRaThreadsForMember(userId, companyId);
       res.json(threads);
     } catch (err: any) {
@@ -6134,7 +6140,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
 
       // Block thread creation when RA is disabled for this company
       const raSet = await storage.getRaSettings(companyId);
@@ -6159,7 +6165,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
@@ -6175,7 +6181,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.delete("/api/ai/ra/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
@@ -6188,9 +6194,6 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   });
 
   // ── Research Assistant member status ──────────────────
-  // Uses session companyId (view-as-company aware) so admins previewing a
-  // disabled company see the correct locked state. Thread data stays on
-  // ownCompanyId to prevent cross-company leaks.
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const companyId = req.user!.companyId ?? null;
@@ -6349,7 +6352,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? undefined;
+      const companyId = req.user!.companyId ?? undefined;
       const { threadId } = req.params;
       const { message, sources: sourcesParam } = req.body;
 
@@ -6358,7 +6361,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const thread = await storage.getRaThread(threadId);
-      const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
+      const allowed = thread && (companyId != null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
       if (!allowed) return res.status(404).json({ error: "Not found" });
 
       // ── Validate OPENAI_API_KEY before committing to SSE ──
