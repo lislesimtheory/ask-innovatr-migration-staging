@@ -29,6 +29,8 @@ export interface AuthenticatedRequest extends Request {
   memberships?: MembershipWithCompany[];
   activeCompany?: Company | null;
   activeMembership?: MembershipWithCompany | null;
+  /** The user's own company ID from the users table — never affected by view-as-company mode. */
+  ownCompanyId?: string | null;
 }
 
 const ADMIN_EMAILS = ["hannah@innovatr.co.za", "richard@innovatr.co.za", "alroy@innovatr.co.za", "lisle@simulationtheory.co.za"];
@@ -126,6 +128,8 @@ export async function requireAuth(
     req.memberships = tenantContext.memberships;
     req.activeCompany = tenantContext.activeCompany;
     req.activeMembership = tenantContext.activeMembership;
+    // Store the user's real company from the users table — unaffected by view-as-company mode.
+    req.ownCompanyId = user.companyId ?? null;
     next();
   } catch (error: any) {
     console.error("Auth middleware error:", error);
@@ -209,6 +213,7 @@ export async function optionalAuth(
     req.memberships = tenantContext.memberships;
     req.activeCompany = tenantContext.activeCompany;
     req.activeMembership = tenantContext.activeMembership;
+    req.ownCompanyId = user.companyId ?? null;
   } catch {
     // Silently ignore auth errors — public access still proceeds
   }

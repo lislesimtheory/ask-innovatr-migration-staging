@@ -6122,7 +6122,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      const companyId = req.ownCompanyId ?? null;
       const threads = await storage.getRaThreadsByUser(userId, companyId);
       res.json(threads);
     } catch (err: any) {
@@ -6134,7 +6134,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      const companyId = req.ownCompanyId ?? null;
 
       // Block thread creation when RA is disabled for this company
       const raSet = await storage.getRaSettings(companyId);
@@ -6159,7 +6159,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      const companyId = req.ownCompanyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
@@ -6174,7 +6174,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.delete("/api/ai/ra/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      const companyId = req.ownCompanyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
@@ -6188,7 +6188,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   // ── Research Assistant member status ──────────────────
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const companyId = req.user!.companyId ?? null;
+      const companyId = req.ownCompanyId ?? null;
       const settings = await storage.getRaSettings(companyId);
       const isEnabled = settings?.isEnabled ?? true;
       const tokensUsed = settings?.tokensUsed ?? 0;
@@ -6344,7 +6344,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? undefined;
+      const companyId = req.ownCompanyId ?? undefined;
       const { threadId } = req.params;
       const { message, sources: sourcesParam } = req.body;
 
