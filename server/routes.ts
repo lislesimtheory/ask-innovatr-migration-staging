@@ -6286,6 +6286,30 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
+  // Admin: list threads for a company (newest first, max 100)
+  app.get("/api/admin/ra/companies/:companyId/threads", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const threads = await storage.getRaThreadsByCompany(companyId);
+      res.json(threads);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Admin: get messages for any thread (no company scoping needed — admin access)
+  app.get("/api/admin/ra/threads/:threadId/messages", requireAdmin, async (req, res) => {
+    try {
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      if (!thread) return res.status(404).json({ error: "Thread not found" });
+      const messages = await storage.getRaMessagesByThread(threadId);
+      res.json(messages);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Get prompt template by key (with default fallback)
   app.get("/api/admin/ra/prompts/:key", requireAdmin, async (req, res) => {
     try {

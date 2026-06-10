@@ -315,7 +315,8 @@ export interface IStorage {
   upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate>;
   logRaNotification(data: { companyId?: string | null; companyName?: string | null; pctUsed: number; tokensUsed: number; monthlyTokenBudget: number; raTier?: string | null }): Promise<RaNotificationLog>;
   getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
-  getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null }>;
+  getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
+  getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
 
 }
 
@@ -2585,20 +2586,49 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null }> {
+  async getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number }> {
     try {
       const threads = await db.select({ id: raThreads.id })
         .from(raThreads)
         .where(eq(raThreads.companyId, companyId));
-      if (threads.length === 0) return { count: 0, lastAt: null };
+      if (threads.length === 0) return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
       const threadIds = threads.map(t => t.id);
-      const msgs = await db.select({ createdAt: raMessages.createdAt })
+      const msgs = await db.select({
+        createdAt: raMessages.createdAt,
+        role: raMessages.role,
+        tokenCount: raMessages.tokenCount,
+      })
         .from(raMessages)
-        .where(sql`${raMessages.threadId} = ANY(${sql.raw(`ARRAY[${threadIds.map(id => `'${id}'`).join(",")}]::text[]`)})`)
+        .where(inArray(raMessages.threadId, threadIds))
         .orderBy(desc(raMessages.createdAt));
-      return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null };
+      const inputTokens = msgs.filter(m => m.role === "user").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+      const outputTokens = msgs.filter(m => m.role === "assistant").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+      const estimatedSpendUsd = (inputTokens * 0.00000015) + (outputTokens * 0.0000006);
+      return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null, inputTokens, outputTokens, estimatedSpendUsd };
     } catch {
-      return { count: 0, lastAt: null };
+      return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
+    }
+  }
+
+  async getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]> {
+    try {
+      const threads = await db.select().from(raThreads)
+        .where(eq(raThreads.companyId, companyId))
+        .orderBy(desc(raThreads.updatedAt))
+        .limit(100);
+      if (threads.length === 0) return [];
+      const threadIds = threads.map(t => t.id);
+      const counts = await db.select({
+        threadId: raMessages.threadId,
+        count: sql<number>`cast(count(*) as int)`,
+      })
+        .from(raMessages)
+        .where(inArray(raMessages.threadId, threadIds))
+        .groupBy(raMessages.threadId);
+      const countMap = new Map(counts.map(c => [c.threadId, c.count]));
+      return threads.map(t => ({ ...t, messageCount: countMap.get(t.id) ?? 0 }));
+    } catch {
+      return [];
     }
   }
 

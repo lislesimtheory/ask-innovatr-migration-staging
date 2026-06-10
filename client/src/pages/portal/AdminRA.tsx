@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const VDK   = "#1E1B3A";
@@ -75,10 +75,13 @@ function usageBg(pct: number) {
 interface RaMsgStats {
   count: number;
   lastAt: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedSpendUsd: number;
 }
 
-function MsgStatsCell({ companyId, field }: { companyId: string; field: "messages" | "lastActive" }) {
-  const { data, isLoading } = useQuery<RaMsgStats>({
+function useMsgStats(companyId: string) {
+  return useQuery<RaMsgStats>({
     queryKey: ["/api/admin/ra/stats", companyId],
     queryFn: async () => {
       const res = await fetch(`/api/admin/ra/stats/${companyId}`, { credentials: "include" });
@@ -87,6 +90,10 @@ function MsgStatsCell({ companyId, field }: { companyId: string; field: "message
     },
     staleTime: 60_000,
   });
+}
+
+function MsgStatsCell({ companyId, field }: { companyId: string; field: "messages" | "lastActive" | "spend" }) {
+  const { data, isLoading } = useMsgStats(companyId);
 
   if (isLoading) return <span className="text-xs" style={{ color: N400 }}>…</span>;
 
@@ -95,12 +102,218 @@ function MsgStatsCell({ companyId, field }: { companyId: string; field: "message
     return <span className="text-xs font-medium" style={{ color: count > 0 ? VDK : N400 }}>{count.toLocaleString()}</span>;
   }
 
+  if (field === "spend") {
+    const spend = data?.estimatedSpendUsd ?? 0;
+    if (spend === 0) return <span className="text-xs" style={{ color: N400 }}>—</span>;
+    const color = spend > 5 ? CORAL : spend > 1 ? AMBER_DK : SUCCESS;
+    return (
+      <span className="text-xs font-semibold" style={{ color }}>
+        ${spend.toFixed(2)}
+      </span>
+    );
+  }
+
   const raw = data?.lastAt ?? null;
   if (!raw) return <span className="text-xs" style={{ color: N400 }}>—</span>;
   const d = new Date(raw);
   const diffDays = Math.floor((Date.now() - d.getTime()) / 86400000);
   const label = diffDays === 0 ? "Today" : diffDays === 1 ? "Yesterday" : `${diffDays}d ago`;
   return <span className="text-xs" style={{ color: N500 }}>{label}</span>;
+}
+
+/* ── Admin conversation viewer panel ─────────────────────────── */
+interface AdminRaThread {
+  id: string;
+  title: string | null;
+  sources: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
+interface AdminRaMessage {
+  id: string;
+  threadId: string;
+  role: string;
+  content: string;
+  tokenCount: number | null;
+  createdAt: string;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  trends: "Trends",
+  research: "Research",
+  combined: "Combined",
+};
+
+function ConversationPanel({
+  companyId,
+  companyName,
+  onClose,
+}: {
+  companyId: string;
+  companyName: string;
+  onClose: () => void;
+}) {
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+
+  const { data: threads = [], isLoading: threadsLoading } = useQuery<AdminRaThread[]>({
+    queryKey: ["/api/admin/ra/companies", companyId, "threads"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/companies/${companyId}/threads`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const { data: messages = [], isLoading: messagesLoading } = useQuery<AdminRaMessage[]>({
+    queryKey: ["/api/admin/ra/threads", selectedThreadId, "messages"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/threads/${selectedThreadId}/messages`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: !!selectedThreadId,
+    staleTime: 30_000,
+  });
+
+  const selectedThread = threads.find(t => t.id === selectedThreadId) ?? null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      style={{ background: "rgba(0,0,0,0.35)" }}
+    >
+      <div
+        className="ml-auto flex flex-col h-full w-full sm:max-w-[440px]"
+        style={{ background: "#fff", boxShadow: "-4px 0 32px rgba(0,0,0,0.14)" }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 flex-shrink-0" style={{ borderBottom: `1px solid ${N200}` }}>
+          <div className="flex items-center gap-2 min-w-0">
+            {selectedThreadId && (
+              <button
+                onClick={() => setSelectedThreadId(null)}
+                className="flex-shrink-0 p-1 rounded-lg"
+                style={{ color: N400 }}
+                data-testid="ra-conv-back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold truncate" style={{ color: VDK }}>
+                {selectedThreadId
+                  ? (selectedThread?.title ?? "Untitled thread")
+                  : `Conversations — ${companyName}`}
+              </div>
+              {selectedThreadId && selectedThread && (
+                <div className="text-[10px]" style={{ color: N400 }}>
+                  {SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources} · {selectedThread.messageCount} messages
+                </div>
+              )}
+            </div>
+          </div>
+          <button onClick={onClose} data-testid="ra-conv-close" className="flex-shrink-0 ml-2">
+            <X className="w-5 h-5" style={{ color: N400 }} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+          {!selectedThreadId ? (
+            /* Thread list */
+            threadsLoading ? (
+              <div className="p-5 space-y-3">
+                {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-14 w-full" />)}
+              </div>
+            ) : threads.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
+                <MessageSquare className="w-8 h-8" style={{ color: N200 }} />
+                <p className="text-sm" style={{ color: N400 }}>No conversations yet for this company.</p>
+              </div>
+            ) : (
+              <div>
+                {threads.map((thread, i) => {
+                  const dateStr = new Date(thread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  return (
+                    <button
+                      key={thread.id}
+                      className="w-full text-left px-5 py-4 flex items-start gap-3 hover-elevate"
+                      style={{ borderBottom: i < threads.length - 1 ? `1px solid ${N200}` : undefined }}
+                      onClick={() => setSelectedThreadId(thread.id)}
+                      data-testid={`ra-thread-${thread.id}`}
+                    >
+                      <div className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: `${VIO}12` }}>
+                        <MessageSquare className="w-4 h-4" style={{ color: VIO }} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate" style={{ color: VDK }}>
+                          {thread.title ?? "Untitled thread"}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: VIO_LT, color: VIO }}>
+                            {SOURCE_LABELS[thread.sources] ?? thread.sources}
+                          </span>
+                          <span className="text-[10px]" style={{ color: N400 }}>
+                            {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
+                          </span>
+                          <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            /* Message view */
+            messagesLoading ? (
+              <div className="p-5 space-y-3">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <p className="text-sm" style={{ color: N400 }}>No messages in this thread.</p>
+              </div>
+            ) : (
+              <div className="px-4 py-4 space-y-3">
+                {messages.map(msg => (
+                  <div
+                    key={msg.id}
+                    className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
+                  >
+                    {msg.role !== "user" && (
+                      <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
+                        <Brain className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    )}
+                    <div
+                      className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
+                      style={
+                        msg.role === "user"
+                          ? { background: VIO, color: "#fff" }
+                          : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
+                      }
+                    >
+                      {msg.content}
+                      {msg.tokenCount != null && msg.tokenCount > 0 && (
+                        <div className="mt-1 text-[9px] opacity-50">{msg.tokenCount.toLocaleString()} tokens</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /* ── Edit drawer for a single company's RA settings ─────────── */
@@ -437,6 +650,7 @@ function PromptTemplateEditor() {
 /* ── Main AdminRA component ─────────────────────────────────── */
 export default function AdminRA() {
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
+  const [viewingCompanyId, setViewingCompanyId] = useState<string | null>(null);
 
   const { data: allSettings = [], isLoading: settingsLoading } = useQuery<RaSettings[]>({
     queryKey: ["/api/admin/ra/settings"],
@@ -465,6 +679,8 @@ export default function AdminRA() {
     : editingCompanyId
       ? (companyMap.get(editingCompanyId) ?? "Company")
       : "";
+
+  const viewingCompanyName = viewingCompanyId ? (companyMap.get(viewingCompanyId) ?? "Company") : "";
 
   // Merged rows: global first, then one row per company
   type TableRow = { key: string; label: string; isGlobal: boolean; settings: RaSettings | null };
@@ -513,6 +729,7 @@ export default function AdminRA() {
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Status</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Messages</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Last Active</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Est. Spend</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Usage</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Budget</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Reset</th>
@@ -530,10 +747,13 @@ export default function AdminRA() {
                 return (
                   <tr
                     key={row.key}
+                    onClick={() => { if (!isGlobalRow) setViewingCompanyId(row.key); }}
                     style={{
                       borderBottom: i < tableRows.length - 1 ? `1px solid ${N200}` : undefined,
                       background: isGlobalRow ? "#FAFBFF" : undefined,
+                      cursor: isGlobalRow ? undefined : "pointer",
                     }}
+                    className={isGlobalRow ? undefined : "hover-elevate"}
                     data-testid={`ra-row-${row.key}`}
                   >
                     <td className="px-6 py-4">
@@ -577,6 +797,13 @@ export default function AdminRA() {
                       )}
                     </td>
                     <td className="px-4 py-4">
+                      {isGlobalRow ? (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      ) : (
+                        <MsgStatsCell companyId={row.key} field="spend" />
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
                       {s ? (
                         <>
                           <div className="flex items-center gap-2">
@@ -604,7 +831,7 @@ export default function AdminRA() {
                     <td className="px-4 py-4">
                       <span className="text-xs" style={{ color: N500 }}>{s ? resetDate : "—"}</span>
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td className="px-4 py-4 text-right" onClick={e => e.stopPropagation()}>
                       <button
                         onClick={() => setEditingCompanyId(row.key)}
                         className="flex items-center gap-1.5 ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold"
@@ -634,6 +861,15 @@ export default function AdminRA() {
           companyId={editingCompanyId}
           companyName={editingCompanyName}
           onClose={() => setEditingCompanyId(null)}
+        />
+      )}
+
+      {/* Conversation viewer */}
+      {viewingCompanyId && (
+        <ConversationPanel
+          companyId={viewingCompanyId}
+          companyName={viewingCompanyName}
+          onClose={() => setViewingCompanyId(null)}
         />
       )}
     </div>
