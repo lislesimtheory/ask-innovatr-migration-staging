@@ -299,7 +299,7 @@ export interface IStorage {
   // Research Assistant threads + messages
   createRaThread(thread: InsertRaThread): Promise<RaThread>;
   getRaThread(id: string): Promise<RaThread | undefined>;
-  getRaThreadsByUser(userId: string): Promise<RaThread[]>;
+  getRaThreadsByUser(userId: string, companyId: string | null): Promise<RaThread[]>;
   updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void>;
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
@@ -2450,9 +2450,9 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getRaThreadsByUser(userId: string): Promise<RaThread[]> {
+  async getRaThreadsByUser(userId: string, companyId: string | null): Promise<RaThread[]> {
     return db.select().from(raThreads)
-      .where(eq(raThreads.userId, userId))
+      .where(and(eq(raThreads.userId, userId), eq(raThreads.companyId, companyId)))
       .orderBy(desc(raThreads.updatedAt));
   }
 

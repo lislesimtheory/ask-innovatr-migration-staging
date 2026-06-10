@@ -6122,7 +6122,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const threads = await storage.getRaThreadsByUser(userId);
+      const companyId = req.user!.companyId ?? null;
+      const threads = await storage.getRaThreadsByUser(userId, companyId);
       res.json(threads);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -6151,9 +6152,10 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+      if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
       const messages = await storage.getRaMessagesByThread(threadId);
       res.json(messages);
     } catch (err: any) {
@@ -6165,9 +6167,10 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.delete("/api/ai/ra/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+      if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
       await storage.deleteRaThread(threadId);
       res.json({ ok: true });
     } catch (err: any) {
@@ -6319,7 +6322,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId) return res.status(404).json({ error: "Not found" });
+      if (!thread || thread.userId !== userId || thread.companyId !== (companyId ?? null)) return res.status(404).json({ error: "Not found" });
 
       // ── Validate OPENAI_API_KEY before committing to SSE ──
       if (!process.env.OPENAI_API_KEY) {
