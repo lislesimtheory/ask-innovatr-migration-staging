@@ -6123,7 +6123,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     try {
       const userId = req.user!.id;
       const companyId = req.ownCompanyId ?? null;
-      const threads = await storage.getRaThreadsByUser(userId, companyId);
+      const threads = await storage.getRaThreadsForMember(userId, companyId);
       res.json(threads);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -6162,7 +6162,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const companyId = req.ownCompanyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
+      const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
       const messages = await storage.getRaMessagesByThread(threadId);
       res.json(messages);
     } catch (err: any) {
@@ -6177,7 +6178,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const companyId = req.ownCompanyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId || thread.companyId !== companyId) return res.status(404).json({ error: "Not found" });
+      const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
       await storage.deleteRaThread(threadId);
       res.json({ ok: true });
     } catch (err: any) {
@@ -6353,7 +6355,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const thread = await storage.getRaThread(threadId);
-      if (!thread || thread.userId !== userId || thread.companyId !== (companyId ?? null)) return res.status(404).json({ error: "Not found" });
+      const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
 
       // ── Validate OPENAI_API_KEY before committing to SSE ──
       if (!process.env.OPENAI_API_KEY) {

@@ -300,6 +300,7 @@ export interface IStorage {
   createRaThread(thread: InsertRaThread): Promise<RaThread>;
   getRaThread(id: string): Promise<RaThread | undefined>;
   getRaThreadsByUser(userId: string, companyId: string | null): Promise<RaThread[]>;
+  getRaThreadsForMember(userId: string, companyId: string | null): Promise<(RaThread & { userEmail?: string | null })[]>;
   updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void>;
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
@@ -2457,6 +2458,30 @@ export class DatabaseStorage implements IStorage {
       : eq(raThreads.companyId, companyId);
     return db.select().from(raThreads)
       .where(and(eq(raThreads.userId, userId), companyFilter))
+      .orderBy(desc(raThreads.updatedAt));
+  }
+
+  async getRaThreadsForMember(userId: string, companyId: string | null): Promise<(RaThread & { userEmail?: string | null })[]> {
+    if (companyId !== null) {
+      // Company-scoped: return ALL threads for this company with creator email
+      return db.select({
+        id: raThreads.id,
+        userId: raThreads.userId,
+        companyId: raThreads.companyId,
+        title: raThreads.title,
+        sources: raThreads.sources,
+        createdAt: raThreads.createdAt,
+        updatedAt: raThreads.updatedAt,
+        userEmail: users.email,
+      })
+        .from(raThreads)
+        .leftJoin(users, eq(raThreads.userId, users.id))
+        .where(eq(raThreads.companyId, companyId))
+        .orderBy(desc(raThreads.updatedAt));
+    }
+    // No company: return only this user's own threads
+    return db.select().from(raThreads)
+      .where(and(eq(raThreads.userId, userId), isNull(raThreads.companyId)))
       .orderBy(desc(raThreads.updatedAt));
   }
 

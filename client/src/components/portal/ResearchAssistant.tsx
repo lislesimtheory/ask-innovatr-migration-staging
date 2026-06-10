@@ -27,10 +27,12 @@ type Source = "trends" | "research" | "combined";
 
 interface RaThread {
   id: string;
+  userId: string;
   title: string | null;
   sources: string;
   createdAt: string;
   updatedAt: string;
+  userEmail?: string | null;
 }
 
 /* Stable empty-array constants — prevents useEffect re-fire on every render
@@ -330,6 +332,7 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
 function ThreadList({
   threads,
   activeId,
+  currentUserId,
   onSelect,
   onNew,
   onDelete,
@@ -340,6 +343,7 @@ function ThreadList({
 }: {
   threads: RaThread[];
   activeId: string | null;
+  currentUserId: string;
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
@@ -380,12 +384,19 @@ function ThreadList({
             data-testid={`ra-thread-${t.id}`}
           >
             <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" style={{ color: activeId === t.id ? VIO : N400 }} />
-            <span
-              className="flex-1 text-xs font-medium truncate"
-              style={{ color: activeId === t.id ? VIO : VDK }}
-            >
-              {t.title ?? `Chat · ${new Date(t.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}`}
-            </span>
+            <div className="flex-1 min-w-0">
+              <div
+                className="text-xs font-medium truncate"
+                style={{ color: activeId === t.id ? VIO : VDK }}
+              >
+                {t.title ?? `Chat · ${new Date(t.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}`}
+              </div>
+              {t.userEmail && t.userId !== currentUserId && (
+                <div className="text-[10px] truncate" style={{ color: N500 }}>
+                  {t.userEmail.split("@")[0]}
+                </div>
+              )}
+            </div>
             <button
               onClick={e => { e.stopPropagation(); onDelete(t.id); }}
               className="opacity-0 group-hover:opacity-100 transition-opacity"
@@ -749,6 +760,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
       <ThreadList
         threads={threads}
         activeId={activeThreadId}
+        currentUserId={user?.id ?? ""}
         onSelect={handleSelectThread}
         onNew={handleNewThread}
         onDelete={handleDeleteThread}
