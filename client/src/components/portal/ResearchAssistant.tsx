@@ -694,28 +694,77 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
     return (
-      <div className="flex items-center justify-center min-h-[420px]">
-        <div className="text-center max-w-sm">
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ background: `${CORAL}12` }}
-          >
-            <Brain className="w-8 h-8" style={{ color: CORAL }} />
+      <div className="flex gap-5 min-h-[560px]">
+        {/* Faded thread sidebar */}
+        <div className="w-60 flex-shrink-0 flex flex-col gap-3 opacity-30 pointer-events-none select-none">
+          <div className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold text-white" style={{ background: CORAL }}>
+            <Plus className="w-4 h-4" /> New conversation
           </div>
-          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Research Assistant unavailable</div>
-          <p className="text-sm leading-relaxed mb-4" style={{ color: N500 }}>
-            The Research Assistant has been disabled for your account. Please contact your account manager to get access.
-          </p>
-          <a
-            href="https://calendly.com/innovatr"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg text-white"
-            style={{ background: CORAL }}
-            data-testid="ra-book-consult"
+          {[1, 2, 3].map(i => (
+            <div key={i} className="h-9 rounded-xl" style={{ background: N200 }} />
+          ))}
+        </div>
+
+        {/* Locked panel */}
+        <div
+          className="flex-1 min-w-0 flex flex-col portal-card overflow-hidden items-center justify-center gap-0"
+          style={{ minHeight: 560 }}
+        >
+          {/* Icon */}
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
+            style={{ background: `${VIO}12` }}
           >
-            Contact us
-          </a>
+            <Lock className="w-7 h-7" style={{ color: VIO }} />
+          </div>
+
+          {/* Heading */}
+          <div className="text-xl font-bold mb-2 text-center" style={{ color: VDK }}>
+            Research Assistant not included
+          </div>
+          <p className="text-sm leading-relaxed text-center mb-6 max-w-xs" style={{ color: N500 }}>
+            Your current plan doesn't include access to the AI Research Assistant.
+            Upgrade or talk to the team to unlock real-time answers from your research data.
+          </p>
+
+          {/* Feature bullets */}
+          <div className="flex flex-col gap-2 mb-8 w-full max-w-xs">
+            {[
+              "Chat with your study data in real time",
+              "Ask about trends, gaps and growth signals",
+              "Get strategic answers grounded in your briefs",
+            ].map(f => (
+              <div key={f} className="flex items-start gap-2.5">
+                <div className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: SUC_LT }}>
+                  <ChevronRight className="w-2.5 h-2.5" style={{ color: SUCCESS }} />
+                </div>
+                <span className="text-xs" style={{ color: N500 }}>{f}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <a
+              href="https://calendly.com/innovatr"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl text-white"
+              style={{ background: CORAL }}
+              data-testid="ra-book-call"
+            >
+              <Brain className="w-4 h-4" />
+              Book a call
+            </a>
+            <a
+              href="mailto:hello@innovatr.co.za"
+              className="inline-flex items-center justify-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl"
+              style={{ background: VIO_LT, color: VIO }}
+              data-testid="ra-email-team"
+            >
+              Talk to the team
+            </a>
+          </div>
         </div>
       </div>
     );
