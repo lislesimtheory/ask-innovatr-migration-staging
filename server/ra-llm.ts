@@ -101,29 +101,33 @@ function buildUserMessage(opts: RaLlmOptions): string {
   const hasPrivate = studies.length > 0 || clientReportContext.length > 0 || csvDataContext.length > 0;
   if (sources === "research" || sources === "combined") {
     if (hasPrivate) {
-      const privateLines: string[] = [];
+      const portfolioItems: string[] = [];
 
-      if (studies.length > 0) {
-        const studyBlock = studies.slice(0, 8).map(s => {
-          const scoreStr = s.scores
-            ? Object.entries(s.scores).slice(0, 4).map(([k, v]) => `${k}: ${v}%`).join(", ")
-            : null;
-          return `• ${s.title} (${s.status}${s.type ? ` / ${s.type}` : ""})${s.description ? ` — ${s.description.slice(0, 150)}` : ""}${scoreStr ? ` | Scores: ${scoreStr}` : ""}`;
-        }).join("\n");
-        privateLines.push(`Studies in portfolio:\n${studyBlock}`);
-      }
+      // Studies (from the studies table — tracked research projects)
+      studies.slice(0, 8).forEach(s => {
+        const scoreStr = s.scores
+          ? Object.entries(s.scores).slice(0, 4).map(([k, v]) => `${k}: ${v}%`).join(", ")
+          : null;
+        portfolioItems.push(
+          `• [Study] ${s.title} (${s.status}${s.type ? ` / ${s.type}` : ""})${s.description ? ` — ${s.description.slice(0, 150)}` : ""}${scoreStr ? ` | Scores: ${scoreStr}` : ""}`
+        );
+      });
 
-      if (clientReportContext.length > 0) {
-        const reportBlock = clientReportContext.slice(0, 6).map(cr => {
-          const lines = [`• "${cr.title}"${cr.studyType ? ` (${cr.studyType})` : ""}${cr.industry ? ` — ${cr.industry}` : ""}`];
-          if (cr.description) lines.push(`  Description: ${cr.description.slice(0, 200)}`);
-          if (cr.topIdeaLabel) lines.push(`  Top concept: "${cr.topIdeaLabel}" — IDEA score ${cr.topIdeaIdeaScore ?? "N/A"}${cr.topIdeaInterest != null ? `, ${cr.topIdeaInterest}% interest` : ""}`);
-          if (cr.verbatim1) lines.push(`  Consumer verbatim: "${cr.verbatim1.slice(0, 200)}"`);
-          if (cr.verbatim2) lines.push(`  Consumer verbatim: "${cr.verbatim2.slice(0, 200)}"`);
-          return lines.join("\n");
-        }).join("\n\n");
-        privateLines.push(`Client research reports:\n${reportBlock}`);
-      }
+      // Client reports (completed research reports with verbatims, scores, etc.)
+      clientReportContext.slice(0, 6).forEach(cr => {
+        const lines = [`• [Report] "${cr.title}"${cr.studyType ? ` (${cr.studyType})` : ""}${cr.industry ? ` — ${cr.industry}` : ""}`];
+        if (cr.description) lines.push(`  Description: ${cr.description.slice(0, 200)}`);
+        if (cr.topIdeaLabel) lines.push(`  Top concept: "${cr.topIdeaLabel}" — IDEA score ${cr.topIdeaIdeaScore ?? "N/A"}${cr.topIdeaInterest != null ? `, ${cr.topIdeaInterest}% interest` : ""}`);
+        if (cr.verbatim1) lines.push(`  Consumer verbatim: "${cr.verbatim1.slice(0, 200)}"`);
+        if (cr.verbatim2) lines.push(`  Consumer verbatim: "${cr.verbatim2.slice(0, 200)}"`);
+        portfolioItems.push(lines.join("\n"));
+      });
+
+      const portfolioBlock = portfolioItems.join("\n\n");
+
+      const privateLines: string[] = [
+        `Research portfolio (${portfolioItems.length} item${portfolioItems.length !== 1 ? "s" : ""} — treat all as the company's proprietary studies):\n${portfolioBlock}`,
+      ];
 
       if (csvDataContext.length > 0) {
         const csvStr = formatCsvSummariesForContext(csvDataContext);
