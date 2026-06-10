@@ -6188,9 +6188,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   });
 
   // ── Research Assistant member status ──────────────────
+  // Uses session companyId (view-as-company aware) so admins previewing a
+  // disabled company see the correct locked state. Thread data stays on
+  // ownCompanyId to prevent cross-company leaks.
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const settings = await storage.getRaSettings(companyId);
       const isEnabled = settings?.isEnabled ?? true;
       const tokensUsed = settings?.tokensUsed ?? 0;
