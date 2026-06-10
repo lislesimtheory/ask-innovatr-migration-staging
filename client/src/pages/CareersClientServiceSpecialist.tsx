@@ -20,6 +20,7 @@ export default function CareersClientServiceSpecialist() {
     title: "Client Service Specialist — Careers at Innovatr",
     description:
       "Join Innovatr as a Client Service Specialist. 1–3 years experience, AI tools background, hybrid role based in Hyde Park, Johannesburg. 20% above market rate with a 6-month package review.",
+    canonicalUrl: "https://www.innovatr.co.za/careers/client-service-specialist",
   });
 
   return (
