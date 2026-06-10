@@ -16,12 +16,14 @@ The budget gating check (`tokensUsed >= monthlyTokenBudget`) must be done agains
 ## Client data isolation — never trust client input for companyId
 `companyId` for scoping private studies and client reports must always come from `req.user.companyId` (server-side session), never from the request body or query params. The LLM prompt labels private data `[COMPANY DATA]` with the company name and contains an explicit isolation instruction.
 
-## RA member routes MUST use req.ownCompanyId, never req.user!.companyId
-All 5 RA member routes (GET threads, POST threads, GET messages, DELETE thread, POST chat) must scope to `req.ownCompanyId` — the user's real company from the DB, never overridden by view-as mode. Using `req.user!.companyId` (which changes when an admin enters view-as mode) creates a critical mismatch: the thread list may be cached showing own-company threads, while messages/chat routes check against the view-as company, producing 404s and cross-company data leaks.
+## RA chat route: TWO companyId variables, different purposes
+The `/api/ai/ra/threads/:threadId/chat` route requires two separate company ID values:
+- **`ownCompanyId` = `req.ownCompanyId`** — used ONLY for the thread ownership check. Never overridden by view-as mode. Prevents admins from accidentally stamping threads as belonging to a client company.
+- **`activeCompanyId` = `req.user!.companyId`** — used for ALL data fetching: client reports, studies, company name, RA settings/budget, token tracking, and the LLM context passed to `streamRaResponse`. Respects view-as mode so admins see the client company's data when reviewing as that company.
 
-**Why:** When an admin is in view-as mode, `req.user!.companyId` becomes the client's company ID. A thread created before entering view-as belongs to the admin's own company, but the access check against the view-as company fails → 404. Worse: if the admin sends a message while in view-as mode, the new thread gets stamped with the client's company ID and appears in the client's thread list — a data isolation breach.
+**Why:** Using `req.ownCompanyId` for data fetching (which was done to fix thread leaks) broke client report injection — admins (Simulation Theory, no reports) always got "no data found" instead of the client's reports. Using `req.user!.companyId` for ownership caused cross-company thread leaks (threads stamped as client threads). These two concerns must be split.
 
-**How to apply:** Only use `req.ownCompanyId` in member RA routes. Admin-specific RA viewer routes (`/api/admin/ra/...`) can use `req.user!.companyId` or explicit companyId params since they already require `requireAdmin`.
+**How to apply:** In the chat route only — use `ownCompanyId` for the `allowed` check, `activeCompanyId` for everything else. Thread list/create/delete routes still use `req.ownCompanyId` exclusively (no data fetching needed there).
 
 ## LLM token tracking — use OpenAI usage, not word estimates
 Set `stream_options: { include_usage: true }` on the streaming call. The final chunk contains `chunk.usage.total_tokens`. Fall back to word-count estimate only if `usage` is null. This is the only way to get accurate token spend for budget enforcement.

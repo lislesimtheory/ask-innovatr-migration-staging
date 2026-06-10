@@ -6354,7 +6354,13 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? undefined;
+      // ownCompanyId — user's real company from DB, never overridden by view-as.
+      // Used ONLY for thread ownership check to prevent cross-company thread leaks.
+      const ownCompanyId = req.ownCompanyId ?? null;
+      // activeCompanyId — session company, respects view-as mode.
+      // Used for ALL data fetching (client reports, studies, budget) so admins
+      // viewing as a client company see that client's data in the LLM context.
+      const activeCompanyId = req.user!.companyId ?? undefined;
       const { threadId } = req.params;
       const { message, sources: sourcesParam } = req.body;
 
@@ -6363,7 +6369,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const thread = await storage.getRaThread(threadId);
-      const allowed = thread && (companyId != null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
+      const allowed = thread && (ownCompanyId !== null ? thread.companyId === ownCompanyId : thread.userId === userId && thread.companyId === null);
       if (!allowed) return res.status(404).json({ error: "Not found" });
 
       // ── Validate OPENAI_API_KEY before committing to SSE ──
@@ -6376,13 +6382,13 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
       // ── Check RA enabled + budget before switching to SSE ──
       // Run reset check first so a company whose period expired is not incorrectly blocked.
-      let raSet = await storage.getRaSettings(companyId ?? null);
+      let raSet = await storage.getRaSettings(activeCompanyId ?? null);
       if (raSet && !raSet.isEnabled) {
         return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
       }
-      if (companyId && raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
+      if (activeCompanyId && raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
         // Period has expired — reset now so the budget check below uses fresh counts
-        const resetSettings = await storage.incrementRaTokens(companyId, 0).catch(() => null);
+        const resetSettings = await storage.incrementRaTokens(activeCompanyId, 0).catch(() => null);
         if (resetSettings) raSet = resetSettings;
       }
       if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
@@ -6432,11 +6438,11 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         : message;
 
       const [studiesRaw, company] = await Promise.all([
-        (companyId && (sources === "research" || sources === "combined"))
-          ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
+        (activeCompanyId && (sources === "research" || sources === "combined"))
+          ? storage.getStudiesByCompanyId(activeCompanyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
-        companyId
-          ? storage.getCompany(companyId).catch(() => null)
+        activeCompanyId
+          ? storage.getCompany(activeCompanyId).catch(() => null)
           : Promise.resolve(null),
       ]);
 
@@ -6461,12 +6467,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           : Promise.resolve([] as SearchResult[]);
 
       const clientDataPromise =
-        (companyId && (sources === "research" || sources === "combined"))
+        (activeCompanyId && (sources === "research" || sources === "combined"))
           ? (async () => {
               try {
                 const [companyReports, dataFiles] = await Promise.all([
-                  storage.getClientReportsByCompanyId(companyId),
-                  storage.getDataFilesByCompanyId(companyId),
+                  storage.getClientReportsByCompanyId(activeCompanyId),
+                  storage.getDataFilesByCompanyId(activeCompanyId),
                 ]);
                 const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
                   title: cr.title,
@@ -6499,11 +6505,11 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         clientDataPromise,
       ]);
 
-      // Stream real LLM response — context is strictly isolated per companyId
+      // Stream real LLM response — context is strictly isolated per activeCompanyId
       const { textStream, getUsage } = await streamRaResponse({
         query: message,
         sources,
-        companyId,
+        companyId: activeCompanyId,
         companyName: company?.name,
         studies,
         clientReportContext,
@@ -6581,19 +6587,19 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const tokenCount = usageData?.totalTokens
         ?? Math.round((message.split(/\s+/).length + fullAssistantText.split(/\s+/).length) * 1.3);
 
-      if (companyId) {
+      if (activeCompanyId) {
         try {
           const prevPct = raSet
             ? Math.round((raSet.tokensUsed / raSet.monthlyTokenBudget) * 100)
             : 0;
-          const updated = await storage.incrementRaTokens(companyId, tokenCount);
+          const updated = await storage.incrementRaTokens(activeCompanyId, tokenCount);
           if (updated) {
             const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
             if (newPct >= 80 && prevPct < 80) {
               const { sendRaBudgetAlert } = await import("./emails/email-service");
               const alertData = {
-                companyId,
-                companyName: company?.name ?? companyId,
+                companyId: activeCompanyId,
+                companyName: company?.name ?? activeCompanyId,
                 pctUsed: newPct,
                 tokensUsed: updated.tokensUsed,
                 monthlyTokenBudget: updated.monthlyTokenBudget,
