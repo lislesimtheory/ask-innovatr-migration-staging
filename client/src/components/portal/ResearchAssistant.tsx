@@ -477,6 +477,11 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   /* ── RA status (enabled + budget) ── */
   const { data: raStatus } = useQuery<RaStatus>({
     queryKey: ["/api/member/ra/status", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/ra/status", { credentials: "include" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
     enabled: !!user,
     staleTime: 0,
   });
@@ -484,6 +489,11 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   /* ── Queries ── */
   const { data: threads = EMPTY_THREADS, isLoading: threadsLoading } = useQuery<RaThread[]>({
     queryKey: ["/api/ai/ra/threads", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/ai/ra/threads", { credentials: "include" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
     enabled: !!user,
   });
 
@@ -675,10 +685,20 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   /* ── Context count: studies + client reports + reports library ── */
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
     queryKey: ["/api/member/studies", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/studies", { credentials: "include" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
     enabled: !!user,
   });
   const { data: clientReports = [] } = useQuery<{ id: string; title: string }[]>({
     queryKey: ["/api/member/client-reports", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/client-reports", { credentials: "include" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
     enabled: !!user,
   });
   const { data: trendReports = [] } = useQuery<{ id: string; title: string }[]>({
