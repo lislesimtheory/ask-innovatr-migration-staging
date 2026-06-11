@@ -4,6 +4,17 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  ReferenceLine,
+} from "recharts";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -647,6 +658,108 @@ function PromptTemplateEditor() {
   );
 }
 
+/* ── Usage bar chart ─────────────────────────────────────────── */
+interface ChartRow {
+  name: string;
+  pct: number;
+  tokensUsed: number;
+  budget: number;
+}
+
+function barColor(pct: number) {
+  if (pct >= 100) return CORAL;
+  if (pct >= 80)  return AMBER_DK;
+  return SUCCESS;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{ value: number; payload: ChartRow }>;
+}
+
+function UsageTooltip({ active, payload }: CustomTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  const pct = d.pct;
+  return (
+    <div
+      className="rounded-xl px-4 py-3 text-xs shadow-lg"
+      style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK, minWidth: 160 }}
+    >
+      <div className="font-semibold mb-1">{d.name}</div>
+      <div style={{ color: barColor(pct) }} className="font-bold text-sm">{pct}% used</div>
+      <div style={{ color: N500 }} className="mt-0.5">
+        {d.tokensUsed.toLocaleString()} / {d.budget.toLocaleString()} tokens
+      </div>
+    </div>
+  );
+}
+
+function UsageBarChart({ rows }: { rows: ChartRow[] }) {
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="portal-card overflow-hidden" data-testid="ra-usage-chart">
+      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
+        <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
+        <div className="text-xs mt-0.5 flex items-center gap-4" style={{ color: N500 }}>
+          <span>Usage as a percentage of monthly token budget per company.</span>
+          <span className="flex items-center gap-3 ml-auto shrink-0">
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
+              &lt;80%
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
+              80–99%
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
+              ≥100%
+            </span>
+          </span>
+        </div>
+      </div>
+      <div className="px-4 py-5" style={{ height: Math.max(180, rows.length * 44 + 40) }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={rows}
+            layout="vertical"
+            margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
+            barCategoryGap="30%"
+          >
+            <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
+            <XAxis
+              type="number"
+              domain={[0, Math.max(100, Math.max(...rows.map(r => r.pct)))]}
+              tickFormatter={v => `${v}%`}
+              tick={{ fontSize: 10, fill: N400 }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              width={120}
+              tick={{ fontSize: 11, fill: VDK }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
+            <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
+            <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
+            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
+              {rows.map((entry, i) => (
+                <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 /* ── Main AdminRA component ─────────────────────────────────── */
 export default function AdminRA() {
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
@@ -694,6 +807,15 @@ export default function AdminRA() {
     })),
   ];
 
+  // Chart data: company rows that have settings (fall back to global budget if no per-company setting)
+  const chartRows: ChartRow[] = companies.map(c => {
+    const s = settingsMap.get(c.id) ?? globalSettings;
+    const budget = s?.monthlyTokenBudget ?? 0;
+    const used = s?.tokensUsed ?? 0;
+    const pct = budget > 0 ? Math.round((used / budget) * 100) : 0;
+    return { name: c.name, pct, tokensUsed: used, budget };
+  }).filter(r => r.budget > 0);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -709,6 +831,9 @@ export default function AdminRA() {
           <div className="text-xs" style={{ color: N500 }}>Manage per-company settings, token budgets, and system prompt templates.</div>
         </div>
       </div>
+
+      {/* Usage bar chart */}
+      {!settingsLoading && <UsageBarChart rows={chartRows} />}
 
       {/* Usage table */}
       <div className="portal-card overflow-hidden">
