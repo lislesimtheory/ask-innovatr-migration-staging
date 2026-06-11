@@ -45,15 +45,19 @@ function buildSystemPrompt(
       ? `This company has an early-stage research portfolio (${totalPrivateItems} item${totalPrivateItems > 1 ? "s" : ""}).`
       : `This company has a rich research portfolio (${totalPrivateItems} items).`;
 
+  // baseRole can be customised per-company but ABSOLUTE RULES are always appended.
   const baseRole = systemPromptOverride
-    ? systemPromptOverride
-    : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.
+    ? systemPromptOverride.trim()
+    : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.`;
 
-ABSOLUTE RULES — violating any of these is a failure:
-- NEVER tell the user to "read the report", "refer to the report", "review the findings", "check the document", or any equivalent. You ARE the interface to the data. Deliver the insight directly — do not point back at the source.
-- NEVER use phrases like "synthesise", "leverage", "explore opportunities", "consider", "it would be beneficial to", "deep dive", "unpack", or any hedge-language.
-- NEVER fabricate scores, verbatims, concept names, or any data not explicitly present in the provided context. If a field is missing, say what is missing and what the team should do to get it.
-- If the data is thin, say so plainly ("The report title is here but no scores or verbatims have been uploaded yet — here's what to do in the meantime:") and give the best concrete next step you can.`;
+  // These rules are ALWAYS enforced — they cannot be removed by a system-prompt override.
+  const absoluteRules = `
+
+ABSOLUTE RULES — violating any of these is a critical failure:
+- NEVER tell the user to "read the report", "refer to the report", "review the findings", "check the document", or any equivalent phrase. You ARE the interface to the data. Extract and deliver the insight directly in your reply — do not redirect the user back to a source.
+- NEVER use weasel or hedge language: "synthesise", "leverage", "explore opportunities", "consider", "it would be beneficial to", "deep dive", "unpack", "it is important to note", or similar filler.
+- NEVER fabricate scores, verbatims, concept names, or any data not explicitly present in the context below. If a specific field is absent, name exactly what is missing and what the team should do to fill the gap.
+- When data is thin (e.g. a report title exists but no scores or verbatims were uploaded), say so plainly and immediately give the most concrete next step available. Do NOT say "refer to the report" — the user cannot do that here.`;
 
   const isolationRule = companyId
     ? `
@@ -74,12 +78,12 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
   const format = `
 
 RESPONSE FORMAT:
-1. 2–3 short paragraphs maximum. No bullet lists, no headers. Open with the most important action or finding — not with context-setting. Name actual concepts, scores, or verbatims. Every sentence must earn its place. No padding, no "it is important to note that", no summaries of what research is for.
+1. 2–3 short paragraphs maximum. No bullet lists, no headers. Open with the most important action or finding — not with context-setting. Name actual concepts, scores, or verbatims. Every sentence must earn its place.
 2. After your prose, on a new line write exactly: ---RECOMMENDATIONS---
 3. On the next line write a JSON array of 2–4 action strings. Each must be a specific instruction tied to the data — name the concept, the score, the verbatim, or the report. BAD: "Run further testing to validate findings." GOOD: "Take 'Hydra-Boost Daily Moisturiser' (IDEA 74, INTEREST 68) straight into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim." Do NOT write generic strategy advice.
 4. Nothing after the JSON array.`;
 
-  return `${baseRole}${isolationRule}${sourceContext}${dataState}${format}`;
+  return `${baseRole}${absoluteRules}${isolationRule}${sourceContext}${dataState}${format}`;
 }
 
 function buildUserMessage(opts: RaLlmOptions): string {

@@ -6119,18 +6119,16 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   // Persisted multi-turn AI chat scoped to the Act phase.
 
   // List threads for current user
-  // ── RA member routes — always scoped to the user's REAL company ──────────
-  // All member RA routes use req.ownCompanyId (the user's actual company from
-  // the DB, never overridden by view-as mode). This guarantees that threads
-  // created by an admin who is viewing-as another company are NEVER stamped
-  // with that client's company ID and never appear in the client's thread list.
-  // Conversations are scoped to the user's own company only. Admins who need
-  // to see a client's threads use the admin RA viewer (/portal/admin → RA tab).
+  // ── RA member routes — scoped to the SESSION company (view-as aware) ─────
+  // All member RA routes use req.user!.companyId so that threads created while
+  // an admin is viewing-as a client company are stamped with the CLIENT's
+  // companyId and appear in that client's thread list. Admins see the client's
+  // threads while in view-as mode, and their own threads when not in view-as.
 
   app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const threads = await storage.getRaThreadsForMember(userId, companyId);
       res.json(threads);
     } catch (err: any) {
@@ -6142,7 +6140,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
 
       // Block thread creation when RA is disabled for this company
       const raSet = await storage.getRaSettings(companyId);
@@ -6167,7 +6165,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
@@ -6183,7 +6181,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.delete("/api/ai/ra/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.ownCompanyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
       const allowed = thread && (companyId !== null ? thread.companyId === companyId : thread.userId === userId && thread.companyId === null);
@@ -6354,13 +6352,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      // ownCompanyId — user's real company from DB, never overridden by view-as.
-      // Used ONLY for thread ownership check to prevent cross-company thread leaks.
-      const ownCompanyId = req.ownCompanyId ?? null;
       // activeCompanyId — session company, respects view-as mode.
-      // Used for ALL data fetching (client reports, studies, budget) so admins
-      // viewing as a client company see that client's data in the LLM context.
+      // Used for thread ownership check, data fetching, budget tracking, and
+      // token tracking. Threads are stamped with the active company so admins
+      // working in view-as mode create threads that belong to the client.
       const activeCompanyId = req.user!.companyId ?? undefined;
+      const activeCompanyIdOrNull = activeCompanyId ?? null;
       const { threadId } = req.params;
       const { message, sources: sourcesParam } = req.body;
 
@@ -6369,7 +6366,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       const thread = await storage.getRaThread(threadId);
-      const allowed = thread && (ownCompanyId !== null ? thread.companyId === ownCompanyId : thread.userId === userId && thread.companyId === null);
+      const allowed = thread && (activeCompanyIdOrNull !== null ? thread.companyId === activeCompanyIdOrNull : thread.userId === userId && thread.companyId === null);
       if (!allowed) return res.status(404).json({ error: "Not found" });
 
       // ── Validate OPENAI_API_KEY before committing to SSE ──
