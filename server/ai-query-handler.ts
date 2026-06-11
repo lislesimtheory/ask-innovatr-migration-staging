@@ -1,5 +1,7 @@
 import { searchPDFs, PDF_CATALOG, type SearchResult } from "./pdf-library";
 import { downloadFile } from "./app-storage";
+import pdfParse from "pdf-parse";
+import JSZip from "jszip";
 
 export type AISource = "trends" | "research" | "combined";
 
@@ -58,6 +60,8 @@ export interface CsvDataSummary {
   categoricalStats: Record<string, { topValues: Array<{ value: string; count: number }> }>;
   /** For non-CSV assets: a short human-readable description of what was attached */
   assetNote?: string;
+  /** Full extracted text from PDF or PPTX — passed directly to the LLM */
+  extractedText?: string;
 }
 
 /**
@@ -151,22 +155,70 @@ function assetTypeLabel(filename: string): string {
   return "supporting file";
 }
 
+/** Extract all readable text from a PDF buffer using pdf-parse. */
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  try {
+    const data = await pdfParse(buffer);
+    return data.text.replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+/** Extract all slide text from a PPTX buffer (PPTX = ZIP of XML files). */
+async function extractPptxText(buffer: Buffer): Promise<string> {
+  try {
+    const zip = await JSZip.loadAsync(buffer);
+    const slideFiles = Object.keys(zip.files)
+      .filter(name => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+      .sort((a, b) => {
+        const numA = parseInt(a.match(/\d+/)?.[0] ?? "0");
+        const numB = parseInt(b.match(/\d+/)?.[0] ?? "0");
+        return numA - numB;
+      });
+
+    const slideTexts: string[] = [];
+    for (const slidePath of slideFiles) {
+      const xml = await zip.files[slidePath].async("string");
+      const texts = [...xml.matchAll(/<a:t[^>]*>([^<]*)<\/a:t>/g)]
+        .map(m => m[1].trim()
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+        )
+        .filter(Boolean);
+      if (texts.length > 0) {
+        slideTexts.push(texts.join(" "));
+      }
+    }
+
+    return slideTexts.join("\n").replace(/[ \t]+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Fetch a report asset file and return a summary suitable for AI context.
- * CSV/spreadsheet files are parsed for statistics; all other types get a
- * metadata-only note so the model knows they exist without reading binary data.
+ * CSV/spreadsheet → statistical summary.
+ * PDF/PPTX → full text extraction (no per-document cap).
+ * Other types → metadata note only.
  * Returns null if the file cannot be fetched.
  */
-export async function fetchAndSummarizeCsv(
+export async function fetchAndSummarizeAsset(
   fileUrl: string,
   filename: string,
   reportTitle: string
 ): Promise<CsvDataSummary | null> {
   const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
   const isTabular = [".csv", ".xlsx", ".xls"].includes(ext);
+  const isPdf = ext === ".pdf";
+  const isPptx = [".pptx", ".ppt"].includes(ext);
 
-  // Non-tabular assets: return a metadata note without fetching binary content
-  if (!isTabular) {
+  // Images/video/other: metadata note only — no binary download needed
+  if (!isTabular && !isPdf && !isPptx) {
     return {
       filename,
       reportTitle,
@@ -182,11 +234,58 @@ export async function fetchAndSummarizeCsv(
     const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
     const buffer = await downloadFile(storagePath);
     if (!buffer) return null;
-    const text = buffer.toString("utf-8");
-    return parseCsvToSummary(text, filename, reportTitle);
+
+    if (isTabular) {
+      const text = buffer.toString("utf-8");
+      return parseCsvToSummary(text, filename, reportTitle);
+    }
+
+    const extractedText = isPdf
+      ? await extractPdfText(buffer)
+      : await extractPptxText(buffer);
+
+    return {
+      filename,
+      reportTitle,
+      rowCount: 0,
+      columns: [],
+      numericStats: {},
+      categoricalStats: {},
+      extractedText: extractedText || undefined,
+      assetNote: extractedText
+        ? undefined
+        : `${assetTypeLabel(filename)} attached to "${reportTitle}" (no extractable text — may be a scanned image)`,
+    };
   } catch {
     return null;
   }
+}
+
+/** Backward-compatible alias — callers using the old name continue to work. */
+export const fetchAndSummarizeCsv = fetchAndSummarizeAsset;
+
+/**
+ * Cap total extracted text across all summaries to maxTotalChars.
+ * If the aggregate exceeds the limit, each document's text is trimmed
+ * proportionally so no single document loses all its content.
+ * CSV summaries and asset notes are never trimmed.
+ */
+export function capAggregateExtractedText(
+  summaries: CsvDataSummary[],
+  maxTotalChars = 80000
+): CsvDataSummary[] {
+  const totalExtracted = summaries.reduce((sum, s) => sum + (s.extractedText?.length ?? 0), 0);
+  if (totalExtracted <= maxTotalChars) return summaries;
+
+  const ratio = maxTotalChars / totalExtracted;
+  return summaries.map(s => {
+    if (!s.extractedText) return s;
+    const cappedLen = Math.floor(s.extractedText.length * ratio);
+    return {
+      ...s,
+      extractedText: s.extractedText.slice(0, cappedLen) + "\n[... trimmed to fit context window]",
+    };
+  });
 }
 
 /**
@@ -196,10 +295,15 @@ export async function fetchAndSummarizeCsv(
 export function formatCsvSummariesForContext(summaries: CsvDataSummary[]): string {
   if (summaries.length === 0) return "";
   const parts = summaries.map(s => {
-    // Non-tabular supporting asset — emit a simple note so the model knows it exists
+    // Full text extracted from PDF or PPTX — emit directly for the LLM to read
+    if (s.extractedText) {
+      return `[EXTRACTED TEXT] File: ${s.filename} | Report: ${s.reportTitle}\n${s.extractedText}`;
+    }
+    // Non-text supporting asset — emit a note so the model knows it exists
     if (s.assetNote) {
       return `[SUPPORTING MATERIAL] ${s.assetNote}`;
     }
+    // CSV/spreadsheet statistical summary
     const lines: string[] = [
       `[RAW DATA] File: ${s.filename} | Report: ${s.reportTitle} | Rows: ${s.rowCount} | Columns: ${s.columns.join(", ")}`,
     ];

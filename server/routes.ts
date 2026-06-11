@@ -5985,7 +5985,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         extractFindings,
         buildRecommendations,
         buildCitations,
-        fetchAndSummarizeCsv,
+        fetchAndSummarizeAsset,
+        capAggregateExtractedText,
       } = await import("./ai-query-handler");
 
       // ── Phase 1 (parallel): gather studies + company/industry info ─────────
@@ -6050,18 +6051,35 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
                   topIdeaInterest: cr.topIdeaInterest ?? undefined,
                 }));
 
-                // CSV file downloads all in parallel (previously sequential)
                 const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
-                const csvResults = await Promise.all(
-                  dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
-                    fetchAndSummarizeCsv(
-                      df.fileUrl,
-                      df.filename,
-                      reportIdToTitle.get(df.clientReportId) ?? "Client Report"
-                    ).catch(() => null)
-                  )
-                );
-                const csvDataContext = csvResults.filter((s): s is CsvDataSummary => s !== null);
+
+                // Attached data files (CSV/PPTX/PDF asset uploads) + main report PDFs — all in parallel
+                const [assetResults, mainPdfResults] = await Promise.all([
+                  Promise.all(
+                    dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
+                      fetchAndSummarizeAsset(
+                        df.fileUrl,
+                        df.filename,
+                        reportIdToTitle.get(df.clientReportId) ?? "Client Report"
+                      ).catch(() => null)
+                    )
+                  ),
+                  Promise.all(
+                    companyReports
+                      .filter((cr: ClientReport) => !!cr.pdfUrl)
+                      .slice(0, 6)
+                      .map((cr: ClientReport) => {
+                        const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
+                        return fetchAndSummarizeAsset(cr.pdfUrl!, filename, cr.title).catch(() => null);
+                      })
+                  ),
+                ]);
+
+                const allAssets = [
+                  ...assetResults.filter((s): s is CsvDataSummary => s !== null),
+                  ...mainPdfResults.filter((s): s is CsvDataSummary => s !== null),
+                ];
+                const csvDataContext = capAggregateExtractedText(allAssets);
                 return { clientReportContext, csvDataContext };
               } catch {
                 return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };
@@ -6432,7 +6450,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const {
         extractFindings,
         buildCitations,
-        fetchAndSummarizeCsv,
+        fetchAndSummarizeAsset,
+        capAggregateExtractedText,
       } = await import("./ai-query-handler");
       const { searchPDFs } = await import("./pdf-library");
       const { streamRaResponse } = await import("./ra-llm");
@@ -6496,12 +6515,30 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
                   topIdeaInterest: cr.topIdeaInterest ?? undefined,
                 }));
                 const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
-                const csvResults = await Promise.all(
-                  dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
-                    fetchAndSummarizeCsv(df.fileUrl, df.filename, reportIdToTitle.get(df.clientReportId) ?? "Client Report").catch(() => null)
-                  )
-                );
-                const csvDataContext = csvResults.filter((s): s is CsvDataSummary => s !== null);
+
+                // Attached data files (CSV/PPTX/PDF) + main report PDFs — all in parallel
+                const [assetResults, mainPdfResults] = await Promise.all([
+                  Promise.all(
+                    dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
+                      fetchAndSummarizeAsset(df.fileUrl, df.filename, reportIdToTitle.get(df.clientReportId) ?? "Client Report").catch(() => null)
+                    )
+                  ),
+                  Promise.all(
+                    companyReports
+                      .filter((cr: ClientReport) => !!cr.pdfUrl)
+                      .slice(0, 6)
+                      .map((cr: ClientReport) => {
+                        const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
+                        return fetchAndSummarizeAsset(cr.pdfUrl!, filename, cr.title).catch(() => null);
+                      })
+                  ),
+                ]);
+
+                const allAssets = [
+                  ...assetResults.filter((s): s is CsvDataSummary => s !== null),
+                  ...mainPdfResults.filter((s): s is CsvDataSummary => s !== null),
+                ];
+                const csvDataContext = capAggregateExtractedText(allAssets);
                 return { clientReportContext, csvDataContext };
               } catch {
                 return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };

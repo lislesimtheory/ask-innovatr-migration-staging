@@ -1616,6 +1616,11 @@ export default function AdminCompanyDetail() {
                                       <div className="flex items-center gap-2 min-w-0">
                                         <FileIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                                         <span className="truncate text-xs font-medium">{file.filename}</span>
+                                        {([".pdf", ".pptx", ".ppt"].includes(ext)) && (
+                                          <Badge variant="outline" className="text-xs shrink-0 text-green-700 border-green-300 bg-green-50">
+                                            Text extracted
+                                          </Badge>
+                                        )}
                                         <span className="text-xs text-muted-foreground shrink-0">
                                           {new Date(file.uploadedAt).toLocaleDateString()}
                                         </span>
