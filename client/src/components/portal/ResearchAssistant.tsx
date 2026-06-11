@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -478,19 +478,26 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: raStatus } = useQuery<RaStatus>({
     queryKey: ["/api/member/ra/status", user?.companyId],
     queryFn: async () => {
-      const res = await fetch("/api/member/ra/status", { credentials: "include" });
+      const url = user?.companyId
+        ? `/api/member/ra/status?companyId=${encodeURIComponent(user.companyId)}`
+        : "/api/member/ra/status";
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
     enabled: !!user,
     staleTime: 0,
+    placeholderData: keepPreviousData,
   });
 
   /* ── Queries ── */
   const { data: threads = EMPTY_THREADS, isLoading: threadsLoading } = useQuery<RaThread[]>({
     queryKey: ["/api/ai/ra/threads", user?.companyId],
     queryFn: async () => {
-      const res = await fetch("/api/ai/ra/threads", { credentials: "include" });
+      const url = user?.companyId
+        ? `/api/ai/ra/threads?companyId=${encodeURIComponent(user.companyId)}`
+        : "/api/ai/ra/threads";
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
@@ -686,20 +693,28 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
     queryKey: ["/api/member/studies", user?.companyId],
     queryFn: async () => {
-      const res = await fetch("/api/member/studies", { credentials: "include" });
+      const url = user?.companyId
+        ? `/api/member/studies?companyId=${encodeURIComponent(user.companyId)}`
+        : "/api/member/studies";
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
     enabled: !!user,
+    placeholderData: keepPreviousData,
   });
   const { data: clientReports = [] } = useQuery<{ id: string; title: string }[]>({
     queryKey: ["/api/member/client-reports", user?.companyId],
     queryFn: async () => {
-      const res = await fetch("/api/member/client-reports", { credentials: "include" });
+      const url = user?.companyId
+        ? `/api/member/client-reports?companyId=${encodeURIComponent(user.companyId)}`
+        : "/api/member/client-reports";
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
     enabled: !!user,
+    placeholderData: keepPreviousData,
   });
   const { data: trendReports = [] } = useQuery<{ id: string; title: string }[]>({
     queryKey: ["/api/reports"],

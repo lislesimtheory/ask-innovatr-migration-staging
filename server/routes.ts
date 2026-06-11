@@ -3862,12 +3862,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/member/client-reports", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const sessionUser = req.user!;
+      const isAdmin = sessionUser.role === "ADMIN" || isAdminUserMiddleware(sessionUser.email);
+      const requestedId = typeof req.query.companyId === "string" ? req.query.companyId : null;
+      const effectiveCompanyId = (isAdmin && requestedId) ? requestedId : (sessionUser.companyId ?? null);
 
-      if (!sessionUser.companyId) {
+      if (!effectiveCompanyId) {
         return res.json([]);
       }
-      const company = await storage.getCompany(sessionUser.companyId);
-      const reports = await storage.getClientReportsByCompanyId(sessionUser.companyId);
+      const company = await storage.getCompany(effectiveCompanyId);
+      const reports = await storage.getClientReportsByCompanyId(effectiveCompanyId);
       const enrichedReports = reports.map((report) => ({
         ...report,
         companyName: company?.name || "Unknown Company",
@@ -5248,12 +5251,15 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/member/studies", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const sessionUser = req.user!;
+      const isAdmin = sessionUser.role === "ADMIN" || isAdminUserMiddleware(sessionUser.email);
+      const requestedId = typeof req.query.companyId === "string" ? req.query.companyId : null;
+      const effectiveCompanyId = (isAdmin && requestedId) ? requestedId : (sessionUser.companyId ?? null);
 
-      if (!sessionUser.companyId) {
+      if (!effectiveCompanyId) {
         return res.json([]);
       }
 
-      const studies = await storage.getStudiesByCompanyId(sessionUser.companyId);
+      const studies = await storage.getStudiesByCompanyId(effectiveCompanyId);
       studies.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.json(studies);
     } catch (error: any) {
@@ -6128,7 +6134,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   app.get("/api/ai/ra/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      // Prefer ?companyId= passed explicitly by the client — eliminates session
+      // timing races when the admin switches view-as companies rapidly.
+      // Only trusted for admin users; regular members always use the session value.
+      const isAdmin = req.user!.role === "ADMIN" || isAdminUserMiddleware(req.user!.email);
+      const requestedId = typeof req.query.companyId === "string" ? req.query.companyId : null;
+      const companyId = (isAdmin && requestedId) ? requestedId : (req.user!.companyId ?? null);
       const threads = await storage.getRaThreadsForMember(userId, companyId);
       res.json(threads);
     } catch (err: any) {
@@ -6196,7 +6207,9 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   // ── Research Assistant member status ──────────────────
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const companyId = req.user!.companyId ?? null;
+      const isAdmin = req.user!.role === "ADMIN" || isAdminUserMiddleware(req.user!.email);
+      const requestedId = typeof req.query.companyId === "string" ? req.query.companyId : null;
+      const companyId = (isAdmin && requestedId) ? requestedId : (req.user!.companyId ?? null);
       const settings = await storage.getRaSettings(companyId);
       const isEnabled = settings?.isEnabled ?? true;
       const tokensUsed = settings?.tokensUsed ?? 0;
