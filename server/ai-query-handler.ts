@@ -1,7 +1,10 @@
 import { searchPDFs, PDF_CATALOG, type SearchResult } from "./pdf-library";
 import { downloadFile } from "./app-storage";
-import pdfParse from "pdf-parse";
+import * as pdfParseMod from "pdf-parse";
 import JSZip from "jszip";
+// pdf-parse v2 ships as CJS — the ESM wrapper may not expose a default
+const pdfParse: (buf: Buffer) => Promise<{ text: string }> =
+  (pdfParseMod as any).default ?? (pdfParseMod as any);
 
 export type AISource = "trends" | "research" | "combined";
 
