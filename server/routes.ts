@@ -6087,34 +6087,95 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
             })()
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
-      // ── Phase 3: stream summary tokens as soon as PDF search resolves ──────
-      // Client data may still be loading. We build a summary from the PDF
-      // results we already have and begin streaming immediately, so the user
-      // sees text well before the full response is assembled.
-      const trendResults = await pdfSearchPromise;
+      // ── Phase 3: gather all data, then decide whether to use LLM ──────────
+      // Authenticated company users get a real LLM response that reads their
+      // actual report PDFs. Public/unauthenticated users get the fast template path.
+      const [trendResults, { clientReportContext, csvDataContext }] = await Promise.all([
+        pdfSearchPromise,
+        clientDataPromise,
+      ]);
 
-      const earlySummary = buildSummary(query, trendResults, studies, sources, [], []);
-      for (const chunk of earlySummary.split(/(\s+)/)) {
-        if (!chunk) continue;
-        sendEvent({ type: "token", text: chunk });
-        // Small yield so Node can flush and serve other requests between tokens
-        await new Promise(r => setImmediate(r));
+      const hasClientData = clientReportContext.length > 0 || csvDataContext.length > 0;
+
+      let finalSummary: string;
+      let llmRecommendations: string[] = [];
+
+      if (companyId && hasClientData) {
+        // ── LLM path: call OpenAI with the full company context (including
+        // extracted PDF text from csvDataContext) so the model reads the
+        // actual report contents and gives specific, data-grounded answers.
+        const { streamRaResponse } = await import("./ra-llm");
+        const { textStream } = await streamRaResponse({
+          query,
+          sources,
+          companyId,
+          companyName: company?.name,
+          studies,
+          clientReportContext,
+          csvDataContext,
+          trendResults,
+          conversationHistory: [],
+        });
+
+        const RA_DELIM = "---RECOMMENDATIONS---";
+        let fullText = "";
+        let streamedUpTo = 0;
+        let delimiterFound = false;
+
+        for await (const chunk of textStream) {
+          fullText += chunk;
+          if (!delimiterFound) {
+            const delimIdx = fullText.indexOf(RA_DELIM);
+            if (delimIdx !== -1) {
+              delimiterFound = true;
+              const toEmit = fullText.slice(streamedUpTo, delimIdx);
+              if (toEmit) sendEvent({ type: "token", text: toEmit });
+              streamedUpTo = delimIdx;
+            } else {
+              const safeEnd = Math.max(streamedUpTo, fullText.length - (RA_DELIM.length - 1));
+              if (safeEnd > streamedUpTo) {
+                sendEvent({ type: "token", text: fullText.slice(streamedUpTo, safeEnd) });
+                streamedUpTo = safeEnd;
+              }
+            }
+          }
+        }
+        if (!delimiterFound && streamedUpTo < fullText.length) {
+          sendEvent({ type: "token", text: fullText.slice(streamedUpTo) });
+        }
+
+        const delimIdx = fullText.indexOf(RA_DELIM);
+        if (delimIdx !== -1) {
+          finalSummary = fullText.slice(0, delimIdx).trimEnd();
+          const recsRaw = fullText.slice(delimIdx + RA_DELIM.length).trim();
+          try {
+            const parsed = JSON.parse(recsRaw);
+            if (Array.isArray(parsed)) {
+              llmRecommendations = parsed
+                .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+                .slice(0, 4);
+            }
+          } catch { /* fall back to template recs */ }
+        } else {
+          finalSummary = fullText;
+        }
+      } else {
+        // ── Template path: unauthenticated or no company data ───────────────
+        const earlySummary = buildSummary(query, trendResults, studies, sources, [], []);
+        for (const chunk of earlySummary.split(/(\s+)/)) {
+          if (!chunk) continue;
+          sendEvent({ type: "token", text: chunk });
+          await new Promise(r => setImmediate(r));
+        }
+        finalSummary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
       }
 
-      // ── Phase 4: wait for client data, then send structured meta ───────────
-      // By the time streaming finishes the client data is often already done
-      // (they ran in parallel). If not, we wait here briefly.
-      const { clientReportContext, csvDataContext } = await clientDataPromise;
-
       const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
-      const recommendations = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
+      const templateRecs = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
+      const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
-
-      // Recompute summary with full context so structured sections stay coherent
-      // with the displayed text (early summary used PDF results only).
-      const finalSummary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
 
       sendEvent({
         type: "meta",

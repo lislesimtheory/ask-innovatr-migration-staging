@@ -400,7 +400,24 @@ export function extractFindings(
 
   // 1. Raw data / supporting asset findings — filenames are never surfaced to members
   for (const csv of csvSummaries.slice(0, 3)) {
-    // Non-tabular asset (image, video, PPTX, PDF, infographic): note its presence
+    // PDF / PPTX with extracted text — pull the first substantive sentence as a finding
+    if (csv.extractedText) {
+      const sentences = csv.extractedText
+        .split(/(?<=[.!?])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 60 && s.length < 350 && !/^\d+$/.test(s));
+      const best = sentences[0];
+      if (best) {
+        findings.push({
+          text: best.charAt(0).toUpperCase() + best.slice(1),
+          sourceTitle: csv.reportTitle,
+          series: "Client Report",
+        });
+      }
+      continue;
+    }
+
+    // Non-tabular asset (image, video, infographic): note its presence
     if (csv.assetNote) {
       findings.push({
         text: `Supporting material: ${csv.assetNote} — this asset provides additional visual or presentation context for the research conclusions.`,
