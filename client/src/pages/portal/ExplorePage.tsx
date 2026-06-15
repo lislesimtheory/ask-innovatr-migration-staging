@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
-  ArrowRight, BookOpen, Lock, Rocket,
+  ArrowRight, BookOpen, Lock, Rocket, TrendingUp, Zap,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -24,11 +24,13 @@ const SUC_LT   = "#D1FAE5";
 const AMBER_DK = "#B8911A";
 const AMBER_LT = "#FEF6D6";
 
-const EXPLORE_TAB_VALUES = ["intelligence", "sandbox"] as const;
+const EXPLORE_TAB_VALUES = ["intelligence", "trends", "oncliq", "sandbox"] as const;
 type Tab = typeof EXPLORE_TAB_VALUES[number];
 const EXPLORE_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "intelligence", label: "Intelligence Library", testId: "tab-explore-intelligence" },
-  { value: "sandbox",      label: "Sandbox",            testId: "tab-explore-sandbox" },
+  { value: "trends",       label: "Trends",              testId: "tab-explore-trends" },
+  { value: "oncliq",       label: "OnCliq",              testId: "tab-explore-oncliq" },
+  { value: "sandbox",      label: "Sandbox",             testId: "tab-explore-sandbox" },
 ];
 
 const AI_EXPLORE_RESPONSES = [
@@ -124,6 +126,104 @@ export default function ExplorePage() {
         <div className="portal-body">
           {/* Main content — full width, no rail */}
           <div className="portal-main-scroll">
+
+            {/* ── TRENDS COMING SOON ── */}
+            {activeTab === "trends" && (
+              <div className="flex flex-col items-center justify-center py-16 px-4">
+                <div
+                  className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
+                  style={{ background: "linear-gradient(135deg, #D1FAE5 0%, #a7f3d0 100%)", border: "1px solid #a7f3d0" }}
+                >
+                  <TrendingUp className="w-8 h-8" style={{ color: SUCCESS }} />
+                </div>
+                <div className="text-[11px] font-bold tracking-widest uppercase mb-3" style={{ color: CORAL }}>
+                  Coming Soon
+                </div>
+                <h2 className="font-serif text-2xl text-center mb-3" style={{ color: VDK }}>
+                  Trends is on its way
+                </h2>
+                <p className="text-sm text-center max-w-md leading-relaxed mb-6" style={{ color: N500 }}>
+                  Get real-time trend signals curated for your category — from emerging consumer behaviours to category-level shifts spotted before they go mainstream.
+                </p>
+                <div
+                  className="rounded-2xl px-6 py-4 text-center max-w-sm"
+                  style={{ background: "#F0FAF5", border: "1px solid #a7f3d0" }}
+                >
+                  <div className="text-xs font-semibold mb-1" style={{ color: SUCCESS }}>What to expect</div>
+                  <ul className="text-xs space-y-1.5 text-left" style={{ color: N500 }}>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: SUCCESS }} />
+                      Weekly trend signals ranked by category relevance
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: SUCCESS }} />
+                      Early-stage behaviour shifts with commercial context
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: SUCCESS }} />
+                      Direct links to related Intelligence Library reports
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  onClick={() => void setActiveTab("intelligence")}
+                  className="mt-6 text-sm font-semibold flex items-center gap-1.5"
+                  style={{ color: VIO }}
+                  data-testid="button-trends-to-library"
+                >
+                  Browse the Intelligence Library <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* ── ONCLIQ COMING SOON ── */}
+            {activeTab === "oncliq" && (
+              <div className="flex flex-col items-center justify-center py-16 px-4">
+                <div
+                  className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
+                  style={{ background: "linear-gradient(135deg, #FEF6D6 0%, #fde68a 100%)", border: `1px solid ${AMBER_LT}` }}
+                >
+                  <Zap className="w-8 h-8" style={{ color: AMBER_DK }} />
+                </div>
+                <div className="text-[11px] font-bold tracking-widest uppercase mb-3" style={{ color: CORAL }}>
+                  Coming Soon
+                </div>
+                <h2 className="font-serif text-2xl text-center mb-3" style={{ color: VDK }}>
+                  OnCliq is coming
+                </h2>
+                <p className="text-sm text-center max-w-md leading-relaxed mb-6" style={{ color: N500 }}>
+                  OnCliq brings social listening and community-level signals into your research workflow — surfacing what real people are saying about your category right now.
+                </p>
+                <div
+                  className="rounded-2xl px-6 py-4 text-center max-w-sm"
+                  style={{ background: "#FFFBEB", border: `1px solid ${AMBER_LT}` }}
+                >
+                  <div className="text-xs font-semibold mb-1" style={{ color: AMBER_DK }}>What to expect</div>
+                  <ul className="text-xs space-y-1.5 text-left" style={{ color: N500 }}>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: AMBER_DK }} />
+                      Live social and community sentiment by category
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: AMBER_DK }} />
+                      Emerging language and frames consumers are using
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: AMBER_DK }} />
+                      Conversation triggers that feed directly into TEST24 briefs
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  onClick={() => void setActiveTab("intelligence")}
+                  className="mt-6 text-sm font-semibold flex items-center gap-1.5"
+                  style={{ color: VIO }}
+                  data-testid="button-oncliq-to-library"
+                >
+                  Browse the Intelligence Library <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {/* ── SANDBOX COMING SOON ── */}
             {activeTab === "sandbox" && (
