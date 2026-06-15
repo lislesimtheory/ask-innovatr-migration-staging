@@ -34,10 +34,14 @@ import { useToast } from "@/hooks/use-toast";
 import PortalLayout from "./PortalLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation, useSearch } from "wouter";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import type { ClientReport, Study } from "@shared/schema";
 
 import test24BasicImage from "@assets/Test24_Basic_1765398265879.png";
 import test24ProImage from "@assets/Test24_Pro_1765398265879.png";
 import consultImage from "@assets/Consult_1765398265878.png";
+
+type PortalClientReport = ClientReport & { companyName?: string };
 
 const getStudyTypeImage = (studyType: string | null): string | null => {
   if (!studyType) return null;
@@ -56,57 +60,6 @@ const formatStudyType = (studyType: string | null): string => {
   return studyType;
 };
 
-interface ClientReport {
-  id: string;
-  companyId: string;
-  companyName?: string;
-  title: string;
-  description: string | null;
-  studyType: string | null;
-  industry: string | null;
-  pdfUrl: string | null;
-  dashboardUrl: string | null;
-  upsiideUrl: string | null;
-  thumbnailUrl: string | null;
-  tags: string[];
-  status: string | null;
-  uploadedAt: string;
-  createdAt: string;
-  updatedAt: string;
-  // Structured data fields
-  topIdeaLabel: string | null;
-  topIdeaIdeaScore: number | null;
-  topIdeaInterest: number | null;
-  topIdeaCommitment: number | null;
-  lowestIdeaLabel: string | null;
-  lowestIdeaIdeaScore: number | null;
-  lowestIdeaInterest: number | null;
-  lowestIdeaCommitment: number | null;
-  verbatim1: string | null;
-  verbatim2: string | null;
-}
-
-interface Study {
-  id: string;
-  briefId: string | null;
-  companyId: string | null;
-  companyName: string;
-  title: string;
-  description: string | null;
-  studyType: "basic" | "pro";
-  status: "NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED";
-  statusUpdatedAt: string | null;
-  isTest24: boolean;
-  tags: string[];
-  reportUrl: string | null;
-  deliveryDate: string | null;
-  clientReportId: string | null;
-  submittedByEmail: string;
-  submittedByName: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export default function PastResearch() {
   const { user, company, isAdmin, hasPaidSeatAccess } = useAuth();
   const { toast } = useToast();
@@ -116,10 +69,6 @@ export default function PastResearch() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTag, setFilterTag] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [reports, setReports] = useState<ClientReport[]>([]);
-  const [studies, setStudies] = useState<Study[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [, setTimeNow] = useState(Date.now());
   const [viewingCompany, setViewingCompany] = useState<{ id: string; name: string } | null>(null);
   
@@ -193,48 +142,40 @@ export default function PastResearch() {
     return () => clearInterval(interval);
   }, []);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const [reportsRes, studiesRes] = await Promise.all([
-        fetch("/api/member/client-reports"),
-        fetch("/api/member/studies")
-      ]);
-      
-      if (!reportsRes.ok) {
-        console.error("Failed to fetch reports");
-      }
-      if (!studiesRes.ok) {
-        console.error("Failed to fetch studies");
-      }
-      
-      const [reportsData, studiesData] = await Promise.all([
-        reportsRes.ok ? reportsRes.json() : [],
-        studiesRes.ok ? studiesRes.json() : []
-      ]);
-      
-      setReports(reportsData);
-      setStudies(studiesData);
-    } catch (err) {
-      setError("Failed to load your research");
-    } finally {
-      setLoading(false);
-    }
+  const queryClient = useQueryClient();
+
+  const { data: reports = [], isLoading: reportsLoading, refetch: refetchReports } = useQuery<PortalClientReport[]>({
+    queryKey: ["/api/member/client-reports", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/client-reports");
+      if (!res.ok) throw new Error("Failed to fetch client reports");
+      return res.json();
+    },
+    enabled: !!user?.companyId || isAdmin,
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: studies = [], isLoading: studiesLoading, refetch: refetchStudies } = useQuery<Study[]>({
+    queryKey: ["/api/member/studies", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/studies");
+      if (!res.ok) throw new Error("Failed to fetch studies");
+      return res.json();
+    },
+    enabled: !!user?.companyId || isAdmin,
+    placeholderData: keepPreviousData,
+  });
+
+  const loading = reportsLoading || studiesLoading;
+
+  const handleRefresh = () => {
+    refetchReports();
+    refetchStudies();
   };
 
-  useEffect(() => {
-    if (user?.email && (user?.companyId || isAdmin || viewCompanyId)) {
-      fetchData();
-    } else if (user?.email) {
-      setLoading(false);
-    }
-  }, [user?.companyId, user?.email, isAdmin, viewCompanyId]);
-
   const allTags = Array.from(new Set([
-    ...reports.flatMap(r => r.tags),
-    ...studies.flatMap(s => s.tags)
+    ...reports.flatMap(r => r.tags ?? []),
+    ...studies.flatMap(s => s.tags ?? [])
   ])).sort();
 
   const inProgressStudies = studies.filter(s => 
@@ -243,15 +184,15 @@ export default function PastResearch() {
     (searchQuery === "" || 
       s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase())))
+      (s.tags ?? []).some(t => t.toLowerCase().includes(searchQuery.toLowerCase())))
   );
 
   const filteredReports = reports.filter((report) => {
     const matchesSearch =
       report.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       report.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesTag = filterTag === "all" || report.tags.includes(filterTag);
+      (report.tags ?? []).some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesTag = filterTag === "all" || (report.tags ?? []).includes(filterTag);
     return matchesSearch && matchesTag;
   });
 
@@ -282,10 +223,10 @@ export default function PastResearch() {
     return (searchQuery === "" || 
       s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase())));
+      (s.tags ?? []).some(t => t.toLowerCase().includes(searchQuery.toLowerCase())));
   });
 
-  const formatDate = (dateStr: string) => {
+  const formatDate = (dateStr: Date | string) => {
     return new Date(dateStr).toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
@@ -293,7 +234,7 @@ export default function PastResearch() {
     });
   };
 
-  const handleDownload = async (report: ClientReport) => {
+  const handleDownload = async (report: PortalClientReport) => {
     if (!report.pdfUrl) return;
     logActivity("download_client_report", { entityType: "client_report", entityId: report.id, entityName: report.title });
     
@@ -410,7 +351,8 @@ export default function PastResearch() {
       toast({ title: "Report updated", description: pdfFile ? "Report and PDF saved successfully" : "Changes saved successfully" });
       setPdfFile(null);
       setEditReportOpen(false);
-      fetchData();
+      queryClient.invalidateQueries({ queryKey: ["/api/member/client-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/member/studies"] });
     } catch (err) {
       toast({ title: "Error", description: "Failed to save changes", variant: "destructive" });
     } finally {
@@ -431,7 +373,8 @@ export default function PastResearch() {
       setDeleteReportOpen(false);
       setEditReportOpen(false);
       setEditingReport(null);
-      fetchData();
+      queryClient.invalidateQueries({ queryKey: ["/api/member/client-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/member/studies"] });
     } catch (err) {
       toast({ title: "Error", description: "Failed to delete report", variant: "destructive" });
     } finally {
@@ -469,7 +412,8 @@ export default function PastResearch() {
       toast({ title: "Study updated", description: `Status changed to ${studyStatusForm.status === "COMPLETED" ? "Completed" : studyStatusForm.status === "ANALYSING_DATA" ? "Analysing Data" : studyStatusForm.status === "AUDIENCE_LIVE" ? "Audience Live" : "New"}` });
       setEditStudyOpen(false);
       setEditingStudy(null);
-      fetchData();
+      queryClient.invalidateQueries({ queryKey: ["/api/member/client-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/member/studies"] });
     } catch (err) {
       toast({ title: "Error", description: "Failed to update study status", variant: "destructive" });
     } finally {
@@ -477,7 +421,7 @@ export default function PastResearch() {
     }
   };
 
-  const getStatusBadge = (status: Study["status"]) => {
+  const getStatusBadge = (status: string) => {
     switch (status) {
       case "NEW":
         return <Badge className="bg-blue-500/15 text-blue-600 border-blue-500/30">Submitted</Badge>;
@@ -492,7 +436,7 @@ export default function PastResearch() {
     }
   };
 
-  const getStatusIcon = (status: Study["status"]) => {
+  const getStatusIcon = (status: string) => {
     switch (status) {
       case "NEW":
         return <Clock className="w-5 h-5 text-blue-500" />;
@@ -507,7 +451,7 @@ export default function PastResearch() {
     }
   };
 
-  const calculateCountdown = (statusUpdatedAt: string | null) => {
+  const calculateCountdown = (statusUpdatedAt: Date | string | null) => {
     if (!statusUpdatedAt) return null;
     
     const startTime = new Date(statusUpdatedAt).getTime();
@@ -525,7 +469,7 @@ export default function PastResearch() {
     return { hours, minutes, seconds, expired: false };
   };
 
-  const CountdownTimer = ({ statusUpdatedAt }: { statusUpdatedAt: string | null }) => {
+  const CountdownTimer = ({ statusUpdatedAt }: { statusUpdatedAt: Date | string | null }) => {
     const countdown = calculateCountdown(statusUpdatedAt);
     if (!countdown) return null;
     
@@ -585,7 +529,7 @@ export default function PastResearch() {
             <Button
               variant="outline"
               size="icon"
-              onClick={fetchData}
+              onClick={handleRefresh}
               disabled={loading}
               data-testid="button-refresh"
             >
@@ -787,16 +731,6 @@ export default function PastResearch() {
               <div className="flex items-center justify-center h-64">
                 <RefreshCw className="w-8 h-8 animate-spin text-muted-foreground" />
               </div>
-            ) : error ? (
-              <Card>
-                <CardContent className="p-12 text-center">
-                  <p className="text-destructive mb-4">{error}</p>
-                  <Button onClick={fetchData} variant="outline">
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Retry
-                  </Button>
-                </CardContent>
-              </Card>
             ) : (
               <>
                 {activeCount > 0 && (
@@ -845,7 +779,7 @@ export default function PastResearch() {
                                 )}
                                 
                                 <div className="flex items-center gap-2 mt-3 flex-wrap">
-                                  {study.tags.slice(0, 3).map(tag => (
+                                  {(study.tags ?? []).slice(0, 3).map(tag => (
                                     <Badge key={tag} variant="secondary" className="text-xs">
                                       {tag}
                                     </Badge>
@@ -933,7 +867,7 @@ export default function PastResearch() {
                                 )}
                                 
                                 <div className="flex items-center gap-2 mt-3 flex-wrap">
-                                  {report.tags.slice(0, 3).map(tag => (
+                                  {(report.tags ?? []).slice(0, 3).map(tag => (
                                     <Badge key={tag} variant="secondary" className="text-xs">
                                       {tag}
                                     </Badge>
@@ -996,7 +930,7 @@ export default function PastResearch() {
                         >
                           <CardHeader>
                             <div className="flex items-center gap-2 mb-2 flex-wrap">
-                              {study.tags.slice(0, 2).map(tag => (
+                              {(study.tags ?? []).slice(0, 2).map(tag => (
                                 <Badge key={tag} variant="secondary" className="text-xs">
                                   {tag}
                                 </Badge>
@@ -1260,7 +1194,7 @@ export default function PastResearch() {
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 mb-1 flex-wrap">
                                   <h3 className="font-semibold truncate">{study.title}</h3>
-                                  {study.tags.slice(0, 2).map(tag => (
+                                  {(study.tags ?? []).slice(0, 2).map(tag => (
                                     <Badge key={tag} variant="secondary" className="text-xs">
                                       {tag}
                                     </Badge>

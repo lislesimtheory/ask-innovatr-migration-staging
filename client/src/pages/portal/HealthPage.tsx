@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { useLocation } from "wouter";
@@ -127,7 +127,8 @@ export default function HealthPage() {
       if (!response.ok) throw new Error("Failed to fetch client reports");
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
+    placeholderData: keepPreviousData,
   });
 
   /* ── Derive all computed values from real data ─────────── */

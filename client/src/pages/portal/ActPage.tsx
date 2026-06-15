@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   MessageSquare, ArrowRight, Lock, Send,
@@ -148,7 +148,8 @@ export default function ActPage() {
       if (!response.ok) throw new Error("Failed to fetch studies");
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
+    placeholderData: keepPreviousData,
   });
 
   const connectedStudies = useMemo(

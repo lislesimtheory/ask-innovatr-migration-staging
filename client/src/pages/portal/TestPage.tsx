@@ -7,7 +7,7 @@ import {
   Search, AlertTriangle, BarChart2, Star,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -258,7 +258,8 @@ export default function TestPage() {
       if (!response.ok) throw new Error("Failed to fetch client reports");
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
+    placeholderData: keepPreviousData,
   });
 
   const { data: userActivity } = useQuery<{ basicCreditsRemaining: number; proCreditsRemaining: number }>({
@@ -268,7 +269,7 @@ export default function TestPage() {
       if (!response.ok) throw new Error("Failed to fetch member activity");
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
   });
 
   const { data: digStudiesData } = useDigStudies(!!user);

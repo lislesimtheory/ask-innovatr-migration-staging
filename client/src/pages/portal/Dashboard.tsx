@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import PortalLayout from "./PortalLayout";
 import type { ClientReport, Company, Study } from "@shared/schema";
 import { usePortalFeed } from "@/lib/portal-feed";
@@ -123,7 +123,8 @@ export default function Dashboard() {
       if (!r.ok) throw new Error("Failed to fetch studies");
       return r.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
+    placeholderData: keepPreviousData,
   });
 
   const { data: clientReports = [], isLoading: loadingClientReports } = useQuery<PortalClientReport[]>({
@@ -133,7 +134,8 @@ export default function Dashboard() {
       if (!r.ok) throw new Error("Failed to fetch client reports");
       return r.json();
     },
-    enabled: !!user,
+    enabled: !!user?.companyId,
+    placeholderData: keepPreviousData,
   });
 
   const { data: portalFeed, isLoading: loadingPortalFeed } = usePortalFeed(!!user);
@@ -158,8 +160,8 @@ export default function Dashboard() {
   const showLowCreditsBanner = !loadingCompany && basicCredits <= 2 && !(basicCredits === 0 && proCredits === 0);
 
   const studiesDone = useMemo(
-    () => studies.filter((study) => study.status === "COMPLETED").length,
-    [studies],
+    () => clientReports.filter((r) => r.status?.toLowerCase() === "completed").length,
+    [clientReports],
   );
   const liveStudies = useMemo(
     () => studies.filter((study) => LIVE_STUDY_STATUSES.has(study.status)).length,
@@ -171,7 +173,7 @@ export default function Dashboard() {
     return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   })();
 
-  const dataLoading = loadingCompany || loadingStudies || loadingPortalFeed;
+  const dataLoading = loadingCompany || loadingStudies || loadingClientReports || loadingPortalFeed;
   const nextAction = useMemo(
     () =>
       dataLoading
@@ -513,7 +515,7 @@ export default function Dashboard() {
                 <div className="text-sm font-semibold" style={{ color: VDK }}>
                   Studies
                   <span className="ml-2 text-xs font-normal" style={{ color: N500 }}>
-                    {studiesDone} of {studies.length} completed
+                    {studiesDone} of {clientReports.length} completed
                   </span>
                 </div>
                 <div className="text-xs" style={{ color: N500 }}>
