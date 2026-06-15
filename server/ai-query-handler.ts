@@ -1,10 +1,11 @@
 import { searchPDFs, PDF_CATALOG, type SearchResult } from "./pdf-library";
 import { downloadFile } from "./app-storage";
-import * as pdfParseMod from "pdf-parse";
+import { createRequire } from "module";
 import JSZip from "jszip";
-// pdf-parse v2 ships as CJS — the ESM wrapper may not expose a default
-const pdfParse: (buf: Buffer) => Promise<{ text: string }> =
-  (pdfParseMod as any).default ?? (pdfParseMod as any);
+// pdf-parse ships as CJS; use createRequire so the named exports are available
+// in ESM/tsx context without relying on a non-existent default export.
+const _require = createRequire(import.meta.url);
+const { PDFParse: _PDFParse } = _require("pdf-parse") as { PDFParse: new (opts: { data: Buffer | Uint8Array }) => { getText(): Promise<{ text: string }>; destroy(): Promise<void> } };
 
 export type AISource = "trends" | "research" | "combined";
 
@@ -161,8 +162,10 @@ function assetTypeLabel(filename: string): string {
 /** Extract all readable text from a PDF buffer using pdf-parse. */
 async function extractPdfText(buffer: Buffer): Promise<string> {
   try {
-    const data = await pdfParse(buffer);
-    return data.text.replace(/\s+/g, " ").trim();
+    const parser = new _PDFParse({ data: buffer });
+    const data = await parser.getText();
+    await parser.destroy();
+    return (data.text || "").replace(/\s+/g, " ").trim();
   } catch {
     return "";
   }

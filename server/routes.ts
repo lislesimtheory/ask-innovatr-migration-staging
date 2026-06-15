@@ -4594,7 +4594,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // List files in App Storage
   app.get("/api/admin/files", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const prefix = req.query.prefix as string | undefined;
