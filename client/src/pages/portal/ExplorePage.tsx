@@ -24,12 +24,12 @@ const SUC_LT   = "#D1FAE5";
 const AMBER_DK = "#B8911A";
 const AMBER_LT = "#FEF6D6";
 
-const EXPLORE_TAB_VALUES = ["intelligence", "trends", "oncliq", "sandbox"] as const;
+const EXPLORE_TAB_VALUES = ["intelligence", "trends", "onecliq", "sandbox"] as const;
 type Tab = typeof EXPLORE_TAB_VALUES[number];
 const EXPLORE_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "intelligence", label: "Intelligence Library", testId: "tab-explore-intelligence" },
   { value: "trends",       label: "Trends",              testId: "tab-explore-trends" },
-  { value: "oncliq",       label: "OnCliq",              testId: "tab-explore-oncliq" },
+  { value: "onecliq",      label: "OneCliq",             testId: "tab-explore-onecliq" },
   { value: "sandbox",      label: "Sandbox",             testId: "tab-explore-sandbox" },
 ];
 
@@ -176,8 +176,8 @@ export default function ExplorePage() {
               </div>
             )}
 
-            {/* ── ONCLIQ COMING SOON ── */}
-            {activeTab === "oncliq" && (
+            {/* ── ONECLIQ COMING SOON ── */}
+            {activeTab === "onecliq" && (
               <div className="flex flex-col items-center justify-center py-16 px-4">
                 <div
                   className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
@@ -189,10 +189,10 @@ export default function ExplorePage() {
                   Coming Soon
                 </div>
                 <h2 className="font-serif text-2xl text-center mb-3" style={{ color: VDK }}>
-                  OnCliq is coming
+                  OneCliq is on its way
                 </h2>
                 <p className="text-sm text-center max-w-md leading-relaxed mb-6" style={{ color: N500 }}>
-                  OnCliq brings social listening and community-level signals into your research workflow — surfacing what real people are saying about your category right now.
+                  OneCliq brings social listening and community-level signals into your research workflow — surfacing what real people are saying about your category right now.
                 </p>
                 <div
                   className="rounded-2xl px-6 py-4 text-center max-w-sm"
