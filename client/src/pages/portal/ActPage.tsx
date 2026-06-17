@@ -248,11 +248,9 @@ export default function ActPage() {
 
             {activeTab !== "assistant" && (
               <AskInnovatrBar
-                helperText="Ask about your gaps, next steps and planning"
-                infoText="Ask Innovatr uses your research portfolio and strategy data to help you decide what to do next."
-                placeholder="Ask about your next move…"
+                phase="act"
+                placeholder="What should I do next based on my research?"
                 accentColor={CORAL}
-                defaultSource="combined"
                 testIdPrefix="act-ai"
               />
             )}

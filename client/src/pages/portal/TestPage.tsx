@@ -358,11 +358,9 @@ export default function TestPage() {
           <div className="portal-main-scroll">
             {activeTab !== "assistant" && (
               <AskInnovatrBar
-                helperText="Ask about your studies and research results"
-                infoText="Ask Innovatr analyses your Test24 studies and client reports to answer questions about your research findings."
-                placeholder="Ask about your study results…"
+                phase="test"
+                placeholder="Ask about your studies or research results…"
                 accentColor={SUCCESS}
-                defaultSource="research"
                 testIdPrefix="test-ai"
               />
             )}

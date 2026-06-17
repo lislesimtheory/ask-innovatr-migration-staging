@@ -12,9 +12,18 @@ export interface ProviderConfig {
   baseUrl?: string | null;
 }
 
+export type PortalPhase = "explore" | "test" | "act";
+
+const PHASE_CONTEXT: Record<PortalPhase, string> = {
+  explore: `Phase: EXPLORE — The user is deciding what to test. They are scanning for signals, gaps, and opportunities in the market. Help them identify what questions are worth testing, what market opportunities exist, and what they do not yet know. Do not jump to action recommendations — focus on discovery and direction.`,
+  test:    `Phase: TEST — The user is running or reviewing research. They are commissioning studies or interpreting results. Help them design better tests, interpret study scores, and understand what their results mean. Focus on the quality and meaning of their data.`,
+  act:     `Phase: ACT — The user wants to know what to do next based on their research results. They need strategic recommendations and clear prioritisation. Bridge the gap between what they know and what they should do in the next 30–90 days.`,
+};
+
 export interface RaLlmOptions {
   query: string;
   sources: AISource;
+  phase?: PortalPhase;
   companyId: string | undefined;
   companyName: string | undefined;
   companyIndustry?: string | null;
@@ -234,6 +243,10 @@ function buildUserMessage(opts: RaLlmOptions): string {
     } else {
       sections.push(`=== COMPANY DATA ===\nNo proprietary studies or client reports found for this company. Do not fabricate data.\n\nPORTAL ONBOARDING CONTEXT: This team has not yet uploaded any research. Your job is to acknowledge this clearly, then give them three concrete portal actions to take RIGHT NOW — do not give generic strategy advice:\n1. Upload a client research PDF or PPTX deck into the portal (contact/upload action)\n2. Launch a Test24 Brief to commission new fieldwork (launch_brief action)\n3. Browse the Trends Library to find relevant market signals while waiting for their own data (view_report action)\nMap each action to the correct ctaType in your recommendations JSON.`);
     }
+  }
+
+  if (opts.phase) {
+    sections.push(`=== PORTAL PHASE CONTEXT ===\n${PHASE_CONTEXT[opts.phase]}`);
   }
 
   if (conversationHistory.length > 0) {

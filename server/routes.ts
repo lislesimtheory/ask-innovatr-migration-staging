@@ -5960,6 +5960,8 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       role:    z.enum(["user", "ai"]),
       content: z.string().max(2000),
     })).max(10).optional(),
+    // phase: the portal phase the user is currently in, used to tailor the LLM response.
+    phase: z.enum(["explore", "test", "act"]).optional(),
     // companyId is intentionally NOT accepted from the client — research is
     // always scoped to the authenticated user's company via req.user.companyId
   });
@@ -5971,7 +5973,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, history } = parsed.data;
+      const { query, sources, reportFilter, history, phase } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6147,6 +6149,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           csvDataContext,
           trendResults: filteredTrendResults,
           conversationHistory: (history ?? []).map(m => ({ role: m.role === "ai" ? "assistant" : "user" as const, content: m.content })),
+          phase,
           providerConfig,
         });
 

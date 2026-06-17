@@ -111,11 +111,9 @@ export default function ExplorePage() {
           {/* Main content — full width, no rail */}
           <div className="portal-main-scroll">
             <AskInnovatrBar
-              helperText="Ask about market trends and category signals"
-              infoText="Ask Innovatr searches the Trends Library to answer your market and category questions. Results appear inline — no tab switch needed."
-              placeholder="Ask about trends in your category…"
+              phase="explore"
+              placeholder="What should I explore before deciding what to test?"
               accentColor={VIO}
-              defaultSource="trends"
               testIdPrefix="explore-ai"
             />
 
