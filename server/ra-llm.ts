@@ -24,6 +24,7 @@ export interface RaLlmOptions {
   query: string;
   sources: AISource;
   phase?: PortalPhase;
+  deepResearch?: boolean;
   companyId: string | undefined;
   companyName: string | undefined;
   companyIndustry?: string | null;
@@ -243,6 +244,10 @@ function buildUserMessage(opts: RaLlmOptions): string {
     } else {
       sections.push(`=== COMPANY DATA ===\nNo proprietary studies or client reports found for this company. Do not fabricate data.\n\nPORTAL ONBOARDING CONTEXT: This team has not yet uploaded any research. Your job is to acknowledge this clearly, then give them three concrete portal actions to take RIGHT NOW — do not give generic strategy advice:\n1. Upload a client research PDF or PPTX deck into the portal (contact/upload action)\n2. Launch a Test24 Brief to commission new fieldwork (launch_brief action)\n3. Browse the Trends Library to find relevant market signals while waiting for their own data (view_report action)\nMap each action to the correct ctaType in your recommendations JSON.`);
     }
+  }
+
+  if (opts.deepResearch) {
+    sections.push(`=== DEEP RESEARCH MODE ===\nYou are operating in Deep Research mode. In addition to the provided data sources, actively draw on your general training knowledge about market trends, consumer behaviour, category dynamics, and competitive landscape. Cross-reference the Innovatr intelligence and client data with broader market context from your training. Provide a thorough, synthesised analysis — do not limit yourself to only what is in the provided excerpts. Do not fabricate specific statistics or invent proprietary data, but do enrich your answer with your understanding of the market.`);
   }
 
   if (opts.phase) {
