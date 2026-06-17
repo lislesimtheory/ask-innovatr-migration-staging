@@ -6116,8 +6116,9 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return;
       }
 
-      if (companyId && hasClientData) {
-        // ── LLM path: call the configured provider with full company context ──
+      if (companyId) {
+        // ── LLM path: authenticated company users always use the provider ──
+        // Even with no client data, the LLM gives onboarding/portal-action guidance
         const { streamRaResponse } = await import("./ra-llm");
         const { textStream } = await streamRaResponse({
           query,
