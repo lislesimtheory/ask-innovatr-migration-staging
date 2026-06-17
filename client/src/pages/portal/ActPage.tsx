@@ -7,7 +7,7 @@ import {
   FlaskConical, Layers, Lightbulb, CheckCircle2, Gift, Brain, Palette,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { AIChatWidget } from "@/components/portal/AIChatWidget";
+import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -46,17 +46,11 @@ const ACT_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "gaps", label: "Gaps", testId: "tab-act-gaps" },
   { value: "nextsteps", label: "Next Steps", testId: "tab-act-nextsteps" },
   { value: "planning", label: "Planning Assistant", testId: "tab-act-planning" },
-  { value: "assistant", label: "Research Assistant", testId: "tab-act-assistant" },
+  { value: "assistant", label: "Ask Innovatr", testId: "tab-act-assistant" },
 ];
 
 const PLANNING_GREETING = "Loading your portfolio context…";
 
-const AI_ACT_RESPONSES = [
-  "Based on your current portfolio gaps, the highest-priority move is to address your pricing-perception gap before your next launch window. A quick concept test on two price-point variants would de-risk the decision significantly.",
-  "Your evidence base shows three studies completed and two gaps still open. The strongest next step is closing the distribution-channel gap — that's where your conversion evidence is thinnest.",
-  "Looking at your next steps, the sequence I'd recommend is: (1) close the open brief, (2) run a packaging-variant test, (3) brief for a new category entry once baseline evidence is in.",
-  "The planning signal I'd flag most urgently: your most recent study closed 60 days ago. Without fresh evidence, downstream decisions will be based on ageing data. A short pulse study would reset the baseline.",
-];
 
 const LIVE_STUDY_STATUSES = new Set(["NEW", "AUDIENCE_LIVE", "ANALYSING_DATA"]);
 
@@ -246,20 +240,22 @@ export default function ActPage() {
                 </p>
               </div>
             </div>
-            <AIChatWidget
-              title="Act AI"
-              subtitle="Ask about your gaps and next steps"
-              prompts={["What should I prioritise next?", "Which gap is most urgent to close?"]}
-              placeholder="Ask about your next move…"
-              accentColor={CORAL}
-              responses={AI_ACT_RESPONSES}
-              testIdPrefix="act-ai"
-            />
 
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
 
             <div className="portal-body">
               <div className="portal-main-scroll">
+
+            {activeTab !== "assistant" && (
+              <AskInnovatrBar
+                helperText="Ask about your gaps, next steps and planning"
+                infoText="Ask Innovatr uses your research portfolio and strategy data to help you decide what to do next."
+                placeholder="Ask about your next move…"
+                accentColor={CORAL}
+                defaultSource="combined"
+                testIdPrefix="act-ai"
+              />
+            )}
 
             {/* ── GAPS TAB ── */}
             {activeTab === "gaps" && (

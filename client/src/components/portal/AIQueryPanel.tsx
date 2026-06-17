@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch, SlidersHorizontal, Check } from "lucide-react";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -365,16 +366,37 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
 export default function AIQueryPanel({
   accentColor = VIO,
   suggestedPrompts = [],
-  label = "Insights AI",
+  label = "Ask Innovatr",
   defaultSource = "combined",
 }: Props) {
-  const [source, setSource]       = useState<Source>(defaultSource);
-  const [input, setInput]         = useState("");
-  const [messages, setMessages]   = useState<ChatMessage[]>([]);
-  const [showSources, setShowSources] = useState(false);
-  const [isPending, setIsPending] = useState(false);
+  const [source, setSource]               = useState<Source>(defaultSource);
+  const [input, setInput]                 = useState("");
+  const [messages, setMessages]           = useState<ChatMessage[]>([]);
+  const [showSources, setShowSources]     = useState(false);
+  const [showReportFilter, setShowReportFilter] = useState(false);
+  const [selectedReports, setSelectedReports]   = useState<Set<string>>(new Set());
+  const [isPending, setIsPending]         = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
+
+  // Fetch trends library reports for the report filter panel
+  const { data: trendReports = [] } = useQuery<{ id: string; title: string; series?: string; category?: string }[]>({
+    queryKey: ["/api/member/reports"],
+    queryFn: async () => {
+      const r = await fetch("/api/member/reports");
+      if (!r.ok) throw new Error("Failed to fetch reports");
+      return r.json();
+    },
+  });
+
+  const toggleReport = (title: string) => {
+    setSelectedReports(prev => {
+      const next = new Set(prev);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -407,7 +429,11 @@ export default function AIQueryPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ query: q, sources: source }),
+        body: JSON.stringify({
+          query: q,
+          sources: source,
+          ...(selectedReports.size > 0 ? { reportFilter: Array.from(selectedReports) } : {}),
+        }),
         signal: controller.signal,
       });
 
@@ -493,7 +519,7 @@ export default function AIQueryPanel({
     } finally {
       setIsPending(false);
     }
-  }, [input, source, isPending]);
+  }, [input, source, isPending, selectedReports]);
 
   const currentOption = SOURCE_OPTIONS.find(s => s.value === source)!;
   const Icon = currentOption.icon;
@@ -517,8 +543,9 @@ export default function AIQueryPanel({
         </span>
       </div>
 
-      {/* Source selector */}
+      {/* Source selector + report filter */}
       <div className="flex-shrink-0" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
+        {/* Source type row */}
         <button
           className="w-full flex items-center gap-2 px-3 py-2 text-left"
           onClick={() => setShowSources(o => !o)}
@@ -559,6 +586,78 @@ export default function AIQueryPanel({
               );
             })}
           </div>
+        )}
+
+        {/* Trend report filter — visible when source includes trends */}
+        {(source === "trends" || source === "combined") && trendReports.length > 0 && (
+          <>
+            <div style={{ borderTop: `1px solid ${N200}` }}>
+              <button
+                className="w-full flex items-center gap-2 px-3 py-2 text-left"
+                onClick={() => setShowReportFilter(o => !o)}
+                data-testid="button-ai-report-filter-toggle"
+              >
+                <SlidersHorizontal className="w-3 h-3 flex-shrink-0" style={{ color: selectedReports.size > 0 ? accentColor : N400 }} />
+                <span className="text-[11px] font-semibold flex-1" style={{ color: selectedReports.size > 0 ? accentColor : VDK }}>
+                  {selectedReports.size > 0 ? `${selectedReports.size} report${selectedReports.size > 1 ? "s" : ""} selected` : "Filter reports"}
+                </span>
+                {selectedReports.size > 0 && (
+                  <button
+                    onClick={e => { e.stopPropagation(); setSelectedReports(new Set()); }}
+                    className="text-[10px] px-1.5 py-0.5 rounded"
+                    style={{ background: accentColor + "20", color: accentColor }}
+                    data-testid="button-ai-report-filter-clear"
+                  >
+                    Clear
+                  </button>
+                )}
+                {showReportFilter
+                  ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                  : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                }
+              </button>
+            </div>
+            {showReportFilter && (
+              <div className="px-2 pb-2 max-h-48 overflow-y-auto flex flex-col gap-0.5">
+                {trendReports.map(r => {
+                  const isOn = selectedReports.has(r.title);
+                  const series = r.series || r.category || "";
+                  const seriesColor = SERIES_COLOR[series] ?? N400;
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => toggleReport(r.title)}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-md text-left w-full transition-colors"
+                      style={{
+                        background: isOn ? accentColor + "10" : "transparent",
+                        border: `1px solid ${isOn ? accentColor + "30" : "transparent"}`,
+                      }}
+                      data-testid={`button-report-toggle-${r.id}`}
+                    >
+                      <div
+                        className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
+                        style={{
+                          background: isOn ? accentColor : "#fff",
+                          border: `1.5px solid ${isOn ? accentColor : N200}`,
+                        }}
+                      >
+                        {isOn && <Check className="w-2.5 h-2.5 text-white" />}
+                      </div>
+                      <span className="text-[11px] flex-1 leading-tight" style={{ color: VDK }}>{r.title}</span>
+                      {series && (
+                        <span
+                          className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                          style={{ background: seriesColor + "20", color: seriesColor }}
+                        >
+                          {series}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
 

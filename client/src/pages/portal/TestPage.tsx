@@ -16,6 +16,7 @@ import { useDigStudies, useDigRanking } from "@/lib/dig-api";
 import { mapPreferredDigStudiesByReportId } from "@/lib/dig-study-selection";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
+import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
 import {
   BarChart as ReBarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip, ResponsiveContainer, Legend as ReLegend,
 } from "recharts";
@@ -48,7 +49,7 @@ const TEST_TAB_VALUES = ["studies", "assistant"] as const;
 type Tab = typeof TEST_TAB_VALUES[number];
 const TEST_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "studies", label: "Studies", testId: "tab-test-studies" },
-  { value: "assistant", label: "Research Assistant", testId: "tab-test-assistant" },
+  { value: "assistant", label: "Ask Innovatr", testId: "tab-test-assistant" },
 ];
 
 const STATUS_MAP: Record<string, { label: string; bg: string; color: string }> = {
@@ -355,6 +356,16 @@ export default function TestPage() {
         <div className="portal-body">
           {/* Main */}
           <div className="portal-main-scroll">
+            {activeTab !== "assistant" && (
+              <AskInnovatrBar
+                helperText="Ask about your studies and research results"
+                infoText="Ask Innovatr analyses your Test24 studies and client reports to answer questions about your research findings."
+                placeholder="Ask about your study results…"
+                accentColor={SUCCESS}
+                defaultSource="research"
+                testIdPrefix="test-ai"
+              />
+            )}
 
             {/* ── STUDIES ── */}
             {activeTab === "studies" && (

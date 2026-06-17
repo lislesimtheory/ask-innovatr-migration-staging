@@ -5949,8 +5949,11 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
   // ─── AI Query endpoint ───────────────────────────────────────────────────
   const aiQuerySchema = z.object({
-    query:   z.string().min(1).max(500),
-    sources: z.enum(["trends", "research", "combined"]).default("combined"),
+    query:        z.string().min(1).max(500),
+    sources:      z.enum(["trends", "research", "combined"]).default("combined"),
+    // reportFilter: optional list of report titles; when present, trend results
+    // are narrowed to only those matching. Empty array = no filter (all included).
+    reportFilter: z.array(z.string()).optional(),
     // companyId is intentionally NOT accepted from the client — research is
     // always scoped to the authenticated user's company via req.user.companyId
   });
@@ -5962,7 +5965,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources } = parsed.data;
+      const { query, sources, reportFilter } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6094,6 +6097,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         clientDataPromise,
       ]);
 
+      // Apply optional report title filter — only used when the user has selected
+      // specific trend reports from the library selector in the UI.
+      const filteredTrendResults = (reportFilter && reportFilter.length > 0)
+        ? trendResults.filter(r => reportFilter.some(f => r.title.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(r.title.toLowerCase())))
+        : trendResults;
+
       const hasClientData = clientReportContext.length > 0 || csvDataContext.length > 0;
 
       let finalSummary: string;
@@ -6129,7 +6138,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           studies,
           clientReportContext,
           csvDataContext,
-          trendResults,
+          trendResults: filteredTrendResults,
           conversationHistory: [],
           providerConfig,
         });
@@ -6184,19 +6193,19 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         }
       } else {
         // ── Template path: unauthenticated or no company data ───────────────
-        const earlySummary = buildSummary(query, trendResults, studies, sources, [], []);
+        const earlySummary = buildSummary(query, filteredTrendResults, studies, sources, [], []);
         for (const chunk of earlySummary.split(/(\s+)/)) {
           if (!chunk) continue;
           sendEvent({ type: "token", text: chunk });
           await new Promise(r => setImmediate(r));
         }
-        finalSummary = buildSummary(query, trendResults, studies, sources, clientReportContext, csvDataContext);
+        finalSummary = buildSummary(query, filteredTrendResults, studies, sources, clientReportContext, csvDataContext);
       }
 
-      const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
-      const templateRecs = buildRecommendations(query, trendResults, studies, clientReportContext, csvDataContext);
+      const findings = extractFindings(filteredTrendResults, studies, clientReportContext, csvDataContext);
+      const templateRecs = buildRecommendations(query, filteredTrendResults, studies, clientReportContext, csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
-      const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
+      const citations = buildCitations(csvDataContext, clientReportContext, filteredTrendResults, studies);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
 

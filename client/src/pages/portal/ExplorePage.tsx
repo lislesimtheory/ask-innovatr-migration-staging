@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
-import { AIChatWidget } from "@/components/portal/AIChatWidget";
+import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
 import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
@@ -31,13 +31,6 @@ const EXPLORE_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "trends",       label: "Trends",              testId: "tab-explore-trends" },
   { value: "onecliq",      label: "OneCliq",             testId: "tab-explore-onecliq" },
   { value: "sandbox",      label: "Sandbox",             testId: "tab-explore-sandbox" },
-];
-
-const AI_EXPLORE_RESPONSES = [
-  "Based on the current trend library, the biggest signals in your category are around premiumisation, health-positioning, and township consumer growth. The nootropic and functional-ingredient angle shows strong intent scores in the 25–34 urban segment.",
-  "Your top commercial signals this quarter relate to entry-SKU pricing pressure and value-perception gaps. Consider a packaging-variant sandbox before committing to a full TEST24 brief.",
-  "The fastest-growing subcategory in the Explore library is plant-based protein snacks — interest at 74%, commitment at 61%. A sandbox run against your existing concepts would clarify whether the gap is category-wide or brand-specific.",
-  "Looking at recent IRL and Insights reports, the commitment gap is the most common watch-signal across FMCG categories. Price anchoring and messaging clarity are the two biggest levers to test.",
 ];
 
 
@@ -111,21 +104,20 @@ export default function ExplorePage() {
             </p>
           </div>
         </div>
-        <AIChatWidget
-          title="Explore AI"
-          subtitle="Ask about market trends and signals"
-          prompts={["What's the biggest trend in my category?", "Which signals have commercial potential?"]}
-          placeholder="Ask about market trends…"
-          accentColor={VIO}
-          responses={AI_EXPLORE_RESPONSES}
-          testIdPrefix="explore-ai"
-        />
 
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={EXPLORE_TABS} accentColor={CORAL}>
         {/* Body */}
         <div className="portal-body">
           {/* Main content — full width, no rail */}
           <div className="portal-main-scroll">
+            <AskInnovatrBar
+              helperText="Ask about market trends and category signals"
+              infoText="Ask Innovatr searches the Trends Library to answer your market and category questions. Results appear inline — no tab switch needed."
+              placeholder="Ask about trends in your category…"
+              accentColor={VIO}
+              defaultSource="trends"
+              testIdPrefix="explore-ai"
+            />
 
             {/* ── TRENDS COMING SOON ── */}
             {activeTab === "trends" && (
