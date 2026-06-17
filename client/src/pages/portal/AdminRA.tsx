@@ -37,6 +37,10 @@ interface RaSettings {
   budgetResetAt?: string | null;
   systemPromptOverride?: string | null;
   raTier?: string | null;
+  aiProvider?: string | null;
+  aiModel?: string | null;
+  aiApiKey?: string | null;
+  aiBaseUrl?: string | null;
   updatedAt?: string;
 }
 
@@ -353,11 +357,42 @@ function EditDrawer({
   const [budget, setBudget] = useState<string>("");
   const [promptOverride, setPromptOverride] = useState<string>("");
   const [tierVal, setTierVal] = useState<string>("");
+  const [aiProvider, setAiProvider] = useState<string>("");
+  const [aiModel, setAiModel] = useState<string>("");
+  const [aiApiKey, setAiApiKey] = useState<string>("");
+  const [aiBaseUrl, setAiBaseUrl] = useState<string>("");
+  const [showApiKey, setShowApiKey] = useState(false);
 
   const effectiveEnabled = isEnabled ?? settings?.isEnabled ?? true;
   const effectiveBudget  = budget !== "" ? budget : String(settings?.monthlyTokenBudget ?? 100000);
   const effectivePrompt  = promptOverride !== "" ? promptOverride : (settings?.systemPromptOverride ?? "");
   const effectiveTier    = tierVal !== "" ? tierVal : (settings?.raTier ?? "");
+  const effectiveProvider = aiProvider !== "" ? aiProvider : (settings?.aiProvider ?? "");
+  const effectiveModel    = aiModel !== "" ? aiModel : (settings?.aiModel ?? "");
+  const effectiveApiKey   = aiApiKey !== "" ? aiApiKey : (settings?.aiApiKey ?? "");
+  const effectiveBaseUrl  = aiBaseUrl !== "" ? aiBaseUrl : (settings?.aiBaseUrl ?? "");
+
+  const PROVIDER_MODELS: Record<string, { id: string; label: string }[]> = {
+    openai: [
+      { id: "gpt-4o",        label: "GPT-4o (recommended)" },
+      { id: "gpt-4o-mini",   label: "GPT-4o mini (fast)" },
+      { id: "gpt-4-turbo",   label: "GPT-4 Turbo" },
+      { id: "gpt-3.5-turbo", label: "GPT-3.5 Turbo" },
+    ],
+    anthropic: [
+      { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (recommended)" },
+      { id: "claude-3-5-haiku-20241022",  label: "Claude 3.5 Haiku (fast)" },
+      { id: "claude-3-opus-20240229",     label: "Claude 3 Opus (powerful)" },
+    ],
+    ollama: [
+      { id: "llama3.2",    label: "Llama 3.2 (local)" },
+      { id: "llama3.1",    label: "Llama 3.1 (local)" },
+      { id: "mistral",     label: "Mistral (local)" },
+      { id: "phi3",        label: "Phi-3 (local)" },
+      { id: "deepseek-r1", label: "DeepSeek R1 (local)" },
+    ],
+  };
+  const modelOptions = PROVIDER_MODELS[effectiveProvider] ?? [];
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -366,6 +401,10 @@ function EditDrawer({
         monthlyTokenBudget: parseInt(effectiveBudget, 10),
         systemPromptOverride: effectivePrompt || null,
         raTier: effectiveTier || null,
+        aiProvider: effectiveProvider || null,
+        aiModel: effectiveModel || null,
+        aiApiKey: effectiveApiKey || null,
+        aiBaseUrl: effectiveBaseUrl || null,
       });
     },
     onSuccess: () => {
@@ -475,6 +514,112 @@ function EditDrawer({
                 <option value="">— None —</option>
                 {RA_TIERS.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
+            </div>
+
+            {/* ── AI Model Provider ── */}
+            <div className="rounded-xl p-4 space-y-3" style={{ background: "#F8F7FF", border: `1px solid ${VIO}22` }}>
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>AI Model Provider</span>
+              </div>
+
+              {/* Provider */}
+              <div>
+                <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Provider</label>
+                <select
+                  value={effectiveProvider}
+                  onChange={e => { setAiProvider(e.target.value); setAiModel(""); }}
+                  className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                  style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                  data-testid="ra-input-ai-provider"
+                >
+                  <option value="">— Inherit global (OpenAI) —</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic (Claude)</option>
+                  <option value="ollama">Ollama (local / self-hosted)</option>
+                </select>
+              </div>
+
+              {/* Model */}
+              {effectiveProvider && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Model</label>
+                  {modelOptions.length > 0 ? (
+                    <select
+                      value={effectiveModel}
+                      onChange={e => setAiModel(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                      data-testid="ra-input-ai-model-select"
+                    >
+                      <option value="">— Default for provider —</option>
+                      {modelOptions.map(m => (
+                        <option key={m.id} value={m.id}>{m.label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={effectiveModel}
+                      onChange={e => setAiModel(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      placeholder="e.g. llama3.2, mistral, phi3"
+                      data-testid="ra-input-ai-model"
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* API Key — hidden for Ollama */}
+              {effectiveProvider && effectiveProvider !== "ollama" && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                    API Key
+                    <span className="ml-1 text-[10px] font-normal" style={{ color: N400 }}>(blank = use server env var)</span>
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type={showApiKey ? "text" : "password"}
+                      value={effectiveApiKey}
+                      onChange={e => setAiApiKey(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none font-mono"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      placeholder={effectiveProvider === "openai" ? "sk-…" : "sk-ant-…"}
+                      data-testid="ra-input-ai-api-key"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKey(s => !s)}
+                      className="px-2.5 rounded-lg text-[11px] font-semibold"
+                      style={{ background: N200, color: N500 }}
+                    >
+                      {showApiKey ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Base URL — for Ollama */}
+              {effectiveProvider === "ollama" && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                    Ollama Base URL
+                  </label>
+                  <input
+                    type="text"
+                    value={effectiveBaseUrl}
+                    onChange={e => setAiBaseUrl(e.target.value)}
+                    className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none font-mono"
+                    style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                    placeholder="http://localhost:11434/v1"
+                    data-testid="ra-input-ai-base-url"
+                  />
+                  <div className="text-[10px] mt-1" style={{ color: N400 }}>
+                    Ollama must be running and accessible from this server. Each company can point to a different local model — the more reports uploaded, the more context the model has.
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* System prompt override */}

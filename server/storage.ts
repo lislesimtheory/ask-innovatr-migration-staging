@@ -2518,7 +2518,7 @@ export class DatabaseStorage implements IStorage {
 
   async upsertRaSettings(
     companyId: string | null,
-    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier">>
+    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl">>
   ): Promise<RaSettings> {
     const existing = companyId
       ? await db.select().from(raSettings).where(eq(raSettings.companyId, companyId))

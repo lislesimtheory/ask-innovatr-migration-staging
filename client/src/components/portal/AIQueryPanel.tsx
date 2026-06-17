@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote } from "lucide-react";
+import { useLocation } from "wouter";
+import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch } from "lucide-react";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -26,12 +27,18 @@ type Source = "trends" | "research" | "combined";
 interface AIFinding { text: string; sourceTitle: string; series: string; }
 interface AICitation { id: string; title: string; series: string; excerpt: string; url: string; score: number; }
 
+interface AIRecommendation {
+  action: string;
+  cta?: string;
+  ctaType?: "launch_brief" | "book_consult" | "view_report" | "contact";
+}
+
 interface AIMeta {
   query: string;
   sources: Source;
   findings: AIFinding[];
   citations: AICitation[];
-  recommendations: string[];
+  recommendations: Array<string | AIRecommendation>;
   reportsAnalysed: number;
   sectionsReviewed: number;
   /** Full-context summary recomputed once client data is available */
@@ -144,6 +151,37 @@ function StreamingCursor() {
   );
 }
 
+const CTA_CONFIG = {
+  launch_brief: { label: "Launch Brief", icon: ArrowRight, href: "/portal/test/launch-brief" },
+  book_consult:  { label: "Book a Call",  icon: Phone,      href: "/consult" },
+  view_report:   { label: "View Reports", icon: FileSearch, href: "/portal/intelligence" },
+  contact:       { label: "Contact Innovatr", icon: Phone, href: "/contact" },
+};
+
+function RecCTA({ rec }: { rec: string | { action: string; cta?: string; ctaType?: string } }) {
+  const [, navigate] = useLocation();
+  const text = typeof rec === "string" ? rec : rec.action;
+  const ctaType = typeof rec === "object" && rec.ctaType ? rec.ctaType as keyof typeof CTA_CONFIG : null;
+  const ctaLabel = typeof rec === "object" && rec.cta ? rec.cta : (ctaType ? CTA_CONFIG[ctaType]?.label : null) ?? "Contact Innovatr";
+  const ctaHref = ctaType ? CTA_CONFIG[ctaType]?.href : "/contact";
+  const CtaIcon = ctaType ? CTA_CONFIG[ctaType]?.icon : Phone;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs leading-relaxed" style={{ color: VDK }}>{text}</p>
+      <button
+        onClick={() => navigate(ctaHref ?? "/contact")}
+        className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+        style={{ background: CORAL }}
+        data-testid={`rec-cta-${ctaType ?? "contact"}`}
+      >
+        {CtaIcon && <CtaIcon className="w-3 h-3" />}
+        {ctaLabel}
+      </button>
+    </div>
+  );
+}
+
 function AIMessageBubble({ msg }: { msg: ChatMessage }) {
   const meta = msg.meta;
   // Once meta arrives it carries the full-context summary; prefer it over
@@ -251,18 +289,18 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
           {meta.recommendations.length > 0 && (
             <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
               <div className="flex items-center gap-2 px-3 py-2" style={{ background: "#FFF8F0", borderBottom: `1px solid ${N200}` }}>
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>Recommendations</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>Recommended Next Steps</span>
               </div>
-              <div className="flex flex-col gap-2 p-3">
+              <div className="flex flex-col divide-y p-0">
                 {meta.recommendations.map((r, i) => (
-                  <div key={i} className="flex gap-2.5 items-start">
+                  <div key={i} className="flex gap-2.5 items-start p-3">
                     <span
                       className="text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 text-white"
                       style={{ background: CORAL }}
                     >
                       {i + 1}
                     </span>
-                    <p className="text-xs leading-relaxed" style={{ color: VDK }}>{r}</p>
+                    <RecCTA rec={r} />
                   </div>
                 ))}
               </div>

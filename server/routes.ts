@@ -6097,12 +6097,27 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const hasClientData = clientReportContext.length > 0 || csvDataContext.length > 0;
 
       let finalSummary: string;
-      let llmRecommendations: string[] = [];
+      let llmRecommendations: Array<string | { action: string; cta?: string; ctaType?: string }> = [];
+
+      // ── Resolve provider config from raSet ────────────────────────────────
+      const { checkProviderAccess } = await import("./ra-llm");
+      const providerConfig = companyId && raSet ? {
+        provider: raSet.aiProvider as any ?? null,
+        model: raSet.aiModel ?? null,
+        apiKey: raSet.aiApiKey ?? null,
+        baseUrl: raSet.aiBaseUrl ?? null,
+      } : undefined;
+
+      const providerCheck = checkProviderAccess(providerConfig);
+      if (!providerCheck.ok) {
+        sendEvent({ type: "error", message: "Contact Innovatr for further access to this AI model." });
+        sendEvent({ type: "done" });
+        res.end();
+        return;
+      }
 
       if (companyId && hasClientData) {
-        // ── LLM path: call OpenAI with the full company context (including
-        // extracted PDF text from csvDataContext) so the model reads the
-        // actual report contents and gives specific, data-grounded answers.
+        // ── LLM path: call the configured provider with full company context ──
         const { streamRaResponse } = await import("./ra-llm");
         const { textStream } = await streamRaResponse({
           query,
@@ -6114,9 +6129,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           csvDataContext,
           trendResults,
           conversationHistory: [],
+          providerConfig,
         });
 
-        const RA_DELIM = "---RECOMMENDATIONS---";
+        // Flexible delimiter regex — handles LLM whitespace/newline variations
+        const RA_DELIM_RE = /---\s*RECOMMENDATIONS\s*---/;
+        const RA_DELIM_HOLD = 30; // hold back chars in case delimiter spans chunks
         let fullText = "";
         let streamedUpTo = 0;
         let delimiterFound = false;
@@ -6124,14 +6142,14 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         for await (const chunk of textStream) {
           fullText += chunk;
           if (!delimiterFound) {
-            const delimIdx = fullText.indexOf(RA_DELIM);
-            if (delimIdx !== -1) {
+            const match = RA_DELIM_RE.exec(fullText);
+            if (match) {
               delimiterFound = true;
-              const toEmit = fullText.slice(streamedUpTo, delimIdx);
+              const toEmit = fullText.slice(streamedUpTo, match.index);
               if (toEmit) sendEvent({ type: "token", text: toEmit });
-              streamedUpTo = delimIdx;
+              streamedUpTo = match.index;
             } else {
-              const safeEnd = Math.max(streamedUpTo, fullText.length - (RA_DELIM.length - 1));
+              const safeEnd = Math.max(streamedUpTo, fullText.length - RA_DELIM_HOLD);
               if (safeEnd > streamedUpTo) {
                 sendEvent({ type: "token", text: fullText.slice(streamedUpTo, safeEnd) });
                 streamedUpTo = safeEnd;
@@ -6143,15 +6161,19 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           sendEvent({ type: "token", text: fullText.slice(streamedUpTo) });
         }
 
-        const delimIdx = fullText.indexOf(RA_DELIM);
-        if (delimIdx !== -1) {
-          finalSummary = fullText.slice(0, delimIdx).trimEnd();
-          const recsRaw = fullText.slice(delimIdx + RA_DELIM.length).trim();
+        const match = RA_DELIM_RE.exec(fullText);
+        if (match) {
+          finalSummary = fullText.slice(0, match.index).trimEnd();
+          const recsRaw = fullText.slice(match.index + match[0].length).trim();
           try {
             const parsed = JSON.parse(recsRaw);
             if (Array.isArray(parsed)) {
               llmRecommendations = parsed
-                .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+                .filter((r: unknown) => {
+                  if (typeof r === "string") return r.trim().length > 0;
+                  if (typeof r === "object" && r !== null && "action" in r) return true;
+                  return false;
+                })
                 .slice(0, 4);
             }
           } catch { /* fall back to template recs */ }
@@ -6325,12 +6347,17 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     try {
       const rawId = req.params.companyId;
       const companyId = rawId === "_global" ? null : rawId;
-      const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier } = req.body;
+      const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
+              aiProvider, aiModel, aiApiKey, aiBaseUrl } = req.body;
       const updated = await storage.upsertRaSettings(companyId, {
         ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
         ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
         ...(systemPromptOverride !== undefined ? { systemPromptOverride: systemPromptOverride || null } : {}),
         ...(raTier !== undefined ? { raTier: raTier || null } : {}),
+        ...(aiProvider !== undefined ? { aiProvider: aiProvider || null } : {}),
+        ...(aiModel !== undefined ? { aiModel: aiModel || null } : {}),
+        ...(aiApiKey !== undefined ? { aiApiKey: aiApiKey || null } : {}),
+        ...(aiBaseUrl !== undefined ? { aiBaseUrl: aiBaseUrl || null } : {}),
       });
       res.json(updated);
     } catch (err: any) {
@@ -6612,6 +6639,23 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         clientDataPromise,
       ]);
 
+      // ── Resolve provider config from raSet ────────────────────────────────
+      const raProviderConfig = raSet ? {
+        provider: raSet.aiProvider as any ?? null,
+        model: raSet.aiModel ?? null,
+        apiKey: raSet.aiApiKey ?? null,
+        baseUrl: raSet.aiBaseUrl ?? null,
+      } : undefined;
+
+      const { checkProviderAccess: checkRaProviderAccess } = await import("./ra-llm");
+      const raProviderCheck = checkRaProviderAccess(raProviderConfig);
+      if (!raProviderCheck.ok) {
+        sendEvent({ type: "error", message: "Contact Innovatr for further access to this AI model." });
+        sendEvent({ type: "done" });
+        res.end();
+        return;
+      }
+
       // Stream real LLM response — context is strictly isolated per activeCompanyId
       const { textStream, getUsage } = await streamRaResponse({
         query: message,
@@ -6624,10 +6668,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         trendResults,
         conversationHistory,
         systemPromptOverride: raSet?.systemPromptOverride,
+        providerConfig: raProviderConfig,
       });
 
-      // ── Stream prose tokens; hold back potential delimiter characters ────
-      const RA_DELIM = "---RECOMMENDATIONS---";
+      // Flexible delimiter regex — handles LLM whitespace/newline variations
+      const RA_DELIM_RE = /---\s*RECOMMENDATIONS\s*---/;
+      const RA_DELIM_HOLD = 30;
       let fullAssistantText = "";
       let streamedUpTo = 0;
       let delimiterFound = false;
@@ -6636,17 +6682,14 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         fullAssistantText += chunk;
 
         if (!delimiterFound) {
-          const delimIdx = fullAssistantText.indexOf(RA_DELIM);
-          if (delimIdx !== -1) {
-            // Delimiter confirmed — emit all prose before it that hasn't been sent yet
+          const m = RA_DELIM_RE.exec(fullAssistantText);
+          if (m) {
             delimiterFound = true;
-            const toEmit = fullAssistantText.slice(streamedUpTo, delimIdx);
+            const toEmit = fullAssistantText.slice(streamedUpTo, m.index);
             if (toEmit) sendEvent({ type: "token", text: toEmit });
-            streamedUpTo = delimIdx;
+            streamedUpTo = m.index;
           } else {
-            // Not found yet — emit up to the safe boundary (hold back last DELIM.length-1 chars
-            // so a delimiter split across chunks is never partially emitted)
-            const safeEnd = Math.max(streamedUpTo, fullAssistantText.length - (RA_DELIM.length - 1));
+            const safeEnd = Math.max(streamedUpTo, fullAssistantText.length - RA_DELIM_HOLD);
             if (safeEnd > streamedUpTo) {
               sendEvent({ type: "token", text: fullAssistantText.slice(streamedUpTo, safeEnd) });
               streamedUpTo = safeEnd;
@@ -6661,17 +6704,21 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       }
 
       // ── Parse prose vs LLM recommendations ──────────────────────────────
-      const delimIdx = fullAssistantText.indexOf(RA_DELIM);
+      const delimMatch = RA_DELIM_RE.exec(fullAssistantText);
       let proseText = fullAssistantText;
-      let llmRecommendations: string[] = [];
-      if (delimIdx !== -1) {
-        proseText = fullAssistantText.slice(0, delimIdx).trimEnd();
-        const recsRaw = fullAssistantText.slice(delimIdx + RA_DELIM.length).trim();
+      let llmRecommendations: Array<string | { action: string; cta?: string; ctaType?: string }> = [];
+      if (delimMatch) {
+        proseText = fullAssistantText.slice(0, delimMatch.index).trimEnd();
+        const recsRaw = fullAssistantText.slice(delimMatch.index + delimMatch[0].length).trim();
         try {
           const parsed = JSON.parse(recsRaw);
           if (Array.isArray(parsed)) {
             llmRecommendations = parsed
-              .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+              .filter((r: unknown) => {
+                if (typeof r === "string") return r.trim().length > 0;
+                if (typeof r === "object" && r !== null && "action" in r) return true;
+                return false;
+              })
               .slice(0, 4);
           }
         } catch { /* fall back to empty array — no crash */ }

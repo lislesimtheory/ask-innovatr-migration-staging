@@ -49,10 +49,16 @@ interface RaMessage {
   createdAt: string;
 }
 
+interface AIRecommendation {
+  action: string;
+  cta?: string;
+  ctaType?: "launch_brief" | "book_consult" | "view_report" | "contact";
+}
+
 interface AIMeta {
   findings: { text: string; sourceTitle: string; series: string }[];
   citations: { id: string; title: string; series: string; excerpt: string; url: string; score: number }[];
-  recommendations: string[];
+  recommendations: Array<string | AIRecommendation>;
   reportsAnalysed: number;
 }
 
@@ -277,12 +283,30 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                   Recommended Next Steps
                 </div>
                 <ul className="space-y-2">
-                  {msg.meta.recommendations.map((r, i) => (
-                    <li key={i} className="flex items-start gap-2 text-xs" style={{ color: VDK }}>
-                      <ChevronRight className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: VIO }} />
-                      {r}
-                    </li>
-                  ))}
+                  {msg.meta.recommendations.map((r, i) => {
+                    const text = typeof r === "string" ? r : r.action;
+                    const ctaType = typeof r === "object" && r.ctaType ? r.ctaType : null;
+                    const ctaLabel = typeof r === "object" && r.cta ? r.cta : ctaType === "launch_brief" ? "Launch Brief" : ctaType === "book_consult" ? "Book a Call" : ctaType === "view_report" ? "View Reports" : ctaType === "contact" ? "Contact Innovatr" : null;
+                    const ctaHref = ctaType === "launch_brief" ? "/portal/test/launch-brief" : ctaType === "book_consult" ? "/consult" : ctaType === "view_report" ? "/portal/intelligence" : ctaType === "contact" ? "/contact" : null;
+                    return (
+                      <li key={i} className="flex flex-col gap-1.5">
+                        <div className="flex items-start gap-2 text-xs" style={{ color: VDK }}>
+                          <ChevronRight className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: VIO }} />
+                          {text}
+                        </div>
+                        {ctaLabel && ctaHref && (
+                          <a
+                            href={ctaHref}
+                            className="ml-5 self-start flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+                            style={{ background: CORAL }}
+                            data-testid={`ra-rec-cta-${ctaType}`}
+                          >
+                            {ctaLabel}
+                          </a>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

@@ -3,6 +3,15 @@ import type { AISource, ResearchStudy, ClientReportContext, CsvDataSummary } fro
 import type { SearchResult } from "./pdf-library";
 import { formatCsvSummariesForContext } from "./ai-query-handler";
 
+export type AiProvider = "openai" | "anthropic" | "ollama";
+
+export interface ProviderConfig {
+  provider?: AiProvider | null;
+  model?: string | null;
+  apiKey?: string | null;
+  baseUrl?: string | null;
+}
+
 export interface RaLlmOptions {
   query: string;
   sources: AISource;
@@ -14,26 +23,100 @@ export interface RaLlmOptions {
   trendResults: SearchResult[];
   conversationHistory: Array<{ role: "user" | "assistant"; content: string }>;
   systemPromptOverride?: string | null;
+  providerConfig?: ProviderConfig;
 }
 
-export interface RaLlmResult {
-  stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>;
-  totalTokens: () => number;
-}
+// ── Provider model catalogues ─────────────────────────────────────────────────
+export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]> = {
+  openai: [
+    { id: "gpt-4o",              label: "GPT-4o (recommended)" },
+    { id: "gpt-4o-mini",         label: "GPT-4o mini (fast)" },
+    { id: "gpt-4-turbo",         label: "GPT-4 Turbo" },
+    { id: "gpt-3.5-turbo",       label: "GPT-3.5 Turbo" },
+  ],
+  anthropic: [
+    { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (recommended)" },
+    { id: "claude-3-5-haiku-20241022",  label: "Claude 3.5 Haiku (fast)" },
+    { id: "claude-3-opus-20240229",     label: "Claude 3 Opus (powerful)" },
+  ],
+  ollama: [
+    { id: "llama3.2",   label: "Llama 3.2 (local)" },
+    { id: "llama3.1",   label: "Llama 3.1 (local)" },
+    { id: "mistral",    label: "Mistral (local)" },
+    { id: "phi3",       label: "Phi-3 (local)" },
+    { id: "deepseek-r1",label: "DeepSeek R1 (local)" },
+  ],
+};
 
-function getOpenAIClient(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "OPENAI_API_KEY environment secret is not set. Please add it in the Replit Secrets panel to enable the Research Assistant LLM."
-    );
+// ── Resolve effective provider/model/key from config + env ───────────────────
+function resolveProvider(cfg?: ProviderConfig): {
+  provider: AiProvider;
+  model: string;
+  apiKey: string | null;
+  baseUrl: string | null;
+} {
+  const provider: AiProvider = (cfg?.provider as AiProvider) || "openai";
+  const baseUrl = cfg?.baseUrl ?? null;
+  const apiKey = cfg?.apiKey ?? null;
+
+  let model: string;
+  switch (provider) {
+    case "anthropic":
+      model = cfg?.model || "claude-3-5-sonnet-20241022";
+      break;
+    case "ollama":
+      model = cfg?.model || "llama3.2";
+      break;
+    default:
+      model = cfg?.model || "gpt-4o-mini";
   }
-  return new OpenAI({ apiKey });
+
+  return { provider, model, apiKey, baseUrl };
 }
 
-function buildSystemPrompt(
-  opts: RaLlmOptions
-): string {
+// ── Check that the required key/endpoint is available ────────────────────────
+export function checkProviderAccess(cfg?: ProviderConfig): { ok: boolean; reason?: string } {
+  const { provider, apiKey } = resolveProvider(cfg);
+  switch (provider) {
+    case "openai":
+      if (!apiKey && !process.env.OPENAI_API_KEY) {
+        return { ok: false, reason: "openai_key_missing" };
+      }
+      break;
+    case "anthropic":
+      if (!apiKey && !process.env.ANTHROPIC_API_KEY) {
+        return { ok: false, reason: "anthropic_key_missing" };
+      }
+      break;
+    case "ollama":
+      // Ollama is local — no key required; just needs a reachable base URL
+      break;
+  }
+  return { ok: true };
+}
+
+// ── OpenAI-compatible client (works for OpenAI + Ollama via base URL) ─────────
+function getOpenAICompatClient(apiKey: string | null, baseUrl: string | null): OpenAI {
+  const resolvedKey = apiKey || process.env.OPENAI_API_KEY || "ollama";
+  return new OpenAI({
+    apiKey: resolvedKey,
+    ...(baseUrl ? { baseURL: baseUrl } : {}),
+  });
+}
+
+// ── Anthropic streaming via the OpenAI-compatible messages API ───────────────
+// Anthropic exposes an OpenAI-compatible endpoint at https://api.anthropic.com/v1
+function getAnthropicClient(apiKey: string | null): OpenAI {
+  const key = apiKey || process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("No Anthropic API key configured.");
+  return new OpenAI({
+    apiKey: key,
+    baseURL: "https://api.anthropic.com/v1",
+    defaultHeaders: { "anthropic-version": "2023-06-01" },
+  });
+}
+
+function buildSystemPrompt(opts: RaLlmOptions): string {
   const { sources, companyId, companyName, studies, clientReportContext, csvDataContext, systemPromptOverride } = opts;
 
   const hasPrivateData = studies.length > 0 || clientReportContext.length > 0 || csvDataContext.length > 0;
@@ -45,12 +128,10 @@ function buildSystemPrompt(
       ? `This company has an early-stage research portfolio (${totalPrivateItems} item${totalPrivateItems > 1 ? "s" : ""}).`
       : `This company has a rich research portfolio (${totalPrivateItems} items).`;
 
-  // baseRole can be customised per-company but ABSOLUTE RULES are always appended.
   const baseRole = systemPromptOverride
     ? systemPromptOverride.trim()
     : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.`;
 
-  // These rules are ALWAYS enforced — they cannot be removed by a system-prompt override.
   const absoluteRules = `
 
 ABSOLUTE RULES — violating any of these is a critical failure:
@@ -77,11 +158,17 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
 
   const format = `
 
-RESPONSE FORMAT:
+RESPONSE FORMAT — follow exactly:
 1. 2–3 short paragraphs maximum. No bullet lists, no headers. Open with the most important action or finding — not with context-setting. Name actual concepts, scores, or verbatims. Every sentence must earn its place.
-2. After your prose, on a new line write exactly: ---RECOMMENDATIONS---
-3. On the next line write a JSON array of 2–4 action strings. Each must be a specific instruction tied to the data — name the concept, the score, the verbatim, or the report. BAD: "Run further testing to validate findings." GOOD: "Take 'Hydra-Boost Daily Moisturiser' (IDEA 74, INTEREST 68) straight into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim." Do NOT write generic strategy advice.
-4. Nothing after the JSON array.`;
+2. After your prose, on its own line write EXACTLY this string with no surrounding whitespace: ---RECOMMENDATIONS---
+3. On the very next line write a JSON array of 2–4 action strings. Each action must be a specific instruction tied to the data. Also include a short "cta" label (max 4 words) and a "ctaType" of one of: "launch_brief" | "book_consult" | "view_report" | "contact". Format: [{"action":"...","cta":"...","ctaType":"..."}]
+4. Nothing after the JSON array.
+
+Example of correct output:
+The strongest signal in your data is...
+
+---RECOMMENDATIONS---
+[{"action":"Take 'Hydra-Boost Daily Moisturiser' (IDEA 74) into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim.","cta":"Launch Brief","ctaType":"launch_brief"},{"action":"Book a 30-minute strategy call to scope the Men's range gap identified in the IRL 2024 report.","cta":"Book a Call","ctaType":"book_consult"}]`;
 
   return `${baseRole}${absoluteRules}${isolationRule}${sourceContext}${dataState}${format}`;
 }
@@ -113,7 +200,6 @@ function buildUserMessage(opts: RaLlmOptions): string {
     if (hasPrivate) {
       const portfolioItems: string[] = [];
 
-      // Studies (from the studies table — tracked research projects)
       studies.slice(0, 8).forEach(s => {
         const scoreStr = s.scores
           ? Object.entries(s.scores).slice(0, 4).map(([k, v]) => `${k}: ${v}%`).join(", ")
@@ -123,7 +209,6 @@ function buildUserMessage(opts: RaLlmOptions): string {
         );
       });
 
-      // Client reports (completed research reports with verbatims, scores, etc.)
       clientReportContext.slice(0, 6).forEach(cr => {
         const lines = [`• [Report] "${cr.title}"${cr.studyType ? ` (${cr.studyType})` : ""}${cr.industry ? ` — ${cr.industry}` : ""}`];
         if (cr.description) lines.push(`  Description: ${cr.description.slice(0, 200)}`);
@@ -134,7 +219,6 @@ function buildUserMessage(opts: RaLlmOptions): string {
       });
 
       const portfolioBlock = portfolioItems.join("\n\n");
-
       const privateLines: string[] = [
         `Research portfolio (${portfolioItems.length} item${portfolioItems.length !== 1 ? "s" : ""} — treat all as the company's proprietary studies):\n${portfolioBlock}`,
       ];
@@ -166,21 +250,28 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
   textStream: AsyncGenerator<string>;
   getUsage: () => { promptTokens: number; completionTokens: number; totalTokens: number } | null;
 }> {
-  const client = getOpenAIClient();
+  const { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
 
   const systemPrompt = buildSystemPrompt(opts);
   const userMessage = buildUserMessage(opts);
 
   let usage: { promptTokens: number; completionTokens: number; totalTokens: number } | null = null;
 
+  let client: OpenAI;
+  if (provider === "anthropic") {
+    client = getAnthropicClient(apiKey);
+  } else {
+    client = getOpenAICompatClient(apiKey, baseUrl);
+  }
+
   const stream = await client.chat.completions.create({
-    model: "gpt-4o-mini",
+    model,
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userMessage },
     ],
     stream: true,
-    stream_options: { include_usage: true },
+    ...(provider !== "ollama" ? { stream_options: { include_usage: true } } : {}),
     max_tokens: 1500,
     temperature: 0.7,
   });

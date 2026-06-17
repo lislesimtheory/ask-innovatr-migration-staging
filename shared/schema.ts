@@ -1115,6 +1115,10 @@ export const raSettings = pgTable("ra_settings", {
   budgetResetAt: timestamp("budget_reset_at"),
   systemPromptOverride: text("system_prompt_override"),
   raTier: varchar("ra_tier"),                     // "STARTER" | "GROWTH" | "SCALE" | "ENTERPRISE" | null
+  aiProvider: varchar("ai_provider"),             // "openai" | "anthropic" | "ollama" | null (inherit global)
+  aiModel: varchar("ai_model"),                   // e.g. "gpt-4o", "claude-3-5-sonnet-20241022", "llama3"
+  aiApiKey: text("ai_api_key"),                   // per-company key; null = use server env var
+  aiBaseUrl: text("ai_base_url"),                 // for Ollama: "http://host:11434"
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
