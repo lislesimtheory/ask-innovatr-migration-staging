@@ -17,6 +17,7 @@ export interface RaLlmOptions {
   sources: AISource;
   companyId: string | undefined;
   companyName: string | undefined;
+  companyIndustry?: string | null;
   studies: ResearchStudy[];
   clientReportContext: ClientReportContext[];
   csvDataContext: CsvDataSummary[];
@@ -117,20 +118,21 @@ function getAnthropicClient(apiKey: string | null): OpenAI {
 }
 
 function buildSystemPrompt(opts: RaLlmOptions): string {
-  const { sources, companyId, companyName, studies, clientReportContext, csvDataContext, systemPromptOverride } = opts;
+  const { sources, companyId, companyName, companyIndustry, studies, clientReportContext, csvDataContext, systemPromptOverride } = opts;
 
   const hasPrivateData = studies.length > 0 || clientReportContext.length > 0 || csvDataContext.length > 0;
   const totalPrivateItems = studies.length + clientReportContext.length;
+  const industryCtx = companyIndustry ? ` operating in the ${companyIndustry} sector` : "";
 
   const tierDescription = totalPrivateItems === 0
-    ? "This company has no proprietary research data in their portfolio yet."
+    ? `This company${industryCtx} has no proprietary research data in their portfolio yet.`
     : totalPrivateItems <= 3
-      ? `This company has an early-stage research portfolio (${totalPrivateItems} item${totalPrivateItems > 1 ? "s" : ""}).`
-      : `This company has a rich research portfolio (${totalPrivateItems} items).`;
+      ? `This company${industryCtx} has an early-stage research portfolio (${totalPrivateItems} item${totalPrivateItems > 1 ? "s" : ""}).`
+      : `This company${industryCtx} has a rich research portfolio (${totalPrivateItems} items).`;
 
   const baseRole = systemPromptOverride
     ? systemPromptOverride.trim()
-    : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.`;
+    : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team${industryCtx ? ` working in the ${companyIndustry} sector` : ""}. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.`;
 
   const absoluteRules = `
 
@@ -154,7 +156,7 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
 
   const dataState = hasPrivateData
     ? `\n\n${tierDescription} Name specific concepts, scores, and verbatims from the data. Do not speak in generalities.`
-    : `\n\n${tierDescription} Be honest that proprietary data is not yet available, then give the most actionable guidance you can from trend intelligence alone.`;
+    : `\n\n${tierDescription} The portal has three concrete things this team can do right now to get proprietary data into the system: (1) upload a client research report or PDF, (2) launch a Test24 Brief to get new fieldwork started, or (3) browse the Trends Library for relevant market signals while their own research is in progress. Your recommendations MUST surface these three specific portal actions — do not give generic strategy advice. Be direct: tell them exactly what to do first and why.`;
 
   const format = `
 
@@ -230,7 +232,7 @@ function buildUserMessage(opts: RaLlmOptions): string {
 
       sections.push(`=== COMPANY DATA (strictly confidential — this client only) ===\n${privateLines.join("\n\n")}`);
     } else {
-      sections.push(`=== COMPANY DATA ===\nNo proprietary studies or client reports found for this company. Do not fabricate data.`);
+      sections.push(`=== COMPANY DATA ===\nNo proprietary studies or client reports found for this company. Do not fabricate data.\n\nPORTAL ONBOARDING CONTEXT: This team has not yet uploaded any research. Your job is to acknowledge this clearly, then give them three concrete portal actions to take RIGHT NOW — do not give generic strategy advice:\n1. Upload a client research PDF or PPTX deck into the portal (contact/upload action)\n2. Launch a Test24 Brief to commission new fieldwork (launch_brief action)\n3. Browse the Trends Library to find relevant market signals while waiting for their own data (view_report action)\nMap each action to the correct ctaType in your recommendations JSON.`);
     }
   }
 

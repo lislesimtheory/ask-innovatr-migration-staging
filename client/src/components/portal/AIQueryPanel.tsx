@@ -92,14 +92,28 @@ const SOURCE_OPTIONS: { value: Source; label: string; icon: any; desc: string }[
   { value: "combined", label: "Combined",        icon: Layers,       desc: "Trend + research sources" },
 ];
 
+/** Map a series name to a human-readable library label */
+function getLibraryLabel(series: string): string {
+  if (!series) return "Source";
+  const s = series.toLowerCase();
+  if (s === "irl" || s === "insights" || s === "launch" || s === "inside" || s === "public") return "Trends Library";
+  if (s === "client report") return "Client Report";
+  if (s === "raw data" || s === "csv" || s === "raw") return "Raw Data";
+  if (s === "my research") return "My Research";
+  if (s === "web" || s === "web data") return "Web Data";
+  if (s === "ai") return "AI Synthesis";
+  return series;
+}
+
 function SourceBadge({ series }: { series: string }) {
   const color = SERIES_COLOR[series] ?? "#8A7260";
+  const label = getLibraryLabel(series);
   return (
     <span
       className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0"
       style={{ background: color + "20", color, border: `1px solid ${color}40` }}
     >
-      {series}
+      {label}
     </span>
   );
 }
@@ -107,6 +121,7 @@ function SourceBadge({ series }: { series: string }) {
 function CitationCard({ c }: { c: AICitation }) {
   const [open, setOpen] = useState(false);
   const color = SERIES_COLOR[c.series] ?? "#8A7260";
+  const libLabel = getLibraryLabel(c.series);
   return (
     <div
       className="rounded-md overflow-hidden"
@@ -118,8 +133,16 @@ function CitationCard({ c }: { c: AICitation }) {
         data-testid={`citation-${c.id}`}
       >
         <Quote className="w-3.5 h-3.5 flex-shrink-0" style={{ color }} />
-        <span className="text-xs font-semibold flex-1 leading-snug" style={{ color: VDK }}>{c.title}</span>
-        <SourceBadge series={c.series} />
+        <div className="flex-1 min-w-0">
+          <span className="text-xs font-semibold leading-snug block" style={{ color: VDK }}>{c.title}</span>
+          <span className="text-[10px]" style={{ color: N400 }}>{libLabel}</span>
+        </div>
+        <span
+          className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0"
+          style={{ background: color + "20", color, border: `1px solid ${color}40` }}
+        >
+          {c.series}
+        </span>
         {open ? <ChevronUp className="w-3.5 h-3.5 flex-shrink-0" style={{ color: N400 }} /> : <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" style={{ color: N400 }} />}
       </button>
       {open && (
@@ -250,42 +273,50 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
                 <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Key Findings</span>
               </div>
               <div className="flex flex-col divide-y" style={{ "--tw-divide-opacity": 1 } as any}>
-                {meta.findings.map((f, i) => (
-                  <div key={i} className="flex gap-2.5 px-3 py-2.5 items-start">
-                    <div
-                      className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
-                      style={{ background: SERIES_COLOR[f.series] ?? VIO }}
-                    >
-                      {i + 1}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs leading-snug" style={{ color: VDK }}>{f.text}</p>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <SourceBadge series={f.series} />
-                        <span className="text-[10px]" style={{ color: N400 }}>{f.sourceTitle}</span>
+                {meta.findings.map((f, i) => {
+                  const matchedCitation = meta.citations.find(
+                    c => c.title.toLowerCase() === f.sourceTitle.toLowerCase() ||
+                         c.title.toLowerCase().includes(f.sourceTitle.toLowerCase()) ||
+                         f.sourceTitle.toLowerCase().includes(c.title.toLowerCase())
+                  );
+                  const sourceUrl = matchedCitation?.url || null;
+                  return (
+                    <div key={i} className="flex gap-2.5 px-3 py-2.5 items-start">
+                      <div
+                        className="w-4 h-4 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0 mt-0.5"
+                        style={{ background: SERIES_COLOR[f.series] ?? VIO }}
+                      >
+                        {i + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs leading-snug" style={{ color: VDK }}>{f.text}</p>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <SourceBadge series={f.series} />
+                          {sourceUrl ? (
+                            <a
+                              href={sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] flex items-center gap-0.5 hover:underline"
+                              style={{ color: VIO }}
+                              data-testid={`finding-source-link-${i}`}
+                            >
+                              {f.sourceTitle}
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          ) : (
+                            <span className="text-[10px]" style={{ color: N400 }}>{f.sourceTitle}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Source citations */}
-          {meta.citations.length > 0 && (
-            <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}` }}>
-              <div className="flex items-center gap-2 px-3 py-2" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
-                <BookOpen className="w-3.5 h-3.5" style={{ color: CORAL }} />
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Source Reports</span>
-                <span className="ml-auto text-[10px]" style={{ color: N400 }}>{meta.citations.length} matched</span>
-              </div>
-              <div className="flex flex-col gap-1 p-2">
-                {meta.citations.map(c => <CitationCard key={c.id} c={c} />)}
-              </div>
-            </div>
-          )}
-
-          {/* Recommendations */}
+          {/* Recommendations — directly after findings */}
           {meta.recommendations.length > 0 && (
             <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}`, background: "#fff" }}>
               <div className="flex items-center gap-2 px-3 py-2" style={{ background: "#FFF8F0", borderBottom: `1px solid ${N200}` }}>
@@ -303,6 +334,20 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
                     <RecCTA rec={r} />
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Source citations — after next steps */}
+          {meta.citations.length > 0 && (
+            <div className="rounded-md overflow-hidden" style={{ border: `1px solid ${N200}` }}>
+              <div className="flex items-center gap-2 px-3 py-2" style={{ background: N100, borderBottom: `1px solid ${N200}` }}>
+                <BookOpen className="w-3.5 h-3.5" style={{ color: CORAL }} />
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: VDK }}>Source Reports</span>
+                <span className="ml-auto text-[10px]" style={{ color: N400 }}>{meta.citations.length} matched</span>
+              </div>
+              <div className="flex flex-col gap-1 p-2">
+                {meta.citations.map(c => <CitationCard key={c.id} c={c} />)}
               </div>
             </div>
           )}
