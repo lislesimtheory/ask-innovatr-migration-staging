@@ -135,13 +135,12 @@ function CitationCard({ c }: { c: AICitation }) {
         <Quote className="w-3.5 h-3.5 flex-shrink-0" style={{ color }} />
         <div className="flex-1 min-w-0">
           <span className="text-xs font-semibold leading-snug block" style={{ color: VDK }}>{c.title}</span>
-          <span className="text-[10px]" style={{ color: N400 }}>{libLabel}</span>
         </div>
         <span
           className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0"
           style={{ background: color + "20", color, border: `1px solid ${color}40` }}
         >
-          {c.series}
+          {libLabel}
         </span>
         {open ? <ChevronUp className="w-3.5 h-3.5 flex-shrink-0" style={{ color: N400 }} /> : <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" style={{ color: N400 }} />}
       </button>
@@ -274,11 +273,17 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
               </div>
               <div className="flex flex-col divide-y" style={{ "--tw-divide-opacity": 1 } as any}>
                 {meta.findings.map((f, i) => {
-                  const matchedCitation = meta.citations.find(
-                    c => c.title.toLowerCase() === f.sourceTitle.toLowerCase() ||
-                         c.title.toLowerCase().includes(f.sourceTitle.toLowerCase()) ||
-                         f.sourceTitle.toLowerCase().includes(c.title.toLowerCase())
-                  );
+                  const fTitle = f.sourceTitle.toLowerCase();
+                  const fSeries = f.series.toLowerCase();
+                  const matchedCitation = meta.citations.find(c => {
+                    const cTitle = c.title.toLowerCase();
+                    const cSeries = c.series.toLowerCase();
+                    // Title-based match first, then series fallback
+                    return cTitle === fTitle ||
+                           cTitle.includes(fTitle) ||
+                           fTitle.includes(cTitle) ||
+                           cSeries === fSeries;
+                  });
                   const sourceUrl = matchedCitation?.url || null;
                   return (
                     <div key={i} className="flex gap-2.5 px-3 py-2.5 items-start">
