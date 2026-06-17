@@ -5954,6 +5954,12 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     // reportFilter: optional list of report titles; when present, trend results
     // are narrowed to only those matching. Empty array = no filter (all included).
     reportFilter: z.array(z.string()).optional(),
+    // history: prior conversation turns for follow-up question support.
+    // Max 10 messages kept to control prompt size.
+    history: z.array(z.object({
+      role:    z.enum(["user", "ai"]),
+      content: z.string().max(2000),
+    })).max(10).optional(),
     // companyId is intentionally NOT accepted from the client — research is
     // always scoped to the authenticated user's company via req.user.companyId
   });
@@ -5965,7 +5971,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter } = parsed.data;
+      const { query, sources, reportFilter, history } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6140,7 +6146,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           clientReportContext,
           csvDataContext,
           trendResults: filteredTrendResults,
-          conversationHistory: [],
+          conversationHistory: (history ?? []).map(m => ({ role: m.role === "ai" ? "assistant" : "user" as const, content: m.content })),
           providerConfig,
         });
 
