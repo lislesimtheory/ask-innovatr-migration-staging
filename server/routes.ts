@@ -6110,6 +6110,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
       // ── Resolve provider config from raSet ────────────────────────────────
       const { checkProviderAccess } = await import("./ra-llm");
+      const raSet = companyId ? await storage.getRaSettings(companyId) : null;
       const providerConfig = companyId && raSet ? {
         provider: raSet.aiProvider as any ?? null,
         model: raSet.aiModel ?? null,
