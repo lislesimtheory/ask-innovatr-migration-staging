@@ -318,7 +318,7 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     ],
     stream: true,
     ...(provider !== "ollama" ? { stream_options: { include_usage: true } } : {}),
-    max_tokens: 1500,
+    max_completion_tokens: 1500,
     temperature: 0.7,
   });
 

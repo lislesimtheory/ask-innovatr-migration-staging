@@ -3410,7 +3410,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           role: "user",
           content: `Based only on the company name "${company.name}", classify it into exactly one of these industry categories: ${INDUSTRY_OPTIONS.join(", ")}. Reply with only the exact category name from the list, nothing else. If none clearly apply, choose the closest match.`,
         }],
-        max_tokens: 10,
+        max_completion_tokens: 10,
         temperature: 0,
       });
 
