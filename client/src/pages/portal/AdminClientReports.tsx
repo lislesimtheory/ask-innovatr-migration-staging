@@ -545,6 +545,7 @@ export default function AdminClientReports() {
                   <TableHead>Title</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Dig Status</TableHead>
+                  <TableHead>Industry</TableHead>
                   <TableHead>Tags</TableHead>
                   <TableHead>Pages</TableHead>
                   <TableHead>Uploaded</TableHead>
@@ -596,6 +597,15 @@ export default function AdminClientReports() {
                             </Badge>
                           );
                         })()}
+                      </TableCell>
+                      <TableCell>
+                        {report.industry ? (
+                          <Badge variant="outline" className="text-xs whitespace-nowrap" data-testid={`badge-industry-${report.id}`}>
+                            {report.industry}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">

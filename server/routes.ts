@@ -3395,6 +3395,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/companies/:id/detect-industry", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const company = await storage.getCompany(req.params.id);
+      if (!company) return res.status(404).json({ error: "Company not found" });
+
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const INDUSTRY_OPTIONS = ["Food", "Beverage", "Alcohol", "Financial", "Services", "Beauty", "FMCG", "Agency"];
+      const chat = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{
+          role: "user",
+          content: `Based only on the company name "${company.name}", classify it into exactly one of these industry categories: ${INDUSTRY_OPTIONS.join(", ")}. Reply with only the exact category name from the list, nothing else. If none clearly apply, choose the closest match.`,
+        }],
+        max_tokens: 10,
+        temperature: 0,
+      });
+
+      const raw = (chat.choices[0]?.message?.content ?? "").trim();
+      const matched = INDUSTRY_OPTIONS.find(i => i.toLowerCase() === raw.toLowerCase()) ?? null;
+      res.json({ industry: matched, raw });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   const PULSE_INDUSTRIES = ["food", "bev", "financial", "beauty", "health", "other", null];
 
   app.patch("/api/admin/companies/:id/pulse-industry", requireAdmin, async (req: AuthenticatedRequest, res) => {

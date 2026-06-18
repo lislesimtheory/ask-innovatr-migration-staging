@@ -597,9 +597,9 @@ export function AskInnovatrBar({
 
   // ── Count badges ──────────────────────────────────────────────────────────
   const pillCount = (key: PillKey): string | null => {
-    if (key === "trends"         && trendReports.length > 0) return String(trendReports.length);
-    if (key === "studies"        && myStudies.length > 0)    return String(myStudies.length);
-    if (key === "client_reports" && myReports.length > 0)    return String(myReports.length);
+    if (key === "trends")         return trendReports.length > 0 ? String(trendReports.length) : null;
+    if (key === "studies")        return String(myStudies.length);
+    if (key === "client_reports") return String(myReports.length);
     return null;
   };
   const pillActive = (key: PillKey) =>

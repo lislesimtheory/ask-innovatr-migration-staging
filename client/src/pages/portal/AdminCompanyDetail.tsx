@@ -47,9 +47,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
+import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { 
   ArrowLeft,
   Building2,
+  Sparkles,
   Calendar,
   CreditCard,
   Wallet,
@@ -95,6 +97,7 @@ interface Company {
   id: string;
   name: string;
   domain: string | null;
+  industry: string | null;
   tier: string;
   contractStart: string | null;
   contractEnd: string | null;
@@ -258,6 +261,7 @@ export default function AdminCompanyDetail() {
   const [editingNotes, setEditingNotes] = useState(false);
   const [notesValue, setNotesValue] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [detectingIndustry, setDetectingIndustry] = useState(false);
   
   // Logo upload
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -519,6 +523,29 @@ export default function AdminCompanyDetail() {
       });
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleDetectIndustry = async () => {
+    if (!company) return;
+    setDetectingIndustry(true);
+    try {
+      const res = await fetch(`/api/admin/companies/${company.id}/detect-industry`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Detection failed");
+      const { industry } = await res.json() as { industry: string | null };
+      if (industry) {
+        await handleUpdateCompany({ industry });
+        toast({ title: "Industry detected", description: `Set to ${industry}` });
+      } else {
+        toast({ title: "Could not detect industry", description: "Please select manually", variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Detection failed", description: "Could not auto-detect industry", variant: "destructive" });
+    } finally {
+      setDetectingIndustry(false);
     }
   };
 
@@ -1088,6 +1115,55 @@ export default function AdminCompanyDetail() {
               >
                 <Eye className="w-4 h-4 mr-2" />
                 View Company Lens
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Company Profile Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="w-5 h-5" />
+              Company Profile
+            </CardTitle>
+            <CardDescription>Industry classification improves AI research relevance and report filtering</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-end gap-3">
+              <div className="space-y-2 flex-1 max-w-xs">
+                <Label className="text-sm font-medium">Industry</Label>
+                <Select
+                  value={company.industry ?? "none"}
+                  onValueChange={(v) => handleUpdateCompany({ industry: v === "none" ? null : v })}
+                >
+                  <SelectTrigger data-testid="select-company-industry">
+                    <SelectValue placeholder="Select industry" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not set</SelectItem>
+                    {INDUSTRY_TAGS.map(tag => (
+                      <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Used to personalise trend reports and LLM context for this company's members.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDetectIndustry}
+                disabled={detectingIndustry}
+                data-testid="button-detect-industry"
+                className="mb-6"
+              >
+                {detectingIndustry
+                  ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  : <Sparkles className="w-4 h-4 mr-2" />
+                }
+                Auto-detect
               </Button>
             </div>
           </CardContent>
