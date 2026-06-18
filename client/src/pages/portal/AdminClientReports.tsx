@@ -110,6 +110,8 @@ export default function AdminClientReports() {
   const [reports, setReports] = useState<ClientReport[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [filteredReports, setFilteredReports] = useState<ClientReport[]>([]);
+  const [pageCounts, setPageCounts] = useState<Record<string, number | null>>({});
+  const [pageCountsLoading, setPageCountsLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -179,8 +181,28 @@ export default function AdminClientReports() {
     }
   };
 
+  const fetchPageCounts = async () => {
+    setPageCountsLoading(true);
+    try {
+      const res = await fetch("/api/admin/client-reports/page-counts");
+      if (res.ok) {
+        const data: Array<{ reportId: string; pageCount: number | null }> = await res.json();
+        const map: Record<string, number | null> = {};
+        for (const item of data) {
+          map[item.reportId] = item.pageCount;
+        }
+        setPageCounts(map);
+      }
+    } catch {
+      // non-critical — silently ignore
+    } finally {
+      setPageCountsLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    fetchPageCounts();
   }, []);
 
   useEffect(() => {
@@ -524,6 +546,7 @@ export default function AdminClientReports() {
                   <TableHead>Company</TableHead>
                   <TableHead>Dig Status</TableHead>
                   <TableHead>Tags</TableHead>
+                  <TableHead>Pages</TableHead>
                   <TableHead>Uploaded</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -531,7 +554,7 @@ export default function AdminClientReports() {
               <TableBody>
                 {filteredReports.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                       No reports found
                     </TableCell>
                   </TableRow>
@@ -587,6 +610,17 @@ export default function AdminClientReports() {
                             </Badge>
                           )}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {!report.pdfUrl ? (
+                          <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
+                        ) : pageCountsLoading ? (
+                          <span className="text-xs text-muted-foreground animate-pulse" data-testid={`text-pages-${report.id}`}>…</span>
+                        ) : pageCounts[report.id] != null ? (
+                          <span className="text-sm tabular-nums" data-testid={`text-pages-${report.id}`}>{pageCounts[report.id]}</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm text-muted-foreground">

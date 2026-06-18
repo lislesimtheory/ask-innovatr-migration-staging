@@ -207,6 +207,37 @@ async function extractPptxText(buffer: Buffer): Promise<string> {
 }
 
 /**
+ * Get the page count from a PDF buffer.
+ * Uses the raw pdf-parse function API to access numpages.
+ * Returns null if the buffer cannot be parsed.
+ */
+export async function getPdfPageCount(buffer: Buffer): Promise<number | null> {
+  try {
+    const pdfParseFn = _require("pdf-parse") as (buf: Buffer) => Promise<{ numpages: number }>;
+    const data = await pdfParseFn(buffer);
+    return typeof data.numpages === "number" ? data.numpages : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get the slide count from a PPTX buffer.
+ * Returns null if the buffer cannot be parsed.
+ */
+export async function getPptxSlideCount(buffer: Buffer): Promise<number | null> {
+  try {
+    const zip = await JSZip.loadAsync(buffer);
+    const count = Object.keys(zip.files).filter(name =>
+      /^ppt\/slides\/slide\d+\.xml$/i.test(name)
+    ).length;
+    return count > 0 ? count : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch a report asset file and return a summary suitable for AI context.
  * CSV/spreadsheet → statistical summary.
  * PDF/PPTX → full text extraction (no per-document cap).

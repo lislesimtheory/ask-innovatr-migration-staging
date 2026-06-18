@@ -40,10 +40,13 @@ export interface RaLlmOptions {
 // ── Provider model catalogues ─────────────────────────────────────────────────
 export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]> = {
   openai: [
-    { id: "gpt-4o",              label: "GPT-4o (recommended)" },
+    { id: "gpt-5.5",             label: "GPT-5.5 (latest)" },
+    { id: "gpt-5",               label: "GPT-5" },
+    { id: "gpt-4o",              label: "GPT-4o" },
     { id: "gpt-4o-mini",         label: "GPT-4o mini (fast)" },
+    { id: "o4-mini",             label: "o4-mini (reasoning)" },
     { id: "o3-mini",             label: "o3-mini (deep reasoning)" },
-    { id: "o1-mini",             label: "o1-mini (reasoning)" },
+    { id: "gpt-4.1",             label: "GPT-4.1" },
     { id: "gpt-4-turbo",         label: "GPT-4 Turbo" },
     { id: "gpt-3.5-turbo",       label: "GPT-3.5 Turbo" },
   ],
@@ -81,7 +84,7 @@ function resolveProvider(cfg?: ProviderConfig): {
       model = cfg?.model || "llama3.2";
       break;
     default:
-      model = cfg?.model || "gpt-4o-mini";
+      model = cfg?.model || "gpt-5.5";
   }
 
   return { provider, model, apiKey, baseUrl };
@@ -290,10 +293,9 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
 }> {
   let { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
 
-  // Deep Research mode: upgrade from default gpt-4o-mini → gpt-4o unless admin has set a custom model.
-  // Admins can configure o3-mini or o1-mini per company for full reasoning-model behaviour.
+  // Deep Research mode: use gpt-5.5 unless admin has pinned a specific model.
   if (opts.deepResearch && provider === "openai" && !opts.providerConfig?.model) {
-    model = "gpt-4o";
+    model = "gpt-5.5";
   }
 
   const systemPrompt = buildSystemPrompt(opts);

@@ -8,6 +8,7 @@ import { db } from "./db";
 import { storage } from "./storage";
 import { insertCouponClaimSchema, insertMailerSubscriptionSchema, insertOrderSchema, insertOrderItemWithoutOrderIdSchema, insertReportSchema, insertDealSchema, insertCaseStudySchema, insertInquirySchema, insertSandboxRunSchema, type BriefSubmission, type Study, type ClientReport, type ClientReportDataFile } from "@shared/schema";
 import type { ResearchStudy, ClientReportContext, CsvDataSummary, AISource } from "./ai-query-handler";
+import { getPdfPageCount, getPptxSlideCount } from "./ai-query-handler";
 import type { SearchResult } from "./pdf-library";
 import { PaymentService } from "./payments/service";
 import type { PaymentConfig } from "./payments/types";
@@ -3643,6 +3644,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const reports = await storage.getAllClientReports();
       res.json(reports);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Must be before /:id to avoid the param capturing "page-counts"
+  app.get("/api/admin/client-reports/page-counts", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const reports = await storage.getAllClientReports();
+      const reportsWithFile = reports.filter(r => r.pdfUrl);
+
+      const results = await Promise.allSettled(
+        reportsWithFile.map(async (report) => {
+          const fileUrl = report.pdfUrl!;
+          const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
+          const buffer = await downloadFile(storagePath);
+          if (!buffer) return { reportId: report.id, title: report.title, pageCount: null };
+
+          const filename = storagePath.split("/").pop() ?? "";
+          const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+          let pageCount: number | null = null;
+
+          if (ext === ".pdf") {
+            pageCount = await getPdfPageCount(buffer);
+          } else if (ext === ".pptx" || ext === ".ppt") {
+            pageCount = await getPptxSlideCount(buffer);
+          }
+
+          return { reportId: report.id, title: report.title, pageCount };
+        })
+      );
+
+      const output = results.map((r, i) =>
+        r.status === "fulfilled"
+          ? r.value
+          : { reportId: reportsWithFile[i].id, title: reportsWithFile[i].title, pageCount: null }
+      );
+
+      res.json(output);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
     }
