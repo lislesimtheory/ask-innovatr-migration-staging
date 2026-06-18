@@ -6110,7 +6110,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
       const filteredTrendResults = (reportFilter && reportFilter.length > 0)
-        ? trendResults.filter(r => reportFilter.some(f => r.title.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(r.title.toLowerCase())))
+        ? trendResults.filter(r => reportFilter.some(f => (r.title ?? "").toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes((r.title ?? "").toLowerCase())))
         : trendResults;
 
       const hasClientData = clientReportContext.length > 0 || csvDataContext.length > 0;

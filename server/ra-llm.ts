@@ -42,6 +42,8 @@ export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]
   openai: [
     { id: "gpt-4o",              label: "GPT-4o (recommended)" },
     { id: "gpt-4o-mini",         label: "GPT-4o mini (fast)" },
+    { id: "o3-mini",             label: "o3-mini (deep reasoning)" },
+    { id: "o1-mini",             label: "o1-mini (reasoning)" },
     { id: "gpt-4-turbo",         label: "GPT-4 Turbo" },
     { id: "gpt-3.5-turbo",       label: "GPT-3.5 Turbo" },
   ],
@@ -150,7 +152,8 @@ ABSOLUTE RULES — violating any of these is a critical failure:
 - NEVER tell the user to "read the report", "refer to the report", "review the findings", "check the document", or any equivalent phrase. You ARE the interface to the data. Extract and deliver the insight directly in your reply — do not redirect the user back to a source.
 - NEVER use weasel or hedge language: "synthesise", "leverage", "explore opportunities", "consider", "it would be beneficial to", "deep dive", "unpack", "it is important to note", or similar filler.
 - NEVER fabricate scores, verbatims, concept names, or any data not explicitly present in the context below. If a specific field is absent, name exactly what is missing and what the team should do to fill the gap.
-- When data is thin (e.g. a report title exists but no scores or verbatims were uploaded), say so plainly and immediately give the most concrete next step available. Do NOT say "refer to the report" — the user cannot do that here.`;
+- When data is thin (e.g. a report title exists but no scores or verbatims were uploaded), say so plainly and immediately give the most concrete next step available. Do NOT say "refer to the report" — the user cannot do that here.
+- CRITICAL — REAL COMPANY KNOWLEDGE: You may recognise "${companyName ?? "this company"}" from your training data. You MUST ignore everything you know about this company from public sources, internet data, or your training. Do NOT invent or supplement market share figures, revenue numbers, product names, campaign names, consumer research statistics, or any other company-specific facts from your training knowledge. Every number or fact you state must come directly from the context provided below. If no relevant data exists in the context, say so explicitly.`;
 
   const isolationRule = companyId
     ? `
@@ -158,11 +161,13 @@ ABSOLUTE RULES — violating any of these is a critical failure:
 CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user message belongs exclusively to "${companyName ?? "this company"}". You must NEVER suggest, imply, or reference that this data could belong to, apply to, or be shared with any other company or organisation. Treat it as strictly confidential and proprietary to this client only.`
     : "";
 
-  const sourceContext = sources === "research"
-    ? "\n\nYou are drawing ONLY on the company's proprietary research data provided below. Do not reference external trend sources."
-    : sources === "trends"
-      ? "\n\nYou are drawing ONLY on Innovatr's shared trend library. No company-specific proprietary data is available."
-      : "\n\nYou are drawing on BOTH Innovatr's shared trend library AND the company's proprietary research data. Where both are relevant, link the market signal directly to the company's own findings — do not treat them as separate sections.";
+  const sourceContext = (sources === "research" || sources === "studies")
+    ? "\n\nYou are drawing ONLY on the company's proprietary research studies provided below. Do not reference external trend sources."
+    : sources === "client_reports"
+      ? "\n\nYou are drawing ONLY on the company's uploaded client report documents provided below. Do not reference external trend sources."
+      : sources === "trends"
+        ? "\n\nYou are drawing ONLY on Innovatr's shared trend library. No company-specific proprietary data is available."
+        : "\n\nYou are drawing on BOTH Innovatr's shared trend library AND the company's proprietary research data. Where both are relevant, link the market signal directly to the company's own findings — do not treat them as separate sections.";
 
   const dataState = hasPrivateData
     ? `\n\n${tierDescription} Name specific concepts, scores, and verbatims from the data. Do not speak in generalities.`
@@ -283,7 +288,13 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
   textStream: AsyncGenerator<string>;
   getUsage: () => { promptTokens: number; completionTokens: number; totalTokens: number } | null;
 }> {
-  const { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
+  let { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
+
+  // Deep Research mode: upgrade from default gpt-4o-mini → gpt-4o unless admin has set a custom model.
+  // Admins can configure o3-mini or o1-mini per company for full reasoning-model behaviour.
+  if (opts.deepResearch && provider === "openai" && !opts.providerConfig?.model) {
+    model = "gpt-4o";
+  }
 
   const systemPrompt = buildSystemPrompt(opts);
   const userMessage = buildUserMessage(opts);

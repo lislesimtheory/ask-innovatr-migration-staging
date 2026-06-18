@@ -4,7 +4,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   MessageSquare, Send, Plus, Trash2, ChevronRight,
-  BookOpen, FlaskConical, Layers, ExternalLink, RotateCcw,
+  BookOpen, FlaskConical, ExternalLink, RotateCcw,
   Brain, AlertTriangle, Lock, FileText,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -88,52 +88,54 @@ const STARTER_QUESTIONS = [
   "How do my results compare to market benchmarks?",
 ];
 
-/* ── Source pill ────────────────────────────────────────────── */
-const SOURCE_OPTIONS: { value: Source; label: string; icon: React.ReactNode }[] = [
-  { value: "combined",       label: "Combined",        icon: <Layers      className="w-3 h-3" /> },
-  { value: "studies",        label: "My Studies",      icon: <FlaskConical className="w-3 h-3" /> },
-  { value: "client_reports", label: "Client Reports",  icon: <FileText    className="w-3 h-3" /> },
-  { value: "trends",         label: "Library",         icon: <BookOpen    className="w-3 h-3" /> },
-];
+/* ── Derive source string from independent toggles (matches ASK logic) ── */
+function deriveRaSource(trends: boolean, studies: boolean, cr: boolean): Source {
+  const count = [trends, studies, cr].filter(Boolean).length;
+  if (count === 0) return "combined";
+  if (count === 1) {
+    if (trends) return "trends";
+    if (studies) return "studies";
+    return "client_reports";
+  }
+  return "combined";
+}
 
-function SourceToggle({
-  value,
-  onChange,
-  counts,
-}: {
-  value: Source;
-  onChange: (v: Source) => void;
-  counts: Record<Source, number>;
-}) {
+/* ── Independent source pills (matching ASK bar style) ─────── */
+interface SourcePillsProps {
+  trendsOn: boolean; setTrendsOn: (v: boolean) => void; trendsCount: number;
+  studiesOn: boolean; setStudiesOn: (v: boolean) => void; studiesCount: number;
+  clientReportsOn: boolean; setClientReportsOn: (v: boolean) => void; clientReportsCount: number;
+}
+function RaSourcePills({
+  trendsOn, setTrendsOn, trendsCount,
+  studiesOn, setStudiesOn, studiesCount,
+  clientReportsOn, setClientReportsOn, clientReportsCount,
+}: SourcePillsProps) {
+  const pills = [
+    { key: "trends",         label: "Trend Library",  Icon: BookOpen,     on: trendsOn,        toggle: () => setTrendsOn(!trendsOn),               count: trendsCount },
+    { key: "studies",        label: "My Studies",     Icon: FlaskConical, on: studiesOn,       toggle: () => setStudiesOn(!studiesOn),             count: studiesCount },
+    { key: "client_reports", label: "Client Reports", Icon: FileText,     on: clientReportsOn, toggle: () => setClientReportsOn(!clientReportsOn), count: clientReportsCount },
+  ] as const;
   return (
-    <div
-      className="flex items-center gap-1 p-1 rounded-lg"
-      style={{ background: "#F5F5F5", border: `1px solid ${N200}` }}
-    >
-      {SOURCE_OPTIONS.map(opt => {
-        const active = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            onClick={() => onChange(opt.value)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
-            style={active ? { background: VIO, color: "#fff" } : { background: "transparent", color: N500 }}
-            data-testid={`ra-source-${opt.value}`}
+    <div className="flex items-center gap-1">
+      {pills.map(({ key, label, Icon, on, toggle, count }) => (
+        <button
+          key={key}
+          onClick={toggle}
+          className="flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-colors"
+          style={on ? { background: VIO, color: "#fff" } : { background: `${VIO}15`, color: VIO }}
+          data-testid={`ra-source-${key}`}
+        >
+          <Icon className="w-3 h-3" />
+          {label}
+          <span
+            className="text-[10px] font-bold px-1 py-0.5 rounded-full leading-none ml-0.5"
+            style={on ? { background: "rgba(255,255,255,0.25)", color: "#fff" } : { background: `${VIO}20`, color: VIO }}
           >
-            {opt.icon}
-            {opt.label}
-            <span
-              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none"
-              style={{
-                background: active ? "rgba(255,255,255,0.25)" : `${VIO}18`,
-                color: active ? "#fff" : VIO,
-              }}
-            >
-              {counts[opt.value]}
-            </span>
-          </button>
-        );
-      })}
+            {count}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -551,7 +553,10 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<StreamMessage[]>([]);
   const [input, setInput] = useState("");
-  const [source, setSource] = useState<Source>(defaultSource);
+  const [trendsOn, setTrendsOn] = useState(defaultSource === "combined" || defaultSource === "trends");
+  const [studiesOn, setStudiesOn] = useState(defaultSource === "combined" || defaultSource === "studies");
+  const [clientReportsOn, setClientReportsOn] = useState(defaultSource === "combined" || defaultSource === "client_reports");
+  const source: Source = deriveRaSource(trendsOn, studiesOn, clientReportsOn);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showStarters, setShowStarters] = useState(true);
 
@@ -790,10 +795,9 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
     enabled: !!user,
   });
   const contextCount =
-    source === "studies"        ? studies.length
-    : source === "client_reports" ? clientReports.length
-    : source === "trends"         ? trendReports.length
-    : studies.length + clientReports.length + trendReports.length; // combined
+    (trendsOn        ? trendReports.length   : 0) +
+    (studiesOn       ? studies.length        : 0) +
+    (clientReportsOn ? clientReports.length  : 0);
 
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
@@ -937,20 +941,15 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
             <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
               <div className="text-xs truncate" style={{ color: N500 }}>
-                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined" : source === "studies" ? "My Studies" : source === "client_reports" ? "Client Reports" : "Reports library"}
+                {contextCount} {contextCount === 1 ? "source" : "sources"} in context
               </div>
             </div>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <SourceToggle
-              value={source}
-              onChange={setSource}
-              counts={{
-                combined:       studies.length + clientReports.length + trendReports.length,
-                studies:        studies.length,
-                client_reports: clientReports.length,
-                trends:         trendReports.length,
-              }}
+            <RaSourcePills
+              trendsOn={trendsOn}           setTrendsOn={setTrendsOn}           trendsCount={trendReports.length}
+              studiesOn={studiesOn}         setStudiesOn={setStudiesOn}         studiesCount={studies.length}
+              clientReportsOn={clientReportsOn} setClientReportsOn={setClientReportsOn} clientReportsCount={clientReports.length}
             />
             {isStreaming && (
               <button

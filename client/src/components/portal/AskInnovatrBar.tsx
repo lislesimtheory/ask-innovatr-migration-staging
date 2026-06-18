@@ -170,7 +170,7 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
 
 // ── Source pills ──────────────────────────────────────────────────────────────
 const PILLS = [
-  { key: "trends"         as const, label: "Trends Library",  Icon: BookOpen     },
+  { key: "trends"         as const, label: "Trend Library",   Icon: BookOpen     },
   { key: "studies"        as const, label: "My Studies",      Icon: FlaskConical },
   { key: "client_reports" as const, label: "Client Reports",  Icon: FileText     },
   { key: "deep"           as const, label: "Deep Research",   Icon: Layers       },
