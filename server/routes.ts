@@ -3252,6 +3252,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add the current admin user as a member of every company they're not yet in
+  app.post("/api/admin/me/join-all-companies", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companies = await storage.getAllCompanies();
+      let added = 0;
+      for (const company of companies) {
+        const existing = await storage.getCompanyMembership(userId, company.id);
+        if (!existing) {
+          await storage.createCompanyMembership({
+            userId,
+            companyId: company.id,
+            role: "MEMBER",
+          });
+          added++;
+        }
+      }
+      res.json({ success: true, added, total: companies.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/admin/companies/:id", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
@@ -4102,6 +4125,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.error(`Failed to upload asset: ${file.originalname}`, uploadResult.error);
             continue;
           }
+          let pageCount: number | null = null;
+          const ext = file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+          if (ext === ".pdf") {
+            pageCount = await getPdfPageCount(file.buffer).catch(() => null);
+          } else if (ext === ".pptx" || ext === ".ppt") {
+            pageCount = await getPptxSlideCount(file.buffer).catch(() => null);
+          }
+
           const record = await storage.createClientReportDataFile({
             clientReportId: reportId,
             companyId: report.companyId,
@@ -4109,10 +4140,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             fileUrl: `/api/files/${uploadResult.path}`,
             mimeType: file.mimetype || "application/octet-stream",
           });
-          created.push(record);
+          created.push({ ...record, pageCount });
         }
 
-        res.json({ success: true, files: created });
+        const totalPages = created.reduce((sum: number, f: any) => sum + (f.pageCount ?? 0), 0);
+        res.json({ success: true, files: created, totalPages: totalPages > 0 ? totalPages : null });
       } catch (error: any) {
         console.error("Asset upload error:", error);
         res.status(500).json({ error: error.message });
@@ -6316,7 +6348,13 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       const findings = extractFindings(filteredTrendResults, studies, clientReportContext, csvDataContext);
       const templateRecs = buildRecommendations(query, filteredTrendResults, studies, clientReportContext, csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
-      const citations = buildCitations(csvDataContext, clientReportContext, filteredTrendResults, studies);
+      const rawCitations = buildCitations(csvDataContext, clientReportContext, filteredTrendResults, studies);
+      const citations = rawCitations.map((c: any) => ({
+        label: c.title ?? c.label ?? "Source",
+        type: c.series ?? c.type ?? "",
+        url: c.url || undefined,
+        excerpt: c.excerpt || undefined,
+      }));
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
 

@@ -270,8 +270,8 @@ const CTA_ROUTES: Record<string, string> = {
   act:          "/portal/act",
   launch_brief: "/portal/launch",
   view_report:  "/portal/insights",
-  upload:       "/portal/settings",
-  contact:      "/portal/settings",
+  upload:       "/portal/launch",
+  contact:      "/portal/act?tab=planning",
   credits:      "/portal/billing",
   deals:        "/portal/deals",
 };
@@ -816,13 +816,31 @@ export function AskInnovatrBar({
                   <Quote className="w-3 h-3 flex-shrink-0" style={{ color: N500 }} />
                   <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N500 }}>Sources</span>
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {msg.meta.citations.slice(0, 6).map((c, i) => (
-                    <li key={i} className="text-[11px] leading-snug flex items-start gap-1.5" style={{ color: N500 }}>
-                      <span className="flex-shrink-0 mt-0.5 opacity-50">›</span>
-                      {c.label}
-                    </li>
-                  ))}
+                <ul className="flex flex-col gap-1.5">
+                  {msg.meta.citations.slice(0, 6).map((c, i) => {
+                    const label = (c as any).label || (c as any).title || "Source";
+                    const url   = (c as any).url;
+                    const type  = (c as any).type || (c as any).series;
+                    const excerpt = (c as any).excerpt;
+                    return (
+                      <li key={i} className="text-[11px] leading-snug flex flex-col gap-0.5">
+                        <div className="flex items-start gap-1.5">
+                          <span className="flex-shrink-0 mt-0.5 opacity-50" style={{ color: N500 }}>›</span>
+                          <span className="flex flex-col gap-0.5 min-w-0">
+                            {url ? (
+                              <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline font-medium truncate" style={{ color: accentColor }}>
+                                {label}
+                              </a>
+                            ) : (
+                              <span className="font-medium" style={{ color: VDK }}>{label}</span>
+                            )}
+                            {type && <span className="text-[10px] opacity-60" style={{ color: N500 }}>{type}</span>}
+                            {excerpt && <span className="text-[10px] opacity-70 line-clamp-2" style={{ color: N500 }}>{excerpt}</span>}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -839,9 +857,9 @@ export function AskInnovatrBar({
         ref={containerRef}
         className="rounded-xl mb-5 transition-shadow overflow-hidden"
         style={{
-          border: `1.5px solid ${expanded || hasMessages ? accentColor + "40" : N200}`,
+          border: `2px solid ${expanded || hasMessages ? accentColor + "70" : accentColor + "35"}`,
           background: "#fff",
-          boxShadow: expanded || hasMessages ? `0 2px 16px ${accentColor}10` : "none",
+          boxShadow: expanded || hasMessages ? `0 4px 20px ${accentColor}18` : `0 1px 6px ${accentColor}10`,
         }}
         data-testid={`${testIdPrefix}-bar`}
       >

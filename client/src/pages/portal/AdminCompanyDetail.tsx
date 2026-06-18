@@ -440,8 +440,10 @@ export default function AdminCompanyDetail() {
         toast({ title: "Upload Failed", description: message, variant: "destructive" });
         return;
       }
+      const result = await res.json().catch(() => ({}));
       await fetchDataFilesForReport(reportId);
-      toast({ title: "Files Uploaded", description: `${files.length} file(s) attached to report` });
+      const pageInfo = result?.totalPages ? ` (${result.totalPages} page${result.totalPages === 1 ? "" : "s"})` : "";
+      toast({ title: "Files Uploaded", description: `${files.length} file(s) attached to report${pageInfo}` });
     } catch (err) {
       toast({ title: "Upload Failed", description: "Could not upload file(s).", variant: "destructive" });
     } finally {
@@ -1588,16 +1590,14 @@ export default function AdminCompanyDetail() {
                                     {report.status}
                                   </Badge>
                                 )}
-                                {dataFilesByReport[report.id] !== undefined && (
+                                {dataFilesByReport[report.id] !== undefined && csvFiles.length > 0 && (
                                   <Badge
                                     variant="secondary"
                                     className="text-xs flex items-center gap-1"
                                     data-testid={`badge-file-count-${report.id}`}
                                   >
                                     <FileSpreadsheet className="w-3 h-3" />
-                                    {csvFiles.length === 0
-                                      ? "No files"
-                                      : `${csvFiles.length} ${csvFiles.length === 1 ? "file" : "files"}`}
+                                    {`${csvFiles.length} ${csvFiles.length === 1 ? "file" : "files"}`}
                                   </Badge>
                                 )}
                               </div>

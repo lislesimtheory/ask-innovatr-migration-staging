@@ -33,6 +33,8 @@ import {
   ChevronsUpDown,
   Search,
   ChevronDown,
+  UserPlus,
+  Loader2,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -98,6 +100,8 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
   const [adminCompanySearch, setAdminCompanySearch] = useState("");
   const [adminPickerOpen, setAdminPickerOpen] = useState(false);
   const adminPickerRef = useRef<HTMLDivElement>(null);
+  const [isJoiningAll, setIsJoiningAll] = useState(false);
+  const [joinAllResult, setJoinAllResult] = useState<{ added: number; total: number } | null>(null);
 
   // Fetch all companies for admin picker (only when admin and not impersonating)
   const { data: allCompanies = [] } = useQuery<{ id: string; name: string; tier: string }[]>({
@@ -283,6 +287,39 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                     <Shield />
                     <span>Admin</span>
                   </SidebarMenuButton>
+                </SidebarMenuItem>
+
+                {/* Join all companies */}
+                <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                  <button
+                    disabled={isJoiningAll}
+                    onClick={async () => {
+                      setIsJoiningAll(true);
+                      setJoinAllResult(null);
+                      try {
+                        const res = await fetch("/api/admin/me/join-all-companies", { method: "POST", credentials: "include" });
+                        const data = await res.json();
+                        setJoinAllResult({ added: data.added ?? 0, total: data.total ?? 0 });
+                        if (data.added > 0) setTimeout(() => window.location.reload(), 800);
+                      } catch { /* silent */ } finally {
+                        setIsJoiningAll(false);
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground hover-elevate transition-colors disabled:opacity-50"
+                    data-testid="button-join-all-companies"
+                    title="Add yourself as member of all companies"
+                  >
+                    {isJoiningAll
+                      ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sidebar-foreground/60" />
+                      : <UserPlus className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/60" />
+                    }
+                    <span className="flex-1 truncate text-left text-sidebar-foreground/80">
+                      {joinAllResult
+                        ? (joinAllResult.added > 0 ? `Added to ${joinAllResult.added} companies` : "Already in all companies")
+                        : "Join all companies"
+                      }
+                    </span>
+                  </button>
                 </SidebarMenuItem>
 
                 {/* Admin company switcher */}

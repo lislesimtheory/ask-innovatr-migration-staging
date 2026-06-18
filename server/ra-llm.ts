@@ -65,7 +65,7 @@ function isRestrictedModel(model: string): boolean {
  * Add any future per-model overrides here — one place to maintain.
  */
 function getModelCallParams(model: string): Record<string, unknown> {
-  const base: Record<string, unknown> = { max_completion_tokens: 1500 };
+  const base: Record<string, unknown> = { max_completion_tokens: 2500 };
   if (!isRestrictedModel(model)) {
     base.temperature = 0.7;
   }
@@ -182,7 +182,7 @@ function buildSystemPrompt(opts: RaLlmOptions): string {
 
   const baseRole = systemPromptOverride
     ? systemPromptOverride.trim()
-    : `You are the Innovatr Research Assistant — a direct, commercially-minded strategist embedded in a brand team${industryCtx ? ` working in the ${companyIndustry} sector` : ""}. Your job is NOT to summarise or narrate research. Your job is to tell the team exactly what to DO next, grounded in the data in front of you. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the action, then justify it with evidence. Be blunt. Be specific.`;
+    : `You are the Innovatr Research Assistant — a knowledgeable, commercially-minded partner embedded in a brand team${industryCtx ? ` working in the ${companyIndustry} sector` : ""}. Your role is to turn research data into clear, confident recommendations that help the team move forward with conviction. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the most valuable insight, back it with evidence, and leave the team feeling energised and clear on their next move. Be direct and specific — not generic. When data is limited, encourage the team with concrete next steps they can take right now to unlock better answers.`;
 
   const absoluteRules = `
 
