@@ -4,8 +4,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Download, ArrowRight, Sparkles, BarChart3,
   Zap, CreditCard, Home, Search, AlertTriangle,
-  HelpCircle, X,
+  HelpCircle, X, ChevronRight, CheckCircle2, Circle,
 } from "lucide-react";
+import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -226,6 +227,11 @@ export default function Dashboard() {
     [selectedClient, sortedClientReports, studySearch],
   );
 
+  // ── Phase completion status ───────────────────────────────────────────────
+  const hasExplore = !loadingPortalFeed && (signalCount > 0 || previewReports.length > 0);
+  const hasTest    = !loadingStudies && studies.length > 0;
+  const hasAct     = !loadingPortalFeed && (studiesDone > 0 || recsCount > 0);
+
   const explorePreviewItems = useMemo<PhasePreviewItem[]>(() => {
     const top2 = previewReports.slice(0, 3);
     if (top2.length > 0) {
@@ -426,6 +432,13 @@ export default function Dashboard() {
             </div>
           )}
 
+          {/* ── Ask Innovatr ── */}
+          <AskInnovatrBar
+            phase="explore"
+            placeholder="Ask anything about your market, research, or next steps…"
+            infoText="Ask Innovatr searches your trends library and research reports to give you context-aware insights across all three phases of the innovation cycle."
+          />
+
           {/* ── Next best action ── */}
           <NextBestActionCard action={nextAction} loading={dataLoading} onNavigate={setLocation} />
 
@@ -475,37 +488,64 @@ export default function Dashboard() {
             description="Explore is for market context, Test is for validating an idea, and Act is for deciding what to do once evidence exists."
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <PhasePreviewCard
-              num="1"
-              title="Explore"
-              subtitle="What is happening in my market?"
-              description="Use this for inspiration, category context, and market signals before choosing what to test."
-              color={VIO}
-              onOpen={() => setLocation("/portal/explore")}
-              actionLabel="Open Explore"
-              items={explorePreviewItems}
-            />
-            <PhasePreviewCard
-              num="2"
-              title="Test"
-              subtitle="Does my idea work?"
-              description="Use this to launch a Test24 brief, track live studies, and review research results."
-              color={SUCCESS}
-              onOpen={() => setLocation(recentProjectStudies.length > 0 ? "/portal/test" : "/portal/launch")}
-              actionLabel={recentProjectStudies.length > 0 ? "Open Test" : "Launch brief"}
-              items={testPreviewItems}
-            />
-            <PhasePreviewCard
-              num="3"
-              title="Act"
-              subtitle="What should we do next?"
-              description="Use this after evidence exists, when you need gaps, recommendations, and next steps."
-              color={CORAL}
-              onOpen={() => setLocation("/portal/act")}
-              actionLabel="Open Act"
-              items={actPreviewItems}
-            />
+          <div className="flex flex-col md:flex-row items-stretch gap-4 md:gap-0">
+            <div className="flex-1 min-w-0">
+              <PhasePreviewCard
+                num="1"
+                title="Explore"
+                subtitle="What is happening in my market?"
+                description="Use this for inspiration, category context, and market signals before choosing what to test."
+                color={VIO}
+                status={dataLoading ? "loading" : hasExplore ? "complete" : "active"}
+                onOpen={() => setLocation("/portal/explore")}
+                actionLabel="Open Explore"
+                items={explorePreviewItems}
+              />
+            </div>
+
+            {/* ── Sequence arrow ── */}
+            <div className="hidden md:flex flex-col items-center justify-center px-2 flex-shrink-0 gap-1">
+              <ChevronRight className="w-9 h-9" style={{ color: N200, flexShrink: 0 }} />
+            </div>
+            <div className="flex md:hidden items-center justify-center py-1">
+              <div className="w-px h-6 rounded-full" style={{ background: N200 }} />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <PhasePreviewCard
+                num="2"
+                title="Test"
+                subtitle="Does my idea work?"
+                description="Use this to launch a Test24 brief, track live studies, and review research results."
+                color={SUCCESS}
+                status={dataLoading ? "loading" : hasTest ? "complete" : hasExplore ? "active" : "pending"}
+                onOpen={() => setLocation(recentProjectStudies.length > 0 ? "/portal/test" : "/portal/launch")}
+                actionLabel={recentProjectStudies.length > 0 ? "Open Test" : "Launch brief"}
+                items={testPreviewItems}
+              />
+            </div>
+
+            {/* ── Sequence arrow ── */}
+            <div className="hidden md:flex flex-col items-center justify-center px-2 flex-shrink-0 gap-1">
+              <ChevronRight className="w-9 h-9" style={{ color: N200, flexShrink: 0 }} />
+            </div>
+            <div className="flex md:hidden items-center justify-center py-1">
+              <div className="w-px h-6 rounded-full" style={{ background: N200 }} />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <PhasePreviewCard
+                num="3"
+                title="Act"
+                subtitle="What should we do next?"
+                description="Use this after evidence exists, when you need gaps, recommendations, and next steps."
+                color={CORAL}
+                status={dataLoading ? "loading" : hasAct ? "complete" : hasTest ? "active" : "pending"}
+                onOpen={() => setLocation("/portal/act")}
+                actionLabel="Open Act"
+                items={actPreviewItems}
+              />
+            </div>
           </div>
 
           {/* ── Studies portfolio (table) ── */}
@@ -867,37 +907,63 @@ function TourStep({ num, color, title, question, body, action, onClick }: {
 }
 
 /* ── Phase Preview Card ───────────────────────────────────── */
-function PhasePreviewCard({ num, title, subtitle, description, color, onOpen, actionLabel = "Open", items }: {
-  num: string; title: string; subtitle: string; description: string; color: string; onOpen: () => void; actionLabel?: string;
+type PhaseStatus = "loading" | "complete" | "active" | "pending";
+
+function PhaseStatusBadge({ status, color }: { status: PhaseStatus; color: string }) {
+  if (status === "loading") return null;
+  if (status === "complete") return (
+    <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "#D1FAE5", color: "#2A9E5C" }}>
+      <CheckCircle2 className="w-3 h-3" /> Done
+    </span>
+  );
+  if (status === "active") return (
+    <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: color + "18", color }}>
+      <Circle className="w-2.5 h-2.5" style={{ fill: color }} /> In progress
+    </span>
+  );
+  return (
+    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "#F5F5F5", color: "#A89078" }}>
+      Not started
+    </span>
+  );
+}
+
+function PhasePreviewCard({ num, title, subtitle, description, color, status = "active", onOpen, actionLabel = "Open", items }: {
+  num: string; title: string; subtitle: string; description: string; color: string;
+  status?: PhaseStatus; onOpen: () => void; actionLabel?: string;
   items: PhasePreviewItem[];
 }) {
   return (
     <div
-      className="overflow-hidden"
+      className="overflow-hidden h-full flex flex-col"
       style={{
         background: "#ffffff",
         border: `1px solid rgba(85,102,238,0.08)`,
         borderRadius: 20,
         boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
         borderTop: `3px solid ${color}`,
+        opacity: status === "pending" ? 0.72 : 1,
       }}
     >
       <div
-        className="px-5 py-3.5 flex items-center justify-between"
+        className="px-5 py-3.5 flex items-center justify-between gap-2 flex-wrap"
         style={{ borderBottom: `1px solid ${color}20`, background: `${color}09` }}
       >
         <div className="flex items-center gap-2.5">
-          <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold" style={{ background: color, color: "#fff" }}>
+          <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0" style={{ background: color, color: "#fff" }}>
             {num}
           </span>
-          <div>
+          <div className="min-w-0">
             <div className="text-sm font-semibold leading-none mb-0.5" style={{ color: VDK }}>{title}</div>
             <div className="text-[11px]" style={{ color: N500 }}>{subtitle}</div>
           </div>
         </div>
-        <button className="text-xs font-semibold flex items-center gap-0.5" style={{ color }} onClick={onOpen} data-testid={`phase-open-${num}`}>
-          {actionLabel} <ArrowRight className="w-3 h-3" />
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <PhaseStatusBadge status={status} color={color} />
+          <button className="text-xs font-semibold flex items-center gap-0.5" style={{ color }} onClick={onOpen} data-testid={`phase-open-${num}`}>
+            {status === "pending" ? "Start" : actionLabel} <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
       </div>
       <div className="px-5 pt-3 text-xs leading-relaxed" style={{ color: N500 }}>
         {description}

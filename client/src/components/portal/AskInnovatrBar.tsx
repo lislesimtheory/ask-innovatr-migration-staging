@@ -251,6 +251,7 @@ export function AskInnovatrBar({
   const [showSuggest,        setShowSuggest]        = useState(false);
   const [showTrendList,      setShowTrendList]      = useState(false);
   const [expandedReportId,   setExpandedReportId]   = useState<string | null>(null);
+  const [selectedTrendIds,   setSelectedTrendIds]   = useState<Set<string>>(new Set());
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
   const [expanded,           setExpanded]           = useState(false);
@@ -353,7 +354,18 @@ export function AskInnovatrBar({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ query: q, sources, history, phase, deepResearch: deepOn }),
+        body: JSON.stringify({
+          query: q,
+          sources,
+          history,
+          phase,
+          deepResearch: deepOn,
+          ...(selectedTrendIds.size > 0 && {
+            reportFilter: Array.from(selectedTrendIds)
+              .map(id => trendReports.find(r => String(r.id) === id)?.title)
+              .filter(Boolean) as string[],
+          }),
+        }),
         signal: controller.signal,
       });
 
@@ -437,13 +449,14 @@ export function AskInnovatrBar({
     } finally {
       setIsPending(false);
     }
-  }, [input, isPending, noneSelected, sources, phase, deepOn, messages, queryClient]);
+  }, [input, isPending, noneSelected, sources, phase, deepOn, messages, queryClient, selectedTrendIds, trendReports]);
 
   const handleClear = () => {
     abortRef.current?.abort();
     setMessages([]);
     setExpanded(false);
     setShowTrendList(false);
+    setSelectedTrendIds(new Set());
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
@@ -459,18 +472,29 @@ export function AskInnovatrBar({
 
   // ── Trend reports list ────────────────────────────────────────────────────
   function TrendReportList() {
+    const selCount = selectedTrendIds.size;
     return (
-      <div style={{ borderBottom: `1px solid ${N200}` }}>
+      <div style={{ borderTop: `1px solid ${N200}` }}>
         {/* Header row */}
         <button
           onClick={() => setShowTrendList(s => !s)}
-          className="w-full flex items-center justify-between px-4 py-2 text-left transition-colors"
-          style={{ background: accentColor + "05" }}
+          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
+          style={{ background: accentColor + "06" }}
           data-testid={`${testIdPrefix}-trend-list-toggle`}
         >
-          <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
-            Trends Library — {trendReports.length} report{trendReports.length !== 1 ? "s" : ""}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
+              Trends Library — {trendReports.length} report{trendReports.length !== 1 ? "s" : ""}
+            </span>
+            {selCount > 0 && (
+              <span
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                style={{ background: accentColor, color: "#fff" }}
+              >
+                {selCount} added to query
+              </span>
+            )}
+          </div>
           {showTrendList
             ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: accentColor }} />
             : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: accentColor }} />
@@ -479,45 +503,68 @@ export function AskInnovatrBar({
 
         {/* Expandable list */}
         {showTrendList && (
-          <div className="max-h-64 overflow-y-auto">
+          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
             {trendReports.length === 0 ? (
               <p className="text-xs px-4 py-3" style={{ color: N400 }}>No trend reports available.</p>
             ) : (
               trendReports.map(report => {
-                const rid      = String(report.id);
-                const isOpen   = expandedReportId === rid;
-                const chip     = catChip(report.category);
-                const teaser   = report.teaser ?? report.description ?? "";
+                const rid        = String(report.id);
+                const isOpen     = expandedReportId === rid;
+                const isSelected = selectedTrendIds.has(rid);
+                const chip       = catChip(report.category);
+                const teaser     = report.teaser ?? report.description ?? "";
 
                 return (
-                  <div key={rid} style={{ borderTop: `1px solid ${N200}` }}>
-                    {/* Row header */}
-                    <button
-                      onClick={() => setExpandedReportId(isOpen ? null : rid)}
-                      className="w-full flex items-center gap-2 px-4 py-2.5 text-left transition-colors"
-                      style={{ background: isOpen ? accentColor + "06" : "transparent" }}
-                      data-testid={`${testIdPrefix}-report-${rid}`}
+                  <div key={rid} style={{ borderBottom: `1px solid ${N200}` }}>
+                    {/* Row */}
+                    <div
+                      className="flex items-center gap-2 px-4 py-2"
+                      style={{ background: isOpen ? accentColor + "06" : isSelected ? accentColor + "04" : "transparent" }}
                     >
-                      <span
-                        className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                        style={{ background: chip.bg, color: chip.text }}
+                      {/* Expand toggle */}
+                      <button
+                        onClick={() => setExpandedReportId(isOpen ? null : rid)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        data-testid={`${testIdPrefix}-report-${rid}`}
                       >
-                        {report.category}
-                      </span>
-                      <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
-                        {report.title}
-                      </span>
-                      {isOpen
-                        ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
-                        : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
-                      }
-                    </button>
+                        <span
+                          className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                          style={{ background: chip.bg, color: chip.text }}
+                        >
+                          {report.category}
+                        </span>
+                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                          {report.title}
+                        </span>
+                        {isOpen
+                          ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        }
+                      </button>
+
+                      {/* Add / Remove pill */}
+                      <button
+                        onClick={() => setSelectedTrendIds(prev => {
+                          const next = new Set(prev);
+                          if (next.has(rid)) next.delete(rid); else next.add(rid);
+                          return next;
+                        })}
+                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
+                        style={isSelected
+                          ? { background: accentColor, color: "#fff" }
+                          : { background: accentColor + "15", color: accentColor, border: `1px solid ${accentColor}40` }
+                        }
+                        data-testid={`${testIdPrefix}-add-report-${rid}`}
+                      >
+                        {isSelected ? "✓ Added" : "+ Add"}
+                      </button>
+                    </div>
 
                     {/* Expanded detail */}
                     {isOpen && (
-                      <div className="px-4 pb-3" style={{ background: accentColor + "04" }}>
+                      <div className="px-4 py-2.5" style={{ background: accentColor + "04", borderTop: `1px solid ${accentColor}15` }}>
                         {teaser && (
-                          <p className="text-[11px] leading-relaxed mb-2" style={{ color: N500 }}>
+                          <p className="text-[11px] leading-relaxed mb-1.5" style={{ color: N500 }}>
                             {teaser}
                           </p>
                         )}
@@ -709,9 +756,6 @@ export function AskInnovatrBar({
           </div>
         </div>
 
-        {/* ── Trend reports list (when Trends Library is on and no active conversation) ── */}
-        {trendsOn && !hasMessages && trendReports.length > 0 && <TrendReportList />}
-
         {/* ── Conversation thread ── */}
         {hasMessages && (
           <div className="px-4 py-3 flex flex-col gap-4 max-h-[520px] overflow-y-auto">
@@ -815,6 +859,9 @@ export function AskInnovatrBar({
             </div>
           )}
         </div>
+
+        {/* ── Trend reports list (below input when Trends Library is active) ── */}
+        {trendsOn && trendReports.length > 0 && <TrendReportList />}
       </div>
     </TooltipProvider>
   );
