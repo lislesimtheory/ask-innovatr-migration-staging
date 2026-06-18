@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import {
   Send, Info, X, BookOpen, FlaskConical, Layers, FileText,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
-  Clock, Trash2, ArrowUpRight,
+  Clock, Trash2, ArrowUpRight, Sparkles,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -347,11 +347,14 @@ export function AskInnovatrBar({
   const abortRef     = useRef<AbortController | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient  = useQueryClient();
-  const { user }     = useAuth();
+  const { user, activeCompany } = useAuth();
+
+  // Use activeCompany.id when available (covers admin view-as mode correctly)
+  const effectiveCompanyId = activeCompany?.id ?? user?.companyId;
 
   // ── Data fetches ─────────────────────────────────────────────────────────
   const { data: raStatus } = useQuery<RaStatus>({
-    queryKey: ["/api/member/ra/status", user?.companyId],
+    queryKey: ["/api/member/ra/status", effectiveCompanyId],
     queryFn: async () => {
       const r = await fetch("/api/member/ra/status", { credentials: "include" });
       if (!r.ok) throw new Error("unavailable");
@@ -371,7 +374,7 @@ export function AskInnovatrBar({
   });
 
   const { data: myStudies = [] } = useQuery<{ id: string }[]>({
-    queryKey: ["/api/member/studies", user?.companyId],
+    queryKey: ["/api/member/studies", effectiveCompanyId],
     queryFn: async () => {
       const r = await fetch("/api/member/studies", { credentials: "include" });
       if (!r.ok) return [];
@@ -380,24 +383,25 @@ export function AskInnovatrBar({
     staleTime: 60_000,
   });
 
+  // staleTime: 0 — always reflect the latest count, especially in view-as mode
   const { data: myReports = [] } = useQuery<{ id: string }[]>({
-    queryKey: ["/api/member/client-reports", user?.companyId],
+    queryKey: ["/api/member/client-reports", effectiveCompanyId],
     queryFn: async () => {
       const r = await fetch("/api/member/client-reports", { credentials: "include" });
       if (!r.ok) return [];
       return r.json() as Promise<{ id: string }[]>;
     },
-    staleTime: 60_000,
+    staleTime: 0,
   });
 
   const { data: company } = useQuery<{ industry?: string; name?: string }>({
-    queryKey: ["/api/member/company"],
+    queryKey: ["/api/member/company", effectiveCompanyId],
     queryFn: async () => {
       const r = await fetch("/api/member/company", { credentials: "include" });
       if (!r.ok) return {};
       return r.json() as Promise<{ industry?: string; name?: string }>;
     },
-    staleTime: 120_000,
+    staleTime: 30_000,
   });
 
   // ── Auto-select reports by company industry ───────────────────────────────
@@ -833,7 +837,7 @@ export function AskInnovatrBar({
     <TooltipProvider delayDuration={200}>
       <div
         ref={containerRef}
-        className="rounded-xl mb-5 transition-shadow"
+        className="rounded-xl mb-5 transition-shadow overflow-hidden"
         style={{
           border: `1.5px solid ${expanded || hasMessages ? accentColor + "40" : N200}`,
           background: "#fff",
@@ -841,65 +845,33 @@ export function AskInnovatrBar({
         }}
         data-testid={`${testIdPrefix}-bar`}
       >
-        {/* ── Header / pills ── */}
+        {/* ── Prominent "Ask Innovatr" header bar ── */}
         <div
-          className="flex items-center gap-2 px-3 py-2.5 flex-wrap"
-          style={{ borderBottom: `1px solid ${N200}` }}
+          className="flex items-center justify-between px-4 py-3"
+          style={{ background: accentColor }}
         >
-          <img
-            src={innovatrLogo}
-            alt="Ask Innovatr"
-            className="h-5 w-auto object-contain flex-shrink-0"
-            style={{ maxWidth: 80 }}
-          />
-          <div className="w-px h-4 flex-shrink-0" style={{ background: N300 }} />
-
-          <div className="flex items-center gap-1 flex-wrap flex-1">
-            {PILLS.map(({ key, label, Icon }) => {
-              const active = pillActive(key);
-              const count  = pillCount(key);
-              return (
-                <button
-                  key={key}
-                  onClick={() => togglePill(key)}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all flex-shrink-0"
-                  style={{
-                    background: active ? accentColor : N200,
-                    color:      active ? "#fff" : N500,
-                    outline:    active ? `1.5px solid ${accentColor}` : "1.5px solid transparent",
-                  }}
-                  data-testid={`${testIdPrefix}-source-${key}`}
-                >
-                  <Icon className="w-2.5 h-2.5" />
-                  {label}
-                  {count !== null && (
-                    <span
-                      className="ml-0.5 rounded-full px-1 text-[9px] font-bold"
-                      style={{
-                        background: active ? "rgba(255,255,255,0.25)" : N300,
-                        color: active ? "#fff" : N500,
-                      }}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 flex-shrink-0" style={{ color: "rgba(255,255,255,0.8)" }} />
+            <span className="font-bold text-[15px] tracking-tight" style={{ color: "#fff" }}>
+              Ask Innovatr
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0">
             {history.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => setShowHistory(s => !s)}
-                    className="w-5 h-5 flex items-center justify-center rounded-full transition-opacity"
-                    style={{ background: showHistory ? accentColor + "20" : N200, opacity: showHistory ? 1 : 0.55 }}
+                    className="w-6 h-6 flex items-center justify-center rounded-full transition-opacity"
+                    style={{
+                      background: showHistory ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.15)",
+                      opacity: showHistory ? 1 : 0.8,
+                    }}
                     data-testid={`${testIdPrefix}-history-toggle`}
                     title="Previous conversations"
                   >
-                    <Clock className="w-3 h-3" style={{ color: showHistory ? accentColor : VDK }} />
+                    <Clock className="w-3 h-3" style={{ color: "#fff" }} />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="left" className="text-xs">Previous conversations</TooltipContent>
@@ -908,18 +880,21 @@ export function AskInnovatrBar({
             {hasMessages && (
               <button
                 onClick={handleClear}
-                className="w-5 h-5 flex items-center justify-center rounded-full opacity-50 hover:opacity-100 transition-opacity"
-                style={{ background: N200 }}
+                className="w-6 h-6 flex items-center justify-center rounded-full transition-opacity"
+                style={{ background: "rgba(255,255,255,0.15)", opacity: 0.8 }}
                 data-testid={`${testIdPrefix}-clear`}
                 title="Clear conversation"
               >
-                <X className="w-3 h-3" style={{ color: VDK }} />
+                <X className="w-3 h-3" style={{ color: "#fff" }} />
               </button>
             )}
             <Tooltip>
               <TooltipTrigger asChild>
-                <button className="w-5 h-5 flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity">
-                  <Info className="w-3.5 h-3.5" style={{ color: N400 }} />
+                <button
+                  className="w-6 h-6 flex items-center justify-center transition-opacity"
+                  style={{ opacity: 0.7 }}
+                >
+                  <Info className="w-3.5 h-3.5" style={{ color: "#fff" }} />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="left" className="max-w-xs text-xs">
@@ -927,6 +902,44 @@ export function AskInnovatrBar({
               </TooltipContent>
             </Tooltip>
           </div>
+        </div>
+
+        {/* ── Source pills row ── */}
+        <div
+          className="flex items-center gap-1.5 px-4 py-2.5 flex-wrap"
+          style={{ borderBottom: `1px solid ${N200}` }}
+        >
+          {PILLS.map(({ key, label, Icon }) => {
+            const active = pillActive(key);
+            const count  = pillCount(key);
+            return (
+              <button
+                key={key}
+                onClick={() => togglePill(key)}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all flex-shrink-0"
+                style={{
+                  background: active ? accentColor : N200,
+                  color:      active ? "#fff" : N500,
+                  outline:    active ? `1.5px solid ${accentColor}` : "1.5px solid transparent",
+                }}
+                data-testid={`${testIdPrefix}-source-${key}`}
+              >
+                <Icon className="w-2.5 h-2.5" />
+                {label}
+                {count !== null && (
+                  <span
+                    className="ml-0.5 rounded-full px-1 text-[9px] font-bold"
+                    style={{
+                      background: active ? "rgba(255,255,255,0.25)" : N300,
+                      color: active ? "#fff" : N500,
+                    }}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* ── History panel ── */}

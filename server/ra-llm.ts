@@ -37,6 +37,41 @@ export interface RaLlmOptions {
   providerConfig?: ProviderConfig;
 }
 
+// ── Model capability helpers ──────────────────────────────────────────────────
+// Models that do NOT support custom temperature / top_p / presence_penalty /
+// frequency_penalty. Only the API default (temperature = 1) is accepted.
+const RESTRICTED_SAMPLING_MODELS = new Set([
+  "gpt-5.5",
+  "gpt-5",
+  "o1",
+  "o1-mini",
+  "o3",
+  "o3-mini",
+  "o4-mini",
+]);
+
+/** Returns true if the model forbids custom sampling parameters. */
+function isRestrictedModel(model: string): boolean {
+  if (RESTRICTED_SAMPLING_MODELS.has(model)) return true;
+  // Catch dated variants like "gpt-5.5-2026-04-23" and o-series aliases
+  if (/^gpt-5(\.|$)/.test(model)) return true;
+  if (/^o\d+(-mini|-preview)?$/.test(model)) return true;
+  return false;
+}
+
+/**
+ * Returns the model-specific call parameters for chat.completions.create.
+ * Omits temperature (and related sampling params) for restricted models.
+ * Add any future per-model overrides here — one place to maintain.
+ */
+function getModelCallParams(model: string): Record<string, unknown> {
+  const base: Record<string, unknown> = { max_completion_tokens: 1500 };
+  if (!isRestrictedModel(model)) {
+    base.temperature = 0.7;
+  }
+  return base;
+}
+
 // ── Provider model catalogues ─────────────────────────────────────────────────
 export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]> = {
   openai: [
@@ -310,6 +345,8 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     client = getOpenAICompatClient(apiKey, baseUrl);
   }
 
+  const modelParams = getModelCallParams(model);
+
   const stream = await client.chat.completions.create({
     model,
     messages: [
@@ -318,9 +355,8 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     ],
     stream: true,
     ...(provider !== "ollama" ? { stream_options: { include_usage: true } } : {}),
-    max_completion_tokens: 1500,
-    temperature: 0.7,
-  });
+    ...modelParams,
+  } as Parameters<typeof client.chat.completions.create>[0]);
 
   async function* textStream(): AsyncGenerator<string> {
     for await (const chunk of stream) {
