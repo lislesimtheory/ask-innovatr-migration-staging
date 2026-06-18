@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Send, Info, X, BookOpen, FlaskConical, Layers,
+  Send, Info, X, BookOpen, FlaskConical, Layers, FileText,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, Trash2, ArrowUpRight,
 } from "lucide-react";
@@ -82,15 +82,25 @@ function getCategoryUseCase(category: string | undefined): string {
 }
 
 // ── Suggested prompts per phase × source ─────────────────────────────────────
-type SourceKey = "trends" | "research" | "combined";
+type SourceKey = "trends" | "research" | "studies" | "client_reports" | "combined";
 const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
   explore: {
-    trends:   [
+    trends:         [
       "What are the biggest signals in my category I should explore before testing?",
       "Which market trends are most relevant to my industry right now?",
       "What's the most underserved consumer need in the trends library?",
     ],
-    research: [
+    studies:        [
+      "What gaps exist in my past study coverage?",
+      "Which areas haven't I explored yet based on my portfolio?",
+      "What patterns keep recurring across my existing studies?",
+    ],
+    client_reports: [
+      "What key findings stand out across my client reports?",
+      "Which client report has the most actionable insights?",
+      "What themes keep appearing in my client research?",
+    ],
+    research:       [
       "What gaps exist in my past research coverage?",
       "Which areas haven't I explored yet based on my portfolio?",
       "What patterns keep recurring across my existing reports?",
@@ -102,12 +112,22 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
     ],
   },
   test: {
-    trends:   [
+    trends:         [
       "What benchmarks should I test my concept against?",
       "What has category research typically shown about consumer acceptance?",
       "What's a strong hypothesis worth putting to the test right now?",
     ],
-    research: [
+    studies:        [
+      "How did my most recent study perform?",
+      "Which concept scored highest across my study portfolio?",
+      "What should my next Test24 brief focus on?",
+    ],
+    client_reports: [
+      "What do my client reports reveal about concept performance?",
+      "Which findings from my client reports should guide my next test?",
+      "What consumer patterns in my reports should I validate?",
+    ],
+    research:       [
       "How did my most recent study perform?",
       "Which concept scored highest across my research portfolio?",
       "What should my next Test24 brief focus on?",
@@ -119,12 +139,22 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
     ],
   },
   act: {
-    trends:   [
+    trends:         [
       "Which market trends should I be acting on right now?",
       "What market moves would have the fastest time-to-value?",
       "Where is the biggest opportunity in the trends I haven't addressed?",
     ],
-    research: [
+    studies:        [
+      "What do my study results say I should do next?",
+      "What's the highest-priority action from my completed studies?",
+      "Where is the biggest performance gap I need to close?",
+    ],
+    client_reports: [
+      "What actions are recommended by my client reports?",
+      "Which client report insights should I prioritise this quarter?",
+      "What's the most urgent finding across my client reports?",
+    ],
+    research:       [
       "What do my research results say I should do next?",
       "What's the highest-priority action from my completed studies?",
       "Where is the biggest performance gap I need to close?",
@@ -139,19 +169,23 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
 
 // ── Source pills ──────────────────────────────────────────────────────────────
 const PILLS = [
-  { key: "trends"   as const, label: "Trends Library", Icon: BookOpen     },
-  { key: "research" as const, label: "My Reports",     Icon: FlaskConical },
-  { key: "deep"     as const, label: "Deep Research",  Icon: Layers       },
+  { key: "trends"         as const, label: "Trends Library",  Icon: BookOpen     },
+  { key: "studies"        as const, label: "My Studies",      Icon: FlaskConical },
+  { key: "client_reports" as const, label: "Client Reports",  Icon: FileText     },
+  { key: "deep"           as const, label: "Deep Research",   Icon: Layers       },
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
 
-// Deep Research is an add-on flag — sources are determined solely by trendsOn/reportsOn.
+// Deep Research is an add-on flag — sources are determined by trendsOn/studiesOn/clientReportsOn.
 // When only deepOn (no other source), default to "combined" so server has data to search.
-function deriveSource(t: boolean, r: boolean): SourceKey {
-  if (t && r) return "combined";
-  if (r)      return "research";
-  if (t)      return "trends";
-  return "combined"; // deep-only → search everything, LLM supplements with general knowledge
+function deriveSource(t: boolean, s: boolean, cr: boolean): SourceKey {
+  const hasPrivate = s || cr;
+  if (t && hasPrivate) return "combined";
+  if (s && cr)         return "research"; // both private types → combined private
+  if (s)               return "studies";
+  if (cr)              return "client_reports";
+  if (t)               return "trends";
+  return "combined"; // deep-only → search everything
 }
 
 // ── SSE parsing ───────────────────────────────────────────────────────────────
@@ -288,8 +322,9 @@ export function AskInnovatrBar({
   testIdPrefix = "ask-innovatr",
 }: Props) {
   // ── Source toggle state (smart defaults per phase) ───────────────────────
-  const [trendsOn,  setTrendsOn]  = useState(phase !== "test");
-  const [reportsOn, setReportsOn] = useState(phase !== "explore");
+  const [trendsOn,        setTrendsOn]        = useState(phase !== "test");
+  const [studiesOn,       setStudiesOn]       = useState(phase !== "explore");
+  const [clientReportsOn, setClientReportsOn] = useState(phase !== "explore");
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
@@ -329,6 +364,16 @@ export function AskInnovatrBar({
       const r = await fetch("/api/reports");
       if (!r.ok) throw new Error("failed");
       return r.json() as Promise<TrendReport[]>;
+    },
+    staleTime: 60_000,
+  });
+
+  const { data: myStudies = [] } = useQuery<{ id: string }[]>({
+    queryKey: ["/api/member/studies", user?.companyId],
+    queryFn: async () => {
+      const r = await fetch("/api/member/studies", { credentials: "include" });
+      if (!r.ok) return [];
+      return r.json() as Promise<{ id: string }[]>;
     },
     staleTime: 60_000,
   });
@@ -375,8 +420,8 @@ export function AskInnovatrBar({
   }, [trendReports, company, autoSelected]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const sources      = deriveSource(trendsOn, reportsOn);
-  const noneSelected = !trendsOn && !reportsOn && !deepOn;
+  const sources      = deriveSource(trendsOn, studiesOn, clientReportsOn);
+  const noneSelected = !trendsOn && !studiesOn && !clientReportsOn && !deepOn;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -399,9 +444,10 @@ export function AskInnovatrBar({
 
   // ── Pill toggle — Deep Research is fully independent ──────────────────────
   const togglePill = (key: PillKey) => {
-    if (key === "trends")   setTrendsOn(p => !p);
-    if (key === "research") setReportsOn(p => !p);
-    if (key === "deep")     setDeepOn(p => !p);
+    if (key === "trends")         setTrendsOn(p => !p);
+    if (key === "studies")        setStudiesOn(p => !p);
+    if (key === "client_reports") setClientReportsOn(p => !p);
+    if (key === "deep")           setDeepOn(p => !p);
   };
 
   // ── Send ──────────────────────────────────────────────────────────────────
@@ -549,12 +595,13 @@ export function AskInnovatrBar({
 
   // ── Count badges ──────────────────────────────────────────────────────────
   const pillCount = (key: PillKey): string | null => {
-    if (key === "trends"   && trendReports.length > 0) return String(trendReports.length);
-    if (key === "research" && myReports.length > 0)    return String(myReports.length);
+    if (key === "trends"         && trendReports.length > 0) return String(trendReports.length);
+    if (key === "studies"        && myStudies.length > 0)    return String(myStudies.length);
+    if (key === "client_reports" && myReports.length > 0)    return String(myReports.length);
     return null;
   };
   const pillActive = (key: PillKey) =>
-    key === "trends" ? trendsOn : key === "research" ? reportsOn : deepOn;
+    key === "trends" ? trendsOn : key === "studies" ? studiesOn : key === "client_reports" ? clientReportsOn : deepOn;
 
   // ── Trend reports list ────────────────────────────────────────────────────
   function TrendReportList() {

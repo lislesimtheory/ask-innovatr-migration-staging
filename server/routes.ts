@@ -5949,7 +5949,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
   // ─── AI Query endpoint ───────────────────────────────────────────────────
   const aiQuerySchema = z.object({
     query:        z.string().min(1).max(500),
-    sources:      z.enum(["trends", "research", "combined"]).default("combined"),
+    sources:      z.enum(["trends", "research", "studies", "client_reports", "combined"]).default("combined"),
     // reportFilter: optional list of report titles; when present, trend results
     // are narrowed to only those matching. Empty array = no filter (all included).
     reportFilter: z.array(z.string()).optional(),
@@ -6004,7 +6004,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
       // ── Phase 1 (parallel): gather studies + company/industry info ─────────
       // These fast DB lookups run concurrently so neither blocks the other.
       const [studiesRaw, company] = await Promise.all([
-        (companyId && (sources === "research" || sources === "combined"))
+        (companyId && (sources === "research" || sources === "studies" || sources === "combined"))
           ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
         companyId
@@ -6042,7 +6042,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           : Promise.resolve([] as SearchResult[]);
 
       const clientDataPromise: Promise<{ clientReportContext: ClientReportContext[]; csvDataContext: CsvDataSummary[] }> =
-        (companyId && (sources === "research" || sources === "combined"))
+        (companyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
           ? (async () => {
               try {
                 // DB queries in parallel
@@ -6529,7 +6529,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return res.status(429).json({ error: "Monthly token budget reached. Please contact your account manager.", code: "RA_LIMIT_REACHED" });
       }
 
-      const sources: AISource = (["trends", "research", "combined"].includes(sourcesParam) ? sourcesParam : thread.sources) as AISource;
+      const sources: AISource = (["trends", "research", "studies", "client_reports", "combined"].includes(sourcesParam) ? sourcesParam : thread.sources) as AISource;
 
       // Persist user message immediately
       await storage.createRaMessage({ threadId, role: "user", content: message, meta: null });
@@ -6573,7 +6573,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         : message;
 
       const [studiesRaw, company] = await Promise.all([
-        (activeCompanyId && (sources === "research" || sources === "combined"))
+        (activeCompanyId && (sources === "research" || sources === "studies" || sources === "combined"))
           ? storage.getStudiesByCompanyId(activeCompanyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
         activeCompanyId
@@ -6602,7 +6602,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           : Promise.resolve([] as SearchResult[]);
 
       const clientDataPromise =
-        (activeCompanyId && (sources === "research" || sources === "combined"))
+        (activeCompanyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
           ? (async () => {
               try {
                 const [companyReports, dataFiles] = await Promise.all([

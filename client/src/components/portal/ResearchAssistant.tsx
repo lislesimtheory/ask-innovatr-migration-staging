@@ -23,7 +23,7 @@ const AMBER_DK = "#B8911A";
 const AMBER_LT = "#FEF6D6";
 
 /* ── Types ─────────────────────────────────────────────────── */
-type Source = "trends" | "research" | "combined";
+type Source = "trends" | "studies" | "client_reports" | "combined";
 
 interface RaThread {
   id: string;
@@ -90,9 +90,10 @@ const STARTER_QUESTIONS = [
 
 /* ── Source pill ────────────────────────────────────────────── */
 const SOURCE_OPTIONS: { value: Source; label: string; icon: React.ReactNode }[] = [
-  { value: "combined", label: "Combined", icon: <Layers className="w-3 h-3" /> },
-  { value: "research", label: "My Studies", icon: <FlaskConical className="w-3 h-3" /> },
-  { value: "trends", label: "Library", icon: <BookOpen className="w-3 h-3" /> },
+  { value: "combined",       label: "Combined",        icon: <Layers      className="w-3 h-3" /> },
+  { value: "studies",        label: "My Studies",      icon: <FlaskConical className="w-3 h-3" /> },
+  { value: "client_reports", label: "Client Reports",  icon: <FileText    className="w-3 h-3" /> },
+  { value: "trends",         label: "Library",         icon: <BookOpen    className="w-3 h-3" /> },
 ];
 
 function SourceToggle({
@@ -427,8 +428,9 @@ function ThreadList({
   clientReports: { id: string; title: string }[];
   trendReports: { id: string; title: string }[];
 }) {
-  const showStudies   = source !== "trends" && (studies.length > 0 || clientReports.length > 0);
-  const showLibrary   = source !== "research" && trendReports.length > 0;
+  const showStudies        = (source === "combined" || source === "studies")        && studies.length > 0;
+  const showClientReports  = (source === "combined" || source === "client_reports") && clientReports.length > 0;
+  const showLibrary        = (source === "combined" || source === "trends")         && trendReports.length > 0;
 
   return (
     <div className="w-60 flex-shrink-0 flex flex-col gap-3">
@@ -501,6 +503,10 @@ function ThreadList({
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {showClientReports && (
+            <div className="flex flex-col gap-1.5">
               {clientReports.map(r => (
                 <div key={r.id} className="flex items-center gap-1.5 min-w-0">
                   <FileText className="w-3 h-3 flex-shrink-0" style={{ color: VIO }} />
@@ -783,11 +789,11 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
     queryKey: ["/api/reports"],
     enabled: !!user,
   });
-  const privateCount = studies.length + clientReports.length;
   const contextCount =
-    source === "research" ? privateCount
-    : source === "trends"  ? trendReports.length
-    : privateCount + trendReports.length; // combined
+    source === "studies"        ? studies.length
+    : source === "client_reports" ? clientReports.length
+    : source === "trends"         ? trendReports.length
+    : studies.length + clientReports.length + trendReports.length; // combined
 
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
@@ -931,7 +937,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
             <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
               <div className="text-xs truncate" style={{ color: N500 }}>
-                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined" : source === "research" ? "My studies" : "Reports library"}
+                {contextCount} {contextCount === 1 ? "source" : "sources"} in context · {source === "combined" ? "Combined" : source === "studies" ? "My Studies" : source === "client_reports" ? "Client Reports" : "Reports library"}
               </div>
             </div>
           </div>
@@ -940,9 +946,10 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               value={source}
               onChange={setSource}
               counts={{
-                combined: privateCount + trendReports.length,
-                research: privateCount,
-                trends: trendReports.length,
+                combined:       studies.length + clientReports.length + trendReports.length,
+                studies:        studies.length,
+                client_reports: clientReports.length,
+                trends:         trendReports.length,
               }}
             />
             {isStreaming && (

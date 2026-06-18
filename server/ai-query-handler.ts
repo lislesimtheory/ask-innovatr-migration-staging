@@ -7,7 +7,7 @@ import JSZip from "jszip";
 const _require = createRequire(import.meta.url);
 const { PDFParse: _PDFParse } = _require("pdf-parse") as { PDFParse: new (opts: { data: Buffer | Uint8Array }) => { getText(): Promise<{ text: string }>; destroy(): Promise<void> } };
 
-export type AISource = "trends" | "research" | "combined";
+export type AISource = "trends" | "research" | "studies" | "client_reports" | "combined";
 
 export interface AIFinding {
   text: string;
