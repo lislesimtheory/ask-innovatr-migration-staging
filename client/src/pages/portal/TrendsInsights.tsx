@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Search, ArrowRight, ArrowLeft, ChevronDown, ChevronUp, Lock, Building2, Grid3x3, List, RefreshCw, Loader2, Crown, Clock, MessageSquarePlus, TrendingUp, LogIn, UserPlus, CheckCircle2 } from "lucide-react";
+import { Search, ArrowRight, ArrowLeft, ChevronDown, ChevronUp, Lock, Building2, Grid3x3, List, RefreshCw, Loader2, Crown, Clock, MessageSquarePlus, TrendingUp, LogIn, UserPlus, CheckCircle2, Sparkles, ListChecks } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PortalLayout from "./PortalLayout";
 import { LoginDialog } from "@/components/LoginDialog";
@@ -417,6 +417,17 @@ function ReportCard({ report, userTier, isLoggedIn, userCompanyId, isPaidSeat, o
   );
 }
 
+interface TrendInsight {
+  headline: string;
+  summary: string;
+  keyPoints?: string[];
+  reportId?: string;
+  reportTitle?: string;
+  reportSeries?: string;
+  reportSlug?: string;
+  pdfAvailable?: boolean;
+}
+
 export default function TrendsInsights() {
   const { filters, setFilters, clearFilters } = useUrlFilters();
   const [reports, setReports] = useState<Report[]>([]);
@@ -602,6 +613,27 @@ export default function TrendsInsights() {
     enabled: !!user?.companyId,
   });
   const companyIndustry = companyData?.industry || null;
+
+  const [expandedInsightIdx, setExpandedInsightIdx] = useState<number | null>(null);
+
+  const {
+    data: trendInsightsData,
+    isLoading: insightsLoading,
+    refetch: refetchInsights,
+    isFetching: insightsFetching,
+  } = useQuery<{ insights: TrendInsight[]; generatedAt?: string }>({
+    queryKey: ["/api/member/trend-insights", user?.companyId],
+    queryFn: async () => {
+      const r = await fetch("/api/member/trend-insights", { credentials: "include" });
+      if (!r.ok) return { insights: [] };
+      return r.json();
+    },
+    enabled: !!user,
+    staleTime: 25 * 60 * 1000, // 25 min — slightly less than server-side 30 min cache
+    gcTime: 30 * 60 * 1000,
+  });
+
+  const trendInsights = trendInsightsData?.insights ?? [];
 
   const recommendedReports = useMemo(() => {
     if (!reports.length || !user) return [];
@@ -1005,6 +1037,122 @@ export default function TrendsInsights() {
                   />
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* ── AI-generated trend insights (members only) ─────────────────── */}
+          {user && (insightsLoading || trendInsights.length > 0) && (
+            <div className="mb-10" data-testid="ai-trend-insights-section">
+              <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5" style={{ color: "#E8503A" }} />
+                  <h2 className="text-xl font-semibold text-foreground" style={{ fontFamily: 'DM Serif Display, serif' }}>
+                    AI Insights for Your Category
+                  </h2>
+                  {companyIndustry && (
+                    <Badge className="text-xs no-default-hover-elevate no-default-active-elevate" variant="outline">
+                      {companyIndustry}
+                    </Badge>
+                  )}
+                </div>
+                <button
+                  onClick={() => refetchInsights()}
+                  disabled={insightsFetching}
+                  className="flex items-center gap-1.5 text-xs font-medium opacity-60 hover:opacity-100 transition-opacity disabled:opacity-30"
+                  data-testid="button-refresh-ai-insights"
+                >
+                  {insightsFetching
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    : <RefreshCw className="w-3.5 h-3.5" />
+                  }
+                  Regenerate
+                </button>
+              </div>
+
+              {insightsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[0, 1, 2].map(i => (
+                    <div key={i} className="rounded-xl border border-border bg-card p-5 animate-pulse">
+                      <div className="h-3 bg-muted rounded w-16 mb-3" />
+                      <div className="h-5 bg-muted rounded w-3/4 mb-2" />
+                      <div className="h-3 bg-muted rounded w-full mb-1" />
+                      <div className="h-3 bg-muted rounded w-5/6" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {trendInsights.map((insight, idx) => {
+                    const isExpanded = expandedInsightIdx === idx;
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-border bg-card flex flex-col overflow-hidden"
+                        data-testid={`card-ai-insight-${idx}`}
+                      >
+                        {/* Card header */}
+                        <div className="px-5 pt-5 pb-3 flex-1">
+                          {insight.reportSeries && (
+                            <span
+                              className="inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full mb-3"
+                              style={{ background: "#E8503A15", color: "#E8503A" }}
+                            >
+                              {insight.reportSeries}
+                            </span>
+                          )}
+                          <h3 className="text-sm font-semibold leading-snug text-foreground mb-2">
+                            {insight.headline}
+                          </h3>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            {insight.summary}
+                          </p>
+                        </div>
+
+                        {/* Key points toggle */}
+                        {insight.keyPoints && insight.keyPoints.length > 0 && (
+                          <>
+                            <button
+                              onClick={() => setExpandedInsightIdx(isExpanded ? null : idx)}
+                              className="flex items-center gap-1.5 px-5 py-2.5 text-xs font-medium transition-colors border-t border-border text-left w-full"
+                              style={{ color: "#5566EE" }}
+                              data-testid={`button-insight-expand-${idx}`}
+                            >
+                              <ListChecks className="w-3.5 h-3.5 flex-shrink-0" />
+                              {isExpanded ? "Hide key points" : "See key points"}
+                              {isExpanded
+                                ? <ChevronUp className="w-3 h-3 ml-auto" />
+                                : <ChevronDown className="w-3 h-3 ml-auto" />
+                              }
+                            </button>
+                            {isExpanded && (
+                              <ul className="px-5 pb-3 flex flex-col gap-1.5 border-t border-border bg-muted/30">
+                                {insight.keyPoints.map((pt, pi) => (
+                                  <li key={pi} className="flex items-start gap-2 text-xs text-foreground leading-snug pt-2">
+                                    <span className="mt-0.5 flex-shrink-0 w-1.5 h-1.5 rounded-full bg-[#E8503A]" />
+                                    {pt}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </>
+                        )}
+
+                        {/* Footer — report link */}
+                        {insight.reportSlug && (
+                          <Link
+                            href={`/portal/insights/${insight.reportSlug}`}
+                            className="flex items-center gap-1.5 px-5 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors border-t border-border"
+                            data-testid={`link-insight-report-${idx}`}
+                          >
+                            <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" />
+                            {insight.reportTitle || "View report"}
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

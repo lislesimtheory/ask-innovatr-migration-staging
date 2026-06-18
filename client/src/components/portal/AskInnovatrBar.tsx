@@ -22,6 +22,8 @@ const N500  = "#8A7260";
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Phase = "explore" | "test" | "act";
 
+interface ClientReportSummary { id: string; title: string; description?: string; industry?: string }
+
 interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
 
 interface TrendReport {
@@ -331,11 +333,14 @@ export function AskInnovatrBar({
 
   const [, navigate] = useLocation();
 
-  const [showSuggest,        setShowSuggest]        = useState(false);
-  const [showTrendList,      setShowTrendList]      = useState(false);
-  const [expandedReportId,   setExpandedReportId]   = useState<string | null>(null);
-  const [selectedTrendIds,   setSelectedTrendIds]   = useState<Set<string>>(new Set());
-  const [autoSelected,       setAutoSelected]       = useState(false);
+  const [showSuggest,            setShowSuggest]            = useState(false);
+  const [showTrendList,          setShowTrendList]          = useState(false);
+  const [showClientReportList,   setShowClientReportList]   = useState(false);
+  const [expandedReportId,       setExpandedReportId]       = useState<string | null>(null);
+  const [expandedClientRepId,    setExpandedClientRepId]    = useState<string | null>(null);
+  const [selectedTrendIds,       setSelectedTrendIds]       = useState<Set<string>>(new Set());
+  const [selectedClientRepIds,   setSelectedClientRepIds]   = useState<Set<string>>(new Set());
+  const [autoSelected,           setAutoSelected]           = useState(false);
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
   const [expanded,           setExpanded]           = useState(false);
@@ -384,12 +389,12 @@ export function AskInnovatrBar({
   });
 
   // staleTime: 0 — always reflect the latest count, especially in view-as mode
-  const { data: myReports = [] } = useQuery<{ id: string }[]>({
+  const { data: myReports = [] } = useQuery<ClientReportSummary[]>({
     queryKey: ["/api/member/client-reports", effectiveCompanyId],
     queryFn: async () => {
       const r = await fetch("/api/member/client-reports", { credentials: "include" });
       if (!r.ok) return [];
-      return r.json() as Promise<{ id: string }[]>;
+      return r.json() as Promise<ClientReportSummary[]>;
     },
     staleTime: 0,
   });
@@ -464,6 +469,7 @@ export function AskInnovatrBar({
     setInput("");
     setShowSuggest(false);
     setShowTrendList(false);
+    setShowClientReportList(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     setExpanded(true);
 
@@ -497,6 +503,9 @@ export function AskInnovatrBar({
             reportFilter: Array.from(selectedTrendIds)
               .map(id => trendReports.find(r => String(r.id) === id)?.title)
               .filter(Boolean) as string[],
+          }),
+          ...(selectedClientRepIds.size > 0 && {
+            clientReportFilter: Array.from(selectedClientRepIds),
           }),
         }),
         signal: controller.signal,
@@ -593,7 +602,9 @@ export function AskInnovatrBar({
     setMessages([]);
     setExpanded(false);
     setShowTrendList(false);
+    setShowClientReportList(false);
     setSelectedTrendIds(new Set());
+    setSelectedClientRepIds(new Set());
     setAutoSelected(false);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -610,7 +621,7 @@ export function AskInnovatrBar({
     key === "trends" ? trendsOn : key === "studies" ? studiesOn : key === "client_reports" ? clientReportsOn : deepOn;
 
   // ── Trend reports list ────────────────────────────────────────────────────
-  function TrendReportList() {
+  function renderTrendList() {
     const selCount = selectedTrendIds.size;
     return (
       <div style={{ borderTop: `1px solid ${N200}` }}>
@@ -630,8 +641,18 @@ export function AskInnovatrBar({
                 className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                 style={{ background: accentColor, color: "#fff" }}
               >
-                {selCount} added to query
+                {selCount} added
               </span>
+            )}
+            {selCount > 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedTrendIds(new Set()); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: accentColor + "20", color: accentColor }}
+                data-testid={`${testIdPrefix}-trend-deselect-all`}
+              >
+                Deselect all
+              </button>
             )}
           </div>
           {showTrendList
@@ -710,6 +731,106 @@ export function AskInnovatrBar({
                         <p className="text-[11px] leading-relaxed italic" style={{ color: accentColor }}>
                           {getCategoryUseCase(report.category)}
                         </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Client reports list ───────────────────────────────────────────────────
+  function renderClientReportList() {
+    const selCount = selectedClientRepIds.size;
+    return (
+      <div style={{ borderTop: `1px solid ${N200}` }}>
+        <button
+          onClick={() => setShowClientReportList(s => !s)}
+          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
+          style={{ background: CORAL + "06" }}
+          data-testid={`${testIdPrefix}-client-report-list-toggle`}
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: CORAL }}>
+              Client Reports — {myReports.length} report{myReports.length !== 1 ? "s" : ""}
+            </span>
+            {selCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: CORAL, color: "#fff" }}>
+                {selCount} added
+              </span>
+            )}
+            {selCount > 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedClientRepIds(new Set()); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: CORAL + "20", color: CORAL }}
+                data-testid={`${testIdPrefix}-client-report-deselect-all`}
+              >
+                Deselect all
+              </button>
+            )}
+          </div>
+          {showClientReportList
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
+          }
+        </button>
+
+        {showClientReportList && (
+          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
+            {myReports.length === 0 ? (
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No client reports available.</p>
+            ) : (
+              myReports.map(report => {
+                const rid = report.id;
+                const isOpen = expandedClientRepId === rid;
+                const isSel = selectedClientRepIds.has(rid);
+                return (
+                  <div key={rid} style={{ borderBottom: `1px solid ${N200}` }}>
+                    <div
+                      className="flex items-center gap-2 px-4 py-2"
+                      style={{ background: isOpen ? CORAL + "06" : isSel ? CORAL + "04" : "transparent" }}
+                    >
+                      <button
+                        onClick={() => setExpandedClientRepId(isOpen ? null : rid)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                      >
+                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                          {report.title}
+                        </span>
+                        {isOpen
+                          ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        }
+                      </button>
+                      <button
+                        onClick={() => setSelectedClientRepIds(prev => {
+                          const next = new Set(prev);
+                          if (next.has(rid)) next.delete(rid); else next.add(rid);
+                          return next;
+                        })}
+                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
+                        style={isSel
+                          ? { background: CORAL, color: "#fff" }
+                          : { background: CORAL + "15", color: CORAL, border: `1px solid ${CORAL}40` }
+                        }
+                        data-testid={`${testIdPrefix}-client-report-toggle-${rid}`}
+                      >
+                        {isSel ? "✓ Added" : "+ Add"}
+                      </button>
+                    </div>
+                    {isOpen && (
+                      <div className="px-4 py-2.5" style={{ background: CORAL + "04", borderTop: `1px solid ${CORAL}15` }}>
+                        {report.description && (
+                          <p className="text-[11px] leading-relaxed mb-1" style={{ color: N500 }}>{report.description}</p>
+                        )}
+                        {report.industry && (
+                          <p className="text-[11px]" style={{ color: CORAL }}>Industry: {report.industry}</p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1115,7 +1236,10 @@ export function AskInnovatrBar({
         </div>
 
         {/* ── Trend reports list (below input when Trends Library is active) ── */}
-        {trendsOn && trendReports.length > 0 && <TrendReportList />}
+        {trendsOn && trendReports.length > 0 && renderTrendList()}
+
+        {/* ── Client reports list (below when Client Reports source is active) ── */}
+        {clientReportsOn && myReports.length > 0 && renderClientReportList()}
       </div>
     </TooltipProvider>
   );

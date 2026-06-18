@@ -712,6 +712,8 @@ export const clientReportDataFiles = pgTable("client_report_data_files", {
   filename: text("filename").notNull(),
   fileUrl: text("file_url").notNull(),
   mimeType: varchar("mime_type", { length: 100 }).notNull().default("text/csv"),
+  extractedText: text("extracted_text"),
+  pageCount: integer("page_count"),
   uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
 });
 

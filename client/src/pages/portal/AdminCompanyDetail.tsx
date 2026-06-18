@@ -1697,6 +1697,19 @@ export default function AdminCompanyDetail() {
                                             Text extracted
                                           </Badge>
                                         )}
+                                        {(file as any).pageCount != null && (file as any).pageCount > 0 && (
+                                          <span className="text-xs text-muted-foreground shrink-0">
+                                            {(file as any).pageCount}p
+                                          </span>
+                                        )}
+                                        {(file as any).extractedText && (
+                                          <span
+                                            className="text-xs text-muted-foreground shrink-0 max-w-[180px] truncate hidden sm:inline"
+                                            title={(file as any).extractedText.slice(0, 300)}
+                                          >
+                                            "{(file as any).extractedText.slice(0, 60).trim()}…"
+                                          </span>
+                                        )}
                                         <span className="text-xs text-muted-foreground shrink-0">
                                           {new Date(file.uploadedAt).toLocaleDateString()}
                                         </span>

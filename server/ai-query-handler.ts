@@ -160,7 +160,7 @@ function assetTypeLabel(filename: string): string {
 }
 
 /** Extract all readable text from a PDF buffer using pdf-parse. */
-async function extractPdfText(buffer: Buffer): Promise<string> {
+export async function extractPdfText(buffer: Buffer): Promise<string> {
   try {
     const parser = new _PDFParse({ data: buffer });
     const data = await parser.getText();
@@ -172,7 +172,7 @@ async function extractPdfText(buffer: Buffer): Promise<string> {
 }
 
 /** Extract all slide text from a PPTX buffer (PPTX = ZIP of XML files). */
-async function extractPptxText(buffer: Buffer): Promise<string> {
+export async function extractPptxText(buffer: Buffer): Promise<string> {
   try {
     const zip = await JSZip.loadAsync(buffer);
     const slideFiles = Object.keys(zip.files)

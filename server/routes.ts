@@ -3832,7 +3832,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filename = `${id}_${Date.now()}_${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
       const filePath = `client_reports/${report.companyId}/${filename}`;
       
-      await uploadFile(req.file.buffer, filePath);
+      const uploadResult = await uploadFile(req.file.buffer, filePath);
+      if (!uploadResult.ok) {
+        return res.status(500).json({ error: `File upload failed: ${uploadResult.error || "storage error"}` });
+      }
       await storage.updateClientReport(id, { pdfUrl: `/api/files/${filePath}` });
       
       const updated = await storage.getClientReport(id);
@@ -4126,11 +4129,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
             continue;
           }
           let pageCount: number | null = null;
+          let extractedText: string | null = null;
           const ext = file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
           if (ext === ".pdf") {
-            pageCount = await getPdfPageCount(file.buffer).catch(() => null);
+            const { getPdfPageCount: _gpc, extractPdfText: _ept } = await import("./ai-query-handler");
+            [pageCount, extractedText] = await Promise.all([
+              _gpc(file.buffer).catch(() => null),
+              _ept(file.buffer).catch(() => null),
+            ]);
           } else if (ext === ".pptx" || ext === ".ppt") {
-            pageCount = await getPptxSlideCount(file.buffer).catch(() => null);
+            const { getPptxSlideCount: _gsc, extractPptxText: _ext } = await import("./ai-query-handler");
+            [pageCount, extractedText] = await Promise.all([
+              _gsc(file.buffer).catch(() => null),
+              _ext(file.buffer).catch(() => null),
+            ]);
+          } else if (ext === ".csv") {
+            extractedText = file.buffer.toString("utf8").slice(0, 50000) || null;
           }
 
           const record = await storage.createClientReportDataFile({
@@ -4139,6 +4153,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             filename: file.originalname,
             fileUrl: `/api/files/${uploadResult.path}`,
             mimeType: file.mimetype || "application/octet-stream",
+            extractedText: extractedText ?? undefined,
+            pageCount: pageCount ?? undefined,
           });
           created.push({ ...record, pageCount });
         }
@@ -6076,26 +6092,120 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
+  // ─── Trend insights endpoint — LLM-generated, per-company, cached 30 min ──
+  const _trendInsightsCache = new Map<string, { generatedAt: Date; insights: unknown[] }>();
+  const TREND_INSIGHTS_TTL = 30 * 60 * 1000;
+
+  app.get("/api/member/trend-insights", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const sessionUser = req.user!;
+      const companyId = sessionUser.companyId;
+      if (!companyId) return res.json({ insights: [] });
+
+      const cached = _trendInsightsCache.get(companyId);
+      if (cached && Date.now() - cached.generatedAt.getTime() < TREND_INSIGHTS_TTL) {
+        return res.json({ insights: cached.insights, generatedAt: cached.generatedAt.toISOString(), cached: true });
+      }
+
+      const [company, clientReports] = await Promise.all([
+        storage.getCompany(companyId),
+        storage.getClientReportsByCompanyId(companyId),
+      ]);
+
+      const industry = company?.industry || "General";
+      const { searchPDFs } = await import("./pdf-library");
+      type SR = Awaited<ReturnType<typeof searchPDFs>>[number];
+
+      const relevantReports: SR[] = await searchPDFs(
+        `${industry} consumer trends market insights innovation`,
+        "trends",
+        6,
+        null
+      ).catch(() => [] as SR[]);
+
+      if (relevantReports.length === 0) {
+        return res.json({ insights: [], generatedAt: new Date().toISOString() });
+      }
+
+      const reportContext = relevantReports.map((r: SR) =>
+        `Report ID: ${r.entry.id}\nTitle: "${r.entry.title}" (${r.entry.series})\nExcerpt: ${r.excerpt?.slice(0, 600) || "(no excerpt available)"}`
+      ).join("\n\n---\n\n");
+
+      const clientContext = clientReports.slice(0, 3).map((cr: ClientReport) =>
+        `Your study: "${cr.title}"${cr.industry ? ` (${cr.industry})` : ""}${cr.description ? ` — ${cr.description.slice(0, 120)}` : ""}`
+      ).join("\n");
+
+      const systemPrompt = `You are a strategic market insight analyst. Generate exactly 2-3 concise, actionable trend insights for a ${industry} company, each referencing one of the provided trend reports. Be specific and commercially useful. Return ONLY a valid JSON array.`;
+
+      const userPrompt = `Company: ${company?.name || "Unknown"} | Industry: ${industry}
+${clientContext ? `\nYour existing research context:\n${clientContext}\n` : ""}
+Available trend reports:
+${reportContext}
+
+Generate 2-3 trend insights. Each insight must reference a specific report above. Return as a JSON array:
+[
+  {
+    "headline": "Punchy insight headline (max 10 words)",
+    "summary": "2-3 sentences: what the trend is, why it matters to this company right now",
+    "keyPoints": ["specific action or implication 1", "specific action or implication 2", "specific action or implication 3"],
+    "reportId": "exact report ID from above",
+    "reportTitle": "exact report title from above",
+    "reportSeries": "series name from above"
+  }
+]
+Return ONLY the JSON array, no markdown, no explanation.`;
+
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: 1400,
+        temperature: 0.65,
+      });
+
+      const raw = (completion.choices[0]?.message?.content || "[]").trim()
+        .replace(/^```json?\s*/i, "").replace(/\s*```$/i, "");
+
+      let insights: unknown[] = [];
+      try { insights = JSON.parse(raw); if (!Array.isArray(insights)) insights = []; } catch { insights = []; }
+
+      // Enrich with slug from PDF catalog so UI can link to the report
+      const enriched = (insights as any[]).slice(0, 3).map((insight: any) => {
+        const matched = relevantReports.find((r: SR) => r.entry.id === insight.reportId || r.entry.title === insight.reportTitle);
+        return {
+          ...insight,
+          reportSlug: matched?.entry.id || insight.reportId || "",
+          pdfAvailable: !!(matched?.entry as any)?.pdfPath,
+        };
+      });
+
+      _trendInsightsCache.set(companyId, { generatedAt: new Date(), insights: enriched });
+      res.json({ insights: enriched, generatedAt: new Date().toISOString() });
+    } catch (error: any) {
+      console.error("Trend insights error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ─── AI Query endpoint ───────────────────────────────────────────────────
   const aiQuerySchema = z.object({
     query:        z.string().min(1).max(500),
     sources:      z.enum(["trends", "research", "studies", "client_reports", "combined"]).default("combined"),
-    // reportFilter: optional list of report titles; when present, trend results
-    // are narrowed to only those matching. Empty array = no filter (all included).
     reportFilter: z.array(z.string()).optional(),
-    // history: prior conversation turns for follow-up question support.
-    // Max 10 messages kept to control prompt size.
+    // clientReportFilter: optional list of client report IDs to limit which
+    // company reports are included in the LLM context. Empty = all included.
+    clientReportFilter: z.array(z.string()).optional(),
     history: z.array(z.object({
       role:    z.enum(["user", "ai"]),
       content: z.string().max(2000),
     })).max(10).optional(),
-    // phase: the portal phase the user is currently in, used to tailor the LLM response.
     phase: z.enum(["explore", "test", "act"]).optional(),
-    // deepResearch: when true, instructs the LLM to also draw on its general
-    // market knowledge in addition to the provided data sources.
     deepResearch: z.boolean().optional(),
-    // companyId is intentionally NOT accepted from the client — research is
-    // always scoped to the authenticated user's company via req.user.companyId
   });
 
   app.post("/api/ai/query", optionalAuth, async (req: AuthenticatedRequest, res) => {
@@ -6105,7 +6215,7 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, history, phase, deepResearch } = parsed.data;
+      const { query, sources, reportFilter, clientReportFilter, history, phase, deepResearch } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6176,10 +6286,19 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
           ? (async () => {
               try {
                 // DB queries in parallel
-                const [companyReports, dataFiles] = await Promise.all([
+                const [allCompanyReports, allDataFiles] = await Promise.all([
                   storage.getClientReportsByCompanyId(companyId),
                   storage.getDataFilesByCompanyId(companyId),
                 ]);
+
+                // Apply optional client report ID filter from the UI selector
+                const companyReports = (clientReportFilter && clientReportFilter.length > 0)
+                  ? allCompanyReports.filter((cr: ClientReport) => clientReportFilter.includes(cr.id))
+                  : allCompanyReports;
+
+                // Only keep data files belonging to the filtered set of reports
+                const selectedReportIds = new Set(companyReports.map((cr: ClientReport) => cr.id));
+                const dataFiles = allDataFiles.filter((df: ClientReportDataFile) => selectedReportIds.has(df.clientReportId));
 
                 const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
                   title: cr.title,
@@ -6195,16 +6314,25 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
 
                 const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
 
-                // Attached data files (CSV/PPTX/PDF asset uploads) + main report PDFs — all in parallel
+                // Attached data files: prefer stored extractedText over re-fetching from storage
                 const [assetResults, mainPdfResults] = await Promise.all([
                   Promise.all(
-                    dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
-                      fetchAndSummarizeAsset(
-                        df.fileUrl,
-                        df.filename,
-                        reportIdToTitle.get(df.clientReportId) ?? "Client Report"
-                      ).catch(() => null)
-                    )
+                    dataFiles.slice(0, 6).map(async (df: ClientReportDataFile) => {
+                      const rtitle = reportIdToTitle.get(df.clientReportId) ?? "Client Report";
+                      if ((df as any).extractedText) {
+                        // Use stored text — no storage round-trip needed
+                        return {
+                          filename: df.filename,
+                          reportTitle: rtitle,
+                          rowCount: 0,
+                          columns: [],
+                          numericStats: {},
+                          categoricalStats: {},
+                          extractedText: (df as any).extractedText as string,
+                        } as CsvDataSummary;
+                      }
+                      return fetchAndSummarizeAsset(df.fileUrl, df.filename, rtitle).catch(() => null);
+                    })
                   ),
                   Promise.all(
                     companyReports

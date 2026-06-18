@@ -2415,6 +2415,8 @@ export class DatabaseStorage implements IStorage {
       filename: file.filename,
       fileUrl: file.fileUrl,
       mimeType: file.mimeType ?? "text/csv",
+      extractedText: file.extractedText ?? null,
+      pageCount: file.pageCount ?? null,
     }).returning();
     return created;
   }
