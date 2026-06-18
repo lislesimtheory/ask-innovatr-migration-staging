@@ -7,6 +7,7 @@ import {
   Clock, Trash2, ArrowUpRight,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAuth } from "@/contexts/AuthContext";
 import innovatrLogo from "@assets/Innovatr_logo-01_for_light_1774947393282.png";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -346,6 +347,7 @@ export function AskInnovatrBar({
   const abortRef     = useRef<AbortController | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient  = useQueryClient();
+  const { user }     = useAuth();
 
   // ── Data fetches ─────────────────────────────────────────────────────────
   const { data: raStatus } = useQuery<RaStatus>({
