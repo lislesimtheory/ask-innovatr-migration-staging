@@ -247,7 +247,20 @@ function buildUserMessage(opts: RaLlmOptions): string {
   }
 
   if (opts.deepResearch) {
-    sections.push(`=== DEEP RESEARCH MODE ===\nYou are operating in Deep Research mode. In addition to the provided data sources, actively draw on your general training knowledge about market trends, consumer behaviour, category dynamics, and competitive landscape. Cross-reference the Innovatr intelligence and client data with broader market context from your training. Provide a thorough, synthesised analysis — do not limit yourself to only what is in the provided excerpts. Do not fabricate specific statistics or invent proprietary data, but do enrich your answer with your understanding of the market.`);
+    const hasProprietaryData = opts.clientReportContext.length > 0 || opts.studies.length > 0;
+    const hasTrendData       = opts.trendResults.length > 0;
+    const dataRich           = hasProprietaryData && hasTrendData;
+
+    sections.push(`=== DEEP RESEARCH MODE ===
+You are operating in Deep Research mode. Your job is to produce a genuinely valuable, evidence-backed answer — not a generic summary.
+
+BEHAVIOUR RULES:
+1. Synthesise across ALL available sources: Innovatr Trends Library excerpts, client proprietary reports, and your own training knowledge of market dynamics, consumer behaviour, category benchmarks, and competitive landscape.
+2. Lead with specificity. Every key insight must cite a reason or evidence — never a vague claim. Use phrases like "the trends library shows…", "your [Report Name] found…", or "industry research consistently shows…".
+3. Cross-reference: where your training data contradicts or enriches the provided reports, say so explicitly.
+4. Next actions must be concrete and portal-navigable — include a ctaType for each action.
+5. ${!dataRich ? `IMPORTANT — INSUFFICIENT CONTEXT DETECTED: You have ${hasProprietaryData ? "some" : "NO"} proprietary company data and ${hasTrendData ? "some" : "NO"} trend library results. Before answering substantively, ask the user one focused clarifying question to unlock a better answer. Format it clearly at the START of your response as: "To give you the most useful answer, could you tell me: [SINGLE SPECIFIC QUESTION]?" Then continue with what you can determine from available sources, but be transparent about the limits of your analysis.` : "You have rich data across all sources — proceed with full synthesis without asking for more context."}
+6. Never fabricate statistics, brand names, or market figures. If you are drawing on general training knowledge, say "Based on broader market patterns…" rather than inventing specifics.`);
   }
 
   if (opts.phase) {

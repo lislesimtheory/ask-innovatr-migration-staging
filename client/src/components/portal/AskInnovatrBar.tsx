@@ -1,8 +1,10 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   Send, Info, X, BookOpen, FlaskConical, Layers,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
+  Clock, Trash2, ArrowUpRight,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import innovatrLogo from "@assets/Innovatr_logo-01_for_light_1774947393282.png";
@@ -74,8 +76,8 @@ const CATEGORY_USE_CASE: Record<string, string> = {
   inside:   "Use to track category health, brand perception, and competitor positioning over time.",
 };
 
-function getCategoryUseCase(category: string): string {
-  const key = category.toLowerCase().trim().replace("innovatr ", "");
+function getCategoryUseCase(category: string | undefined): string {
+  const key = (category ?? "").toLowerCase().trim().replace("innovatr ", "");
   return CATEGORY_USE_CASE[key] ?? "Use to surface relevant intelligence for your research question.";
 }
 
@@ -221,9 +223,52 @@ const CAT_COLORS: Record<string, { bg: string; text: string }> = {
   inside:   { bg: "#F3E8FF", text: "#7C3AED" },
   irl:      { bg: "#FFF1F2", text: "#E11D48" },
 };
-function catChip(category: string) {
-  const key = category.toLowerCase().trim().replace("innovatr ", "");
+function catChip(category: string | undefined) {
+  const key = (category ?? "").toLowerCase().trim().replace("innovatr ", "");
   return CAT_COLORS[key] ?? { bg: "#F5F5F5", text: "#6B7280" };
+}
+
+// ── CTA navigation map ────────────────────────────────────────────────────────
+const CTA_ROUTES: Record<string, string> = {
+  explore:      "/portal/explore",
+  test:         "/portal/test",
+  act:          "/portal/act",
+  launch_brief: "/portal/launch",
+  view_report:  "/portal/insights",
+  upload:       "/portal/settings",
+  contact:      "/portal/settings",
+  credits:      "/portal/billing",
+  deals:        "/portal/deals",
+};
+
+// ── Conversation history helpers ──────────────────────────────────────────────
+interface HistoryItem {
+  id:        string;
+  timestamp: number;
+  preview:   string;
+  messages:  ChatMessage[];
+}
+const HISTORY_KEY = (phase: Phase) => `ask-innovatr-history-${phase}`;
+
+function loadHistory(phase: Phase): HistoryItem[] {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY(phase)) ?? "[]") as HistoryItem[];
+  } catch { return []; }
+}
+
+function saveToHistory(phase: Phase, msgs: ChatMessage[]) {
+  if (msgs.length < 2) return;
+  const first = msgs.find(m => m.role === "user");
+  if (!first) return;
+  const item: HistoryItem = {
+    id:        Date.now().toString(),
+    timestamp: Date.now(),
+    preview:   first.content.slice(0, 80) + (first.content.length > 80 ? "…" : ""),
+    messages:  msgs,
+  };
+  const existing = loadHistory(phase);
+  const updated  = [item, ...existing].slice(0, 15);
+  localStorage.setItem(HISTORY_KEY(phase), JSON.stringify(updated));
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -248,14 +293,19 @@ export function AskInnovatrBar({
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
+  const [, navigate] = useLocation();
+
   const [showSuggest,        setShowSuggest]        = useState(false);
   const [showTrendList,      setShowTrendList]      = useState(false);
   const [expandedReportId,   setExpandedReportId]   = useState<string | null>(null);
   const [selectedTrendIds,   setSelectedTrendIds]   = useState<Set<string>>(new Set());
+  const [autoSelected,       setAutoSelected]       = useState(false);
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
   const [expanded,           setExpanded]           = useState(false);
   const [isPending,          setIsPending]          = useState(false);
+  const [showHistory,        setShowHistory]        = useState(false);
+  const [history,            setHistory]            = useState<HistoryItem[]>(() => loadHistory(phase));
 
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const abortRef     = useRef<AbortController | null>(null);
@@ -292,6 +342,37 @@ export function AskInnovatrBar({
     },
     staleTime: 60_000,
   });
+
+  const { data: company } = useQuery<{ industry?: string; name?: string }>({
+    queryKey: ["/api/member/company"],
+    queryFn: async () => {
+      const r = await fetch("/api/member/company", { credentials: "include" });
+      if (!r.ok) return {};
+      return r.json() as Promise<{ industry?: string; name?: string }>;
+    },
+    staleTime: 120_000,
+  });
+
+  // ── Auto-select reports by company industry ───────────────────────────────
+  useEffect(() => {
+    if (autoSelected || trendReports.length === 0) return;
+    setAutoSelected(true);
+    const industry = (company?.industry ?? "").toLowerCase().trim();
+    if (!industry) {
+      // Select all when industry unknown
+      setSelectedTrendIds(new Set(trendReports.map(r => String(r.id))));
+      return;
+    }
+    // Match reports whose category, industry, or title contains the industry term
+    const matched = trendReports.filter(r => {
+      const cat   = (r.category ?? "").toLowerCase();
+      const title = (r.title    ?? "").toLowerCase();
+      return cat.includes(industry) || industry.includes(cat) || title.includes(industry);
+    });
+    // Fallback: select all if nothing matched
+    const toSelect = matched.length > 0 ? matched : trendReports;
+    setSelectedTrendIds(new Set(toSelect.map(r => String(r.id))));
+  }, [trendReports, company, autoSelected]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const sources      = deriveSource(trendsOn, reportsOn);
@@ -453,10 +534,15 @@ export function AskInnovatrBar({
 
   const handleClear = () => {
     abortRef.current?.abort();
+    if (messages.length > 1) {
+      saveToHistory(phase, messages);
+      setHistory(loadHistory(phase));
+    }
     setMessages([]);
     setExpanded(false);
     setShowTrendList(false);
     setSelectedTrendIds(new Set());
+    setAutoSelected(false);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
@@ -615,14 +701,14 @@ export function AskInnovatrBar({
           <div className="mt-3 flex flex-col gap-2">
             {msg.meta.findings && msg.meta.findings.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: accentColor + "08", border: `1px solid ${accentColor}20` }}>
-                <div className="flex items-center gap-1.5 mb-1.5">
+                <div className="flex items-center gap-1.5 mb-2">
                   <Lightbulb className="w-3 h-3 flex-shrink-0" style={{ color: accentColor }} />
-                  <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: accentColor }}>Insights</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: accentColor }}>Key Insights</span>
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {msg.meta.findings.slice(0, 4).map((f, i) => (
-                    <li key={i} className="text-xs leading-snug flex gap-1.5" style={{ color: VDK }}>
-                      <span className="flex-shrink-0 w-1 h-1 rounded-full" style={{ background: accentColor, marginTop: 6 }} />
+                <ul className="flex flex-col gap-1.5">
+                  {msg.meta.findings.slice(0, 5).map((f, i) => (
+                    <li key={i} className="text-xs leading-snug flex gap-2" style={{ color: VDK }}>
+                      <span className="flex-shrink-0 w-1 h-1 rounded-full mt-1.5" style={{ background: accentColor }} />
                       {findingText(f)}
                     </li>
                   ))}
@@ -632,19 +718,38 @@ export function AskInnovatrBar({
 
             {msg.meta.recommendations && msg.meta.recommendations.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: CORAL + "08", border: `1px solid ${CORAL}20` }}>
-                <div className="flex items-center gap-1.5 mb-1.5">
+                <div className="flex items-center gap-1.5 mb-2">
                   <ListChecks className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
-                  <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>
-                    {NEXT_STEPS_LABEL[phase]}
-                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: CORAL }}>Next Actions</span>
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {msg.meta.recommendations.slice(0, 4).map((rec, i) => {
-                    const text = typeof rec === "string" ? rec : rec.action;
+                <ul className="flex flex-col gap-2">
+                  {msg.meta.recommendations.slice(0, 5).map((rec, i) => {
+                    const text    = typeof rec === "string" ? rec : rec.action;
+                    const ctaType = typeof rec === "string" ? undefined : rec.ctaType;
+                    const route   = ctaType ? (CTA_ROUTES[ctaType] ?? null) : null;
                     return (
-                      <li key={i} className="text-xs leading-snug flex gap-1.5" style={{ color: VDK }}>
-                        <span className="flex-shrink-0 font-bold text-[10px]" style={{ color: CORAL, minWidth: 12 }}>{i + 1}.</span>
-                        {text}
+                      <li key={i} className="flex flex-col gap-1">
+                        <div className="text-xs leading-snug flex gap-2" style={{ color: VDK }}>
+                          <span className="flex-shrink-0 font-bold text-[10px] mt-0.5" style={{ color: CORAL, minWidth: 14 }}>{i + 1}.</span>
+                          {text}
+                        </div>
+                        {route && (
+                          <button
+                            onClick={() => navigate(route)}
+                            className="ml-4 self-start flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                            style={{ background: CORAL + "18", color: CORAL, border: `1px solid ${CORAL}30` }}
+                          >
+                            <ArrowUpRight className="w-2.5 h-2.5" />
+                            {ctaType === "launch_brief" ? "Launch a Brief" :
+                             ctaType === "view_report"  ? "View Reports" :
+                             ctaType === "explore"      ? "Go to Explore" :
+                             ctaType === "test"         ? "Go to Test" :
+                             ctaType === "act"          ? "Go to Act" :
+                             ctaType === "credits"      ? "View Credits" :
+                             ctaType === "deals"        ? "View Deals" :
+                             "Go there"}
+                          </button>
+                        )}
                       </li>
                     );
                   })}
@@ -654,13 +759,16 @@ export function AskInnovatrBar({
 
             {msg.meta.citations && msg.meta.citations.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: N200 + "60", border: `1px solid ${N200}` }}>
-                <div className="flex items-center gap-1.5 mb-1.5">
+                <div className="flex items-center gap-1.5 mb-2">
                   <Quote className="w-3 h-3 flex-shrink-0" style={{ color: N500 }} />
                   <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N500 }}>Sources</span>
                 </div>
-                <ul className="flex flex-col gap-0.5">
+                <ul className="flex flex-col gap-1">
                   {msg.meta.citations.slice(0, 6).map((c, i) => (
-                    <li key={i} className="text-[11px] leading-snug" style={{ color: N500 }}>{c.label}</li>
+                    <li key={i} className="text-[11px] leading-snug flex items-start gap-1.5" style={{ color: N500 }}>
+                      <span className="flex-shrink-0 mt-0.5 opacity-50">›</span>
+                      {c.label}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -732,6 +840,22 @@ export function AskInnovatrBar({
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
+            {history.length > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={() => setShowHistory(s => !s)}
+                    className="w-5 h-5 flex items-center justify-center rounded-full transition-opacity"
+                    style={{ background: showHistory ? accentColor + "20" : N200, opacity: showHistory ? 1 : 0.55 }}
+                    data-testid={`${testIdPrefix}-history-toggle`}
+                    title="Previous conversations"
+                  >
+                    <Clock className="w-3 h-3" style={{ color: showHistory ? accentColor : VDK }} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="left" className="text-xs">Previous conversations</TooltipContent>
+              </Tooltip>
+            )}
             {hasMessages && (
               <button
                 onClick={handleClear}
@@ -755,6 +879,50 @@ export function AskInnovatrBar({
             </Tooltip>
           </div>
         </div>
+
+        {/* ── History panel ── */}
+        {showHistory && history.length > 0 && (
+          <div style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
+            <div className="px-4 pt-3 pb-2">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>Previous Conversations</span>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem(HISTORY_KEY(phase));
+                    setHistory([]);
+                    setShowHistory(false);
+                  }}
+                  className="flex items-center gap-1 text-[10px] opacity-50 hover:opacity-100 transition-opacity"
+                  style={{ color: N500 }}
+                  title="Clear history"
+                >
+                  <Trash2 className="w-3 h-3" /> Clear all
+                </button>
+              </div>
+              <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
+                {history.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setMessages(item.messages);
+                      setExpanded(true);
+                      setShowHistory(false);
+                    }}
+                    className="text-left px-2.5 py-2 rounded-lg text-[11px] transition-colors hover:opacity-80 flex flex-col gap-0.5"
+                    style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
+                  >
+                    <span className="leading-snug line-clamp-2">{item.preview}</span>
+                    <span className="text-[10px]" style={{ color: N400 }}>
+                      {new Date(item.timestamp).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
+                      {" · "}
+                      {item.messages.filter(m => m.role === "user").length} Q
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Conversation thread ── */}
         {hasMessages && (
@@ -788,9 +956,15 @@ export function AskInnovatrBar({
             {prompts.map((p, i) => (
               <button
                 key={i}
-                onClick={() => void handleSend(p)}
-                disabled={noneSelected}
-                className="text-[11px] px-2.5 py-1 rounded-full text-left transition-colors disabled:opacity-40"
+                onMouseDown={(e) => {
+                  e.preventDefault(); // prevent textarea blur before click registers
+                  if (noneSelected) {
+                    // Auto-enable trends as the default source then send
+                    setTrendsOn(true);
+                  }
+                  void handleSend(p);
+                }}
+                className="text-[11px] px-2.5 py-1 rounded-full text-left transition-colors"
                 style={{ background: accentColor + "10", color: accentColor, border: `1px solid ${accentColor}30` }}
                 data-testid={`${testIdPrefix}-suggest-${i}`}
               >
