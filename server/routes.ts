@@ -4488,8 +4488,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "File path required" });
       }
 
+      // Admins bypass all per-company and per-status access checks below.
+      const requesterIsAdmin = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
+
       // Access control: authorize DB-backed tenant files before touching storage.
-      if (filePath.startsWith("client_reports/")) {
+      if (!requesterIsAdmin && filePath.startsWith("client_reports/")) {
         const report = await storage.getClientReportByPdfUrl(`/api/files/${filePath}`);
         if (!report) {
           return res.status(404).json({ error: "File not found" });
@@ -4507,7 +4510,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      if (filePath.startsWith("briefs/")) {
+      if (!requesterIsAdmin && filePath.startsWith("briefs/")) {
         const briefFile = await storage.getBriefFileByStoragePath(filePath);
         if (!briefFile) {
           return res.status(404).json({ error: "File not found" });
@@ -4517,7 +4520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      if (filePath.startsWith("reports/")) {
+      if (!requesterIsAdmin && filePath.startsWith("reports/")) {
         const report = await storage.getReportByPdfUrl(`/api/files/${filePath}`);
         if (!report || report.status !== "published" || report.isArchived) {
           return res.status(404).json({ error: "File not found" });
