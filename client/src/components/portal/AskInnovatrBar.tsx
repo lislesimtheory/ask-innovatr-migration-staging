@@ -18,10 +18,20 @@ type Phase = "explore" | "test" | "act";
 
 interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
 
+interface AIFinding {
+  text:        string;
+  sourceTitle?: string;
+  series?:      string;
+}
+
 interface MetaPayload {
-  findings?:        string[];
+  findings?:        Array<string | AIFinding>;
   recommendations?: Array<string | { action: string; cta?: string; ctaType?: string }>;
   citations?:       Array<{ type: string; label: string; url?: string }>;
+}
+
+function findingText(f: string | AIFinding): string {
+  return typeof f === "string" ? f : f.text;
 }
 
 interface ChatMessage {
@@ -455,7 +465,7 @@ export function AskInnovatrBar({
                   {msg.meta.findings.slice(0, 4).map((f, i) => (
                     <li key={i} className="text-xs leading-snug flex gap-1.5" style={{ color: VDK }}>
                       <span className="flex-shrink-0 mt-0.5 w-1 h-1 rounded-full" style={{ background: accentColor, marginTop: 6 }} />
-                      {f}
+                      {findingText(f)}
                     </li>
                   ))}
                 </ul>
