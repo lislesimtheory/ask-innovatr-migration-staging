@@ -1983,6 +1983,12 @@ function HomeTrendsSection() {
                           loading="lazy"
                           style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }}
                           data-testid={`img-trend-cover-${report.id}`}
+                          onError={(e) => {
+                            const img = e.target as HTMLImageElement;
+                            const fb = getTrendCoverImage(report.category, report.id);
+                            if (img.src !== fb) { img.src = fb; }
+                            img.onerror = null;
+                          }}
                         />
                       </div>
                       <div style={{ padding: "16px 18px 20px", display: "flex", flexDirection: "column" as const, flex: 1 }}>

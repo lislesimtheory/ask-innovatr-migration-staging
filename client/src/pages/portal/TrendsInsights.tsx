@@ -210,6 +210,12 @@ function TeaseModal({ open, onOpenChange, report, isLoggedIn }: TeaseModalProps)
               src={coverImage}
               alt={report.title}
               className="w-full h-full object-cover"
+              onError={(e) => {
+                const img = e.target as HTMLImageElement;
+                const fb = getCoverImage(report.category, report.industry, typeof report.id === "number" ? report.id : parseInt(String(report.id)) || 0);
+                if (img.src !== fb) { img.src = fb; }
+                img.onerror = null;
+              }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
             <Badge 
@@ -353,6 +359,12 @@ function ReportCard({ report, userTier, isLoggedIn, userCompanyId, isPaidSeat, o
           src={coverImage}
           alt={report.category}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          onError={(e) => {
+            const img = e.target as HTMLImageElement;
+            const fb = getCoverImage(report.category, report.industry, typeof report.id === "number" ? report.id : parseInt(String(report.id)) || 0);
+            if (img.src !== fb) { img.src = fb; }
+            img.onerror = null;
+          }}
         />
         {accessIndicator}
       </div>

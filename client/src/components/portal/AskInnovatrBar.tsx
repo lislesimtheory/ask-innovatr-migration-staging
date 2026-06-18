@@ -1,6 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Send, Info, X, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote } from "lucide-react";
+import {
+  Send, Info, X, BookOpen, FlaskConical, Layers,
+  ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import innovatrLogo from "@assets/Innovatr_logo-01_for_light_1774947393282.png";
 
@@ -18,8 +21,22 @@ type Phase = "explore" | "test" | "act";
 
 interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
 
+interface TrendReport {
+  id:            string | number;
+  title:         string;
+  teaser?:       string;
+  description?:  string;
+  category:      string;
+  industry?:     string;
+  slug?:         string;
+  coverImageUrl?: string;
+  thumbnailUrl?:  string;
+  tags?:         string[];
+  accessLevel?:  string;
+}
+
 interface AIFinding {
-  text:        string;
+  text:         string;
   sourceTitle?: string;
   series?:      string;
 }
@@ -35,11 +52,11 @@ function findingText(f: string | AIFinding): string {
 }
 
 interface ChatMessage {
-  role:        "user" | "ai";
-  content:     string;
-  streaming?:  boolean;
-  error?:      string;
-  meta?:       MetaPayload;
+  role:       "user" | "ai";
+  content:    string;
+  streaming?: boolean;
+  error?:     string;
+  meta?:      MetaPayload;
 }
 
 // ── Phase config ──────────────────────────────────────────────────────────────
@@ -48,6 +65,19 @@ const NEXT_STEPS_LABEL: Record<Phase, string> = {
   test:    "What to Watch",
   act:     "Next Steps",
 };
+
+// ── Category use-case descriptions ────────────────────────────────────────────
+const CATEGORY_USE_CASE: Record<string, string> = {
+  insights: "Use to understand consumer mindsets, sentiment shifts, and what's driving purchase decisions in your category.",
+  launch:   "Use to validate product concepts, explore naming and positioning, and de-risk innovation before launch.",
+  irl:      "Use to learn how consumers behave in real-world purchase contexts — shelf navigation, in-store triggers, and decision drivers.",
+  inside:   "Use to track category health, brand perception, and competitor positioning over time.",
+};
+
+function getCategoryUseCase(category: string): string {
+  const key = category.toLowerCase().trim().replace("innovatr ", "");
+  return CATEGORY_USE_CASE[key] ?? "Use to surface relevant intelligence for your research question.";
+}
 
 // ── Suggested prompts per phase × source ─────────────────────────────────────
 type SourceKey = "trends" | "research" | "combined";
@@ -113,10 +143,13 @@ const PILLS = [
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
 
-function deriveSource(t: boolean, r: boolean, d: boolean): SourceKey {
-  if (d || (t && r)) return "combined";
-  if (r) return "research";
-  return "trends";
+// Deep Research is an add-on flag — sources are determined solely by trendsOn/reportsOn.
+// When only deepOn (no other source), default to "combined" so server has data to search.
+function deriveSource(t: boolean, r: boolean): SourceKey {
+  if (t && r) return "combined";
+  if (r)      return "research";
+  if (t)      return "trends";
+  return "combined"; // deep-only → search everything, LLM supplements with general knowledge
 }
 
 // ── SSE parsing ───────────────────────────────────────────────────────────────
@@ -181,6 +214,18 @@ function ThinkingIndicator({ color }: { color: string }) {
   );
 }
 
+// ── Category colour chips ─────────────────────────────────────────────────────
+const CAT_COLORS: Record<string, { bg: string; text: string }> = {
+  insights: { bg: "#EEF0FE", text: "#5566EE" },
+  launch:   { bg: "#FFF3E0", text: "#C2410C" },
+  inside:   { bg: "#F3E8FF", text: "#7C3AED" },
+  irl:      { bg: "#FFF1F2", text: "#E11D48" },
+};
+function catChip(category: string) {
+  const key = category.toLowerCase().trim().replace("innovatr ", "");
+  return CAT_COLORS[key] ?? { bg: "#F5F5F5", text: "#6B7280" };
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 interface Props {
   phase:         Phase;
@@ -200,13 +245,16 @@ export function AskInnovatrBar({
   // ── Source toggle state (smart defaults per phase) ───────────────────────
   const [trendsOn,  setTrendsOn]  = useState(phase !== "test");
   const [reportsOn, setReportsOn] = useState(phase !== "explore");
-  const [deepOn,    setDeepOn]    = useState(false);
-  const [showSuggest, setShowSuggest] = useState(false);
+  // Deep Research is fully independent — can be toggled alone or combined with other pills
+  const [deepOn, setDeepOn] = useState(false);
 
-  const [input,     setInput]     = useState("");
-  const [messages,  setMessages]  = useState<ChatMessage[]>([]);
-  const [expanded,  setExpanded]  = useState(false);
-  const [isPending, setIsPending] = useState(false);
+  const [showSuggest,        setShowSuggest]        = useState(false);
+  const [showTrendList,      setShowTrendList]      = useState(false);
+  const [expandedReportId,   setExpandedReportId]   = useState<string | null>(null);
+  const [input,              setInput]              = useState("");
+  const [messages,           setMessages]           = useState<ChatMessage[]>([]);
+  const [expanded,           setExpanded]           = useState(false);
+  const [isPending,          setIsPending]          = useState(false);
 
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const abortRef     = useRef<AbortController | null>(null);
@@ -224,12 +272,12 @@ export function AskInnovatrBar({
     staleTime: 30_000,
   });
 
-  const { data: trendReports = [] } = useQuery<{ id: string }[]>({
+  const { data: trendReports = [] } = useQuery<TrendReport[]>({
     queryKey: ["/api/reports"],
     queryFn: async () => {
       const r = await fetch("/api/reports");
       if (!r.ok) throw new Error("failed");
-      return r.json() as Promise<{ id: string }[]>;
+      return r.json() as Promise<TrendReport[]>;
     },
     staleTime: 60_000,
   });
@@ -245,17 +293,17 @@ export function AskInnovatrBar({
   });
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const sources       = deriveSource(trendsOn, reportsOn, deepOn);
-  const noneSelected  = !trendsOn && !reportsOn && !deepOn;
-  const tokensLeft    = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
-  const tokenColor    = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
-  const hasMessages   = messages.length > 0;
-  const prompts       = SUGGESTED[phase][sources];
-  const defaultInfo   = `Ask Innovatr is phase-aware. In ${phase.charAt(0).toUpperCase() + phase.slice(1)} it focuses on ${
+  const sources      = deriveSource(trendsOn, reportsOn);
+  const noneSelected = !trendsOn && !reportsOn && !deepOn;
+  const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
+  const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
+  const hasMessages  = messages.length > 0;
+  const prompts      = SUGGESTED[phase][sources];
+  const defaultInfo  = `Ask Innovatr is phase-aware. In ${phase.charAt(0).toUpperCase() + phase.slice(1)} it focuses on ${
     phase === "explore" ? "discovery — what to test" :
     phase === "test"    ? "interpretation — what your results mean" :
     "action — what to do next"
-  }. Toggle sources above to control which library is searched.`;
+  }. Toggle sources above to control which library is searched. Deep Research adds general market knowledge on top of any selected sources.`;
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
   useEffect(() => { return () => { abortRef.current?.abort(); }; }, []);
@@ -267,18 +315,11 @@ export function AskInnovatrBar({
     el.style.height = Math.min(el.scrollHeight, 160) + "px";
   }, []);
 
-  // ── Pill toggle ───────────────────────────────────────────────────────────
+  // ── Pill toggle — Deep Research is fully independent ──────────────────────
   const togglePill = (key: PillKey) => {
-    if (key === "deep") {
-      const next = !deepOn;
-      setDeepOn(next);
-      if (next) { setTrendsOn(true); setReportsOn(true); }
-      else      { setTrendsOn(false); setReportsOn(false); }
-    } else {
-      if (key === "trends")   setTrendsOn(p => !p);
-      if (key === "research") setReportsOn(p => !p);
-      setDeepOn(false);
-    }
+    if (key === "trends")   setTrendsOn(p => !p);
+    if (key === "research") setReportsOn(p => !p);
+    if (key === "deep")     setDeepOn(p => !p);
   };
 
   // ── Send ──────────────────────────────────────────────────────────────────
@@ -288,6 +329,7 @@ export function AskInnovatrBar({
 
     setInput("");
     setShowSuggest(false);
+    setShowTrendList(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     setExpanded(true);
 
@@ -296,7 +338,6 @@ export function AskInnovatrBar({
     setMessages(prev => [...prev, userMsg, aiMsg]);
     setIsPending(true);
 
-    // Scroll so the top of the Ask Innovatr box stays in view
     containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
     abortRef.current?.abort();
@@ -312,13 +353,7 @@ export function AskInnovatrBar({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          query: q,
-          sources,
-          history,
-          phase,
-          deepResearch: deepOn,
-        }),
+        body: JSON.stringify({ query: q, sources, history, phase, deepResearch: deepOn }),
         signal: controller.signal,
       });
 
@@ -408,6 +443,7 @@ export function AskInnovatrBar({
     abortRef.current?.abort();
     setMessages([]);
     setExpanded(false);
+    setShowTrendList(false);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
@@ -421,13 +457,90 @@ export function AskInnovatrBar({
   const pillActive = (key: PillKey) =>
     key === "trends" ? trendsOn : key === "research" ? reportsOn : deepOn;
 
-  // ── Render helpers ────────────────────────────────────────────────────────
+  // ── Trend reports list ────────────────────────────────────────────────────
+  function TrendReportList() {
+    return (
+      <div style={{ borderBottom: `1px solid ${N200}` }}>
+        {/* Header row */}
+        <button
+          onClick={() => setShowTrendList(s => !s)}
+          className="w-full flex items-center justify-between px-4 py-2 text-left transition-colors"
+          style={{ background: accentColor + "05" }}
+          data-testid={`${testIdPrefix}-trend-list-toggle`}
+        >
+          <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
+            Trends Library — {trendReports.length} report{trendReports.length !== 1 ? "s" : ""}
+          </span>
+          {showTrendList
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: accentColor }} />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: accentColor }} />
+          }
+        </button>
+
+        {/* Expandable list */}
+        {showTrendList && (
+          <div className="max-h-64 overflow-y-auto">
+            {trendReports.length === 0 ? (
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No trend reports available.</p>
+            ) : (
+              trendReports.map(report => {
+                const rid      = String(report.id);
+                const isOpen   = expandedReportId === rid;
+                const chip     = catChip(report.category);
+                const teaser   = report.teaser ?? report.description ?? "";
+
+                return (
+                  <div key={rid} style={{ borderTop: `1px solid ${N200}` }}>
+                    {/* Row header */}
+                    <button
+                      onClick={() => setExpandedReportId(isOpen ? null : rid)}
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-left transition-colors"
+                      style={{ background: isOpen ? accentColor + "06" : "transparent" }}
+                      data-testid={`${testIdPrefix}-report-${rid}`}
+                    >
+                      <span
+                        className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                        style={{ background: chip.bg, color: chip.text }}
+                      >
+                        {report.category}
+                      </span>
+                      <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                        {report.title}
+                      </span>
+                      {isOpen
+                        ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                      }
+                    </button>
+
+                    {/* Expanded detail */}
+                    {isOpen && (
+                      <div className="px-4 pb-3" style={{ background: accentColor + "04" }}>
+                        {teaser && (
+                          <p className="text-[11px] leading-relaxed mb-2" style={{ color: N500 }}>
+                            {teaser}
+                          </p>
+                        )}
+                        <p className="text-[11px] leading-relaxed italic" style={{ color: accentColor }}>
+                          {getCategoryUseCase(report.category)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── AI response renderer ──────────────────────────────────────────────────
   function renderAiContent(msg: ChatMessage) {
     const isThinking = msg.streaming && !msg.content;
-
     return (
       <div>
-        {/* Main answer */}
         <div className="flex items-start gap-2 mb-2">
           <img
             src={innovatrLogo}
@@ -451,10 +564,8 @@ export function AskInnovatrBar({
           </p>
         )}
 
-        {/* Structured panels — shown once streaming is done */}
         {!msg.streaming && msg.meta && (
           <div className="mt-3 flex flex-col gap-2">
-            {/* Insights */}
             {msg.meta.findings && msg.meta.findings.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: accentColor + "08", border: `1px solid ${accentColor}20` }}>
                 <div className="flex items-center gap-1.5 mb-1.5">
@@ -464,7 +575,7 @@ export function AskInnovatrBar({
                 <ul className="flex flex-col gap-1">
                   {msg.meta.findings.slice(0, 4).map((f, i) => (
                     <li key={i} className="text-xs leading-snug flex gap-1.5" style={{ color: VDK }}>
-                      <span className="flex-shrink-0 mt-0.5 w-1 h-1 rounded-full" style={{ background: accentColor, marginTop: 6 }} />
+                      <span className="flex-shrink-0 w-1 h-1 rounded-full" style={{ background: accentColor, marginTop: 6 }} />
                       {findingText(f)}
                     </li>
                   ))}
@@ -472,7 +583,6 @@ export function AskInnovatrBar({
               </div>
             )}
 
-            {/* Next Steps (phase-labelled) */}
             {msg.meta.recommendations && msg.meta.recommendations.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: CORAL + "08", border: `1px solid ${CORAL}20` }}>
                 <div className="flex items-center gap-1.5 mb-1.5">
@@ -495,7 +605,6 @@ export function AskInnovatrBar({
               </div>
             )}
 
-            {/* Sources */}
             {msg.meta.citations && msg.meta.citations.length > 0 && (
               <div className="rounded-lg p-3" style={{ background: N200 + "60", border: `1px solid ${N200}` }}>
                 <div className="flex items-center gap-1.5 mb-1.5">
@@ -504,9 +613,7 @@ export function AskInnovatrBar({
                 </div>
                 <ul className="flex flex-col gap-0.5">
                   {msg.meta.citations.slice(0, 6).map((c, i) => (
-                    <li key={i} className="text-[11px] leading-snug" style={{ color: N500 }}>
-                      {c.label}
-                    </li>
+                    <li key={i} className="text-[11px] leading-snug" style={{ color: N500 }}>{c.label}</li>
                   ))}
                 </ul>
               </div>
@@ -517,6 +624,7 @@ export function AskInnovatrBar({
     );
   }
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <TooltipProvider delayDuration={200}>
       <div
@@ -529,23 +637,19 @@ export function AskInnovatrBar({
         }}
         data-testid={`${testIdPrefix}-bar`}
       >
-        {/* ── Header ── */}
+        {/* ── Header / pills ── */}
         <div
           className="flex items-center gap-2 px-3 py-2.5 flex-wrap"
           style={{ borderBottom: `1px solid ${N200}` }}
         >
-          {/* Logo */}
           <img
             src={innovatrLogo}
             alt="Ask Innovatr"
             className="h-5 w-auto object-contain flex-shrink-0"
             style={{ maxWidth: 80 }}
           />
-
-          {/* Divider */}
           <div className="w-px h-4 flex-shrink-0" style={{ background: N300 }} />
 
-          {/* Source pills */}
           <div className="flex items-center gap-1 flex-wrap flex-1">
             {PILLS.map(({ key, label, Icon }) => {
               const active = pillActive(key);
@@ -580,7 +684,6 @@ export function AskInnovatrBar({
             })}
           </div>
 
-          {/* Actions */}
           <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
             {hasMessages && (
               <button
@@ -605,6 +708,9 @@ export function AskInnovatrBar({
             </Tooltip>
           </div>
         </div>
+
+        {/* ── Trend reports list (when Trends Library is on and no active conversation) ── */}
+        {trendsOn && !hasMessages && trendReports.length > 0 && <TrendReportList />}
 
         {/* ── Conversation thread ── */}
         {hasMessages && (
@@ -632,7 +738,7 @@ export function AskInnovatrBar({
           </div>
         )}
 
-        {/* ── Suggested prompts (shown when expanded, no messages yet) ── */}
+        {/* ── Suggested prompts ── */}
         {!hasMessages && showSuggest && (
           <div className="px-4 pt-3 pb-1 flex flex-wrap gap-1.5">
             {prompts.map((p, i) => (
@@ -652,8 +758,6 @@ export function AskInnovatrBar({
 
         {/* ── Input area ── */}
         <div className="px-4 py-3" style={hasMessages ? { borderTop: `1px solid ${N200}` } : {}}>
-
-          {/* No-source warning */}
           {noneSelected && (
             <p className="text-[11px] mb-2" style={{ color: CORAL }}>
               Select at least one source above to send a question.
@@ -678,7 +782,6 @@ export function AskInnovatrBar({
               style={{ color: VDK, minHeight: 24, maxHeight: 160, overflowY: "auto" }}
             />
 
-            {/* Suggest toggle */}
             {!hasMessages && !isPending && (
               <button
                 onClick={() => setShowSuggest(s => !s)}
@@ -687,7 +790,7 @@ export function AskInnovatrBar({
                 data-testid={`${testIdPrefix}-suggest-toggle`}
               >
                 {showSuggest
-                  ? <ChevronUp className="w-3.5 h-3.5" style={{ color: N400 }} />
+                  ? <ChevronUp   className="w-3.5 h-3.5" style={{ color: N400 }} />
                   : <ChevronDown className="w-3.5 h-3.5" style={{ color: N400 }} />
                 }
               </button>
@@ -704,7 +807,6 @@ export function AskInnovatrBar({
             </button>
           </div>
 
-          {/* Token counter */}
           {(expanded || hasMessages || input.length > 0) && tokensLeft !== null && (
             <div className="flex justify-end mt-1">
               <span className="text-[10px]" style={{ color: tokenColor }}>
