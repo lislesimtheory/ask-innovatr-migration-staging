@@ -314,7 +314,7 @@ export function AskInnovatrBar({
 
   // ── Data fetches ─────────────────────────────────────────────────────────
   const { data: raStatus } = useQuery<RaStatus>({
-    queryKey: ["/api/member/ra/status"],
+    queryKey: ["/api/member/ra/status", user?.companyId],
     queryFn: async () => {
       const r = await fetch("/api/member/ra/status", { credentials: "include" });
       if (!r.ok) throw new Error("unavailable");
@@ -334,7 +334,7 @@ export function AskInnovatrBar({
   });
 
   const { data: myReports = [] } = useQuery<{ id: string }[]>({
-    queryKey: ["/api/member/client-reports"],
+    queryKey: ["/api/member/client-reports", user?.companyId],
     queryFn: async () => {
       const r = await fetch("/api/member/client-reports", { credentials: "include" });
       if (!r.ok) return [];

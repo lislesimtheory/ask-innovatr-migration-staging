@@ -173,14 +173,14 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
 RESPONSE FORMAT — follow exactly:
 1. 2–3 short paragraphs maximum. No bullet lists, no headers. Open with the most important action or finding — not with context-setting. Name actual concepts, scores, or verbatims. Every sentence must earn its place.
 2. After your prose, on its own line write EXACTLY this string with no surrounding whitespace: ---RECOMMENDATIONS---
-3. On the very next line write a JSON array of 2–4 action strings. Each action must be a specific instruction tied to the data. Also include a short "cta" label (max 4 words) and a "ctaType" of one of: "launch_brief" | "book_consult" | "view_report" | "contact". Format: [{"action":"...","cta":"...","ctaType":"..."}]
+3. On the very next line write a JSON array of 2–4 action objects. Each must be a specific instruction tied to the data. Include: "action" (the step to take), "motivation" (1–2 sentences explaining exactly why this step matters right now, referencing the specific data, score, or verbatim that justifies it), "cta" (max 4 words), "ctaType" (one of: "launch_brief" | "book_consult" | "view_report" | "contact"). Format: [{"action":"...","motivation":"...","cta":"...","ctaType":"..."}]
 4. Nothing after the JSON array.
 
 Example of correct output:
 The strongest signal in your data is...
 
 ---RECOMMENDATIONS---
-[{"action":"Take 'Hydra-Boost Daily Moisturiser' (IDEA 74) into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim.","cta":"Launch Brief","ctaType":"launch_brief"},{"action":"Book a 30-minute strategy call to scope the Men's range gap identified in the IRL 2024 report.","cta":"Book a Call","ctaType":"book_consult"}]`;
+[{"action":"Take 'Hydra-Boost Daily Moisturiser' (IDEA 74) into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim.","motivation":"Your IDEA score of 74 sits in the top quartile for this category, and 3 consumer verbatims specifically call out pore-clarity — that's a validated claim that de-risks the next testing round.","cta":"Launch Brief","ctaType":"launch_brief"},{"action":"Book a 30-minute strategy call to scope the Men's range gap identified in the IRL 2024 report.","motivation":"The IRL 2024 report shows a 34-point purchase-intent gap between female and male respondents — a gap this size typically signals an underserved segment, not a weak product.","cta":"Book a Call","ctaType":"book_consult"}]`;
 
   return `${baseRole}${absoluteRules}${isolationRule}${sourceContext}${dataState}${format}`;
 }

@@ -51,6 +51,7 @@ interface RaMessage {
 
 interface AIRecommendation {
   action: string;
+  motivation?: string;
   cta?: string;
   ctaType?: "launch_brief" | "book_consult" | "view_report" | "contact";
 }
@@ -231,6 +232,11 @@ function ThinkingIndicator() {
 
 /* ── Message bubble ─────────────────────────────────────────── */
 function MessageBubble({ msg }: { msg: StreamMessage }) {
+  const [expandedRecs, setExpandedRecs] = useState<Record<number, boolean>>({});
+
+  const toggleRec = (i: number) =>
+    setExpandedRecs(prev => ({ ...prev, [i]: !prev[i] }));
+
   if (msg.role === "user") {
     return (
       <div className="flex justify-end">
@@ -276,7 +282,49 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
 
         {msg.meta && !msg.streaming && (
           <div className="mt-3 space-y-3">
-            {/* Recommendations */}
+            {/* Key Findings — always first */}
+            {msg.meta.findings.length > 0 && (
+              <div>
+                <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
+                  Key Findings ({msg.meta.reportsAnalysed} source{msg.meta.reportsAnalysed !== 1 ? "s" : ""} analysed)
+                </div>
+                <div className="space-y-2">
+                  {msg.meta.findings.slice(0, 3).map((f, i) => (
+                    <div key={i} className="rounded-lg p-3 text-xs"
+                      style={{ background: "#FAFAFA", border: `1px solid ${N200}` }}>
+                      {/* Quote */}
+                      <div className="flex items-start gap-2 mb-2">
+                        <div
+                          className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold mt-0.5"
+                          style={{ background: SUC_LT, color: SUCCESS }}
+                        >
+                          {i + 1}
+                        </div>
+                        <blockquote
+                          className="leading-relaxed italic"
+                          style={{ color: VDK }}
+                        >
+                          &ldquo;{f.text}&rdquo;
+                        </blockquote>
+                      </div>
+                      {/* Source attribution */}
+                      <div className="ml-7 flex items-center gap-1.5 flex-wrap">
+                        <FileText className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        <span className="font-medium" style={{ color: N500 }}>{f.sourceTitle}</span>
+                        {f.series && f.series !== f.sourceTitle && (
+                          <>
+                            <span style={{ color: N300 }}>·</span>
+                            <span style={{ color: N400 }}>{f.series}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Recommended Next Steps — always after findings */}
             {msg.meta.recommendations.length > 0 && (
               <div className="rounded-xl p-4" style={{ background: VIO_LT, border: `1px solid rgba(85,102,238,0.15)` }}>
                 <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: VIO }}>
@@ -285,15 +333,39 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                 <ul className="space-y-2">
                   {msg.meta.recommendations.map((r, i) => {
                     const text = typeof r === "string" ? r : r.action;
+                    const motivation = typeof r === "object" ? r.motivation : undefined;
                     const ctaType = typeof r === "object" && r.ctaType ? r.ctaType : null;
                     const ctaLabel = typeof r === "object" && r.cta ? r.cta : ctaType === "launch_brief" ? "Launch Brief" : ctaType === "book_consult" ? "Book a Call" : ctaType === "view_report" ? "View Reports" : ctaType === "contact" ? "Contact Innovatr" : null;
                     const ctaHref = ctaType === "launch_brief" ? "/portal/test/launch-brief" : ctaType === "book_consult" ? "/consult" : ctaType === "view_report" ? "/portal/intelligence" : ctaType === "contact" ? "/contact" : null;
+                    const isExpanded = expandedRecs[i] ?? false;
                     return (
                       <li key={i} className="flex flex-col gap-1.5">
                         <div className="flex items-start gap-2 text-xs" style={{ color: VDK }}>
-                          <ChevronRight className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: VIO }} />
+                          {motivation ? (
+                            <button
+                              type="button"
+                              onClick={() => toggleRec(i)}
+                              className="mt-0.5 flex-shrink-0 rounded transition-transform duration-200"
+                              style={{ color: VIO, transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}
+                              data-testid={`ra-rec-expand-${i}`}
+                              title={isExpanded ? "Hide motivation" : "Why this step?"}
+                            >
+                              <ChevronRight className="w-3 h-3" />
+                            </button>
+                          ) : (
+                            <ChevronRight className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: VIO }} />
+                          )}
                           {text}
                         </div>
+                        {motivation && isExpanded && (
+                          <div
+                            className="ml-5 text-xs leading-relaxed rounded-lg px-3 py-2"
+                            style={{ background: "rgba(85,102,238,0.08)", color: VDK, borderLeft: `2px solid ${VIO}` }}
+                            data-testid={`ra-rec-motivation-${i}`}
+                          >
+                            {motivation}
+                          </div>
+                        )}
                         {ctaLabel && ctaHref && (
                           <a
                             href={ctaHref}
@@ -308,27 +380,6 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                     );
                   })}
                 </ul>
-              </div>
-            )}
-
-            {/* Findings */}
-            {msg.meta.findings.length > 0 && (
-              <div>
-                <div className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: N400 }}>
-                  Key Findings ({msg.meta.reportsAnalysed} sources analysed)
-                </div>
-                <div className="space-y-2">
-                  {msg.meta.findings.slice(0, 3).map((f, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs rounded-lg p-3"
-                      style={{ background: "#FAFAFA", border: `1px solid ${N200}` }}>
-                      <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold"
-                        style={{ background: SUC_LT, color: SUCCESS }}>
-                        {i + 1}
-                      </div>
-                      <div style={{ color: VDK }}>{f.text}</div>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
 
@@ -502,10 +553,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: raStatus } = useQuery<RaStatus>({
     queryKey: ["/api/member/ra/status", user?.companyId],
     queryFn: async () => {
-      const url = user?.companyId
-        ? `/api/member/ra/status?companyId=${encodeURIComponent(user.companyId)}`
-        : "/api/member/ra/status";
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch("/api/member/ra/status", { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
@@ -518,10 +566,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: threads = EMPTY_THREADS, isLoading: threadsLoading } = useQuery<RaThread[]>({
     queryKey: ["/api/ai/ra/threads", user?.companyId],
     queryFn: async () => {
-      const url = user?.companyId
-        ? `/api/ai/ra/threads?companyId=${encodeURIComponent(user.companyId)}`
-        : "/api/ai/ra/threads";
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch("/api/ai/ra/threads", { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
@@ -717,10 +762,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: studies = [] } = useQuery<{ id: string; title: string; status: string }[]>({
     queryKey: ["/api/member/studies", user?.companyId],
     queryFn: async () => {
-      const url = user?.companyId
-        ? `/api/member/studies?companyId=${encodeURIComponent(user.companyId)}`
-        : "/api/member/studies";
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch("/api/member/studies", { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
@@ -730,10 +772,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
   const { data: clientReports = [] } = useQuery<{ id: string; title: string }[]>({
     queryKey: ["/api/member/client-reports", user?.companyId],
     queryFn: async () => {
-      const url = user?.companyId
-        ? `/api/member/client-reports?companyId=${encodeURIComponent(user.companyId)}`
-        : "/api/member/client-reports";
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch("/api/member/client-reports", { credentials: "include" });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
