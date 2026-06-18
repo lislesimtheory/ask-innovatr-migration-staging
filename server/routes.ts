@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
 import { insertCouponClaimSchema, insertMailerSubscriptionSchema, insertOrderSchema, insertOrderItemWithoutOrderIdSchema, insertReportSchema, insertDealSchema, insertCaseStudySchema, insertInquirySchema, insertSandboxRunSchema, type BriefSubmission, type Study, type ClientReport, type ClientReportDataFile } from "@shared/schema";
+import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import type { ResearchStudy, ClientReportContext, CsvDataSummary, AISource } from "./ai-query-handler";
 import { getPdfPageCount, getPptxSlideCount } from "./ai-query-handler";
 import type { SearchResult } from "./pdf-library";
@@ -3749,6 +3750,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(updated);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/client-reports/detect-industry", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { title, description } = req.body as { title: string; description?: string };
+      if (!title) return res.status(400).json({ error: "title is required" });
+
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const context = [title, description].filter(Boolean).join(" — ");
+      const chat = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{
+          role: "user",
+          content: `Based on this research report title and description: "${context}", classify it into exactly one of these industry categories: ${INDUSTRY_TAGS.join(", ")}. Reply with only the exact category name from the list, nothing else. If none clearly apply, choose the closest match.`,
+        }],
+        max_completion_tokens: 10,
+        temperature: 0,
+      });
+
+      const raw = (chat.choices[0]?.message?.content ?? "").trim();
+      const matched = INDUSTRY_TAGS.find(i => i.toLowerCase() === raw.toLowerCase()) ?? null;
+      res.json({ industry: matched, raw });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 

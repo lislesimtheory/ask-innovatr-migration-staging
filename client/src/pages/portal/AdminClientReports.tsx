@@ -52,8 +52,11 @@ import {
   Tag,
   Pencil,
   Archive,
-  ArchiveRestore
+  ArchiveRestore,
+  Sparkles,
+  Loader2
 } from "lucide-react";
+import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { useToast } from "@/hooks/use-toast";
 import { useDigStudies } from "@/lib/dig-api";
 import type { DigStudy } from "@/lib/dig-api.types";
@@ -149,6 +152,8 @@ export default function AdminClientReports() {
   });
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [detectingIndustryForm, setDetectingIndustryForm] = useState(false);
+  const [detectingIndustryRow, setDetectingIndustryRow] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchData = async () => {
@@ -178,6 +183,61 @@ export default function AdminClientReports() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDetectIndustryForForm = async () => {
+    if (!formData.title) return;
+    setDetectingIndustryForm(true);
+    try {
+      const res = await fetch("/api/admin/client-reports/detect-industry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title: formData.title, description: formData.description }),
+      });
+      if (!res.ok) throw new Error("Detection failed");
+      const { industry } = await res.json() as { industry: string | null };
+      if (industry) {
+        setFormData(prev => ({ ...prev, industry }));
+        toast({ title: "Industry detected", description: `Set to "${industry}"` });
+      } else {
+        toast({ title: "Could not detect industry", description: "Please select manually", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Detection failed", description: "Could not auto-detect industry", variant: "destructive" });
+    } finally {
+      setDetectingIndustryForm(false);
+    }
+  };
+
+  const handleDetectIndustryForRow = async (report: ClientReport) => {
+    setDetectingIndustryRow(report.id);
+    try {
+      const res = await fetch("/api/admin/client-reports/detect-industry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title: report.title, description: report.description }),
+      });
+      if (!res.ok) throw new Error("Detection failed");
+      const { industry } = await res.json() as { industry: string | null };
+      if (!industry) {
+        toast({ title: "Could not detect industry", description: "Please set manually", variant: "destructive" });
+        return;
+      }
+      const patchRes = await fetch(`/api/admin/client-reports/${report.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ industry }),
+      });
+      if (!patchRes.ok) throw new Error("Save failed");
+      setReports(prev => prev.map(r => r.id === report.id ? { ...r, industry } : r));
+      toast({ title: "Industry detected", description: `"${report.title}" → ${industry}` });
+    } catch {
+      toast({ title: "Detection failed", description: "Could not auto-detect industry", variant: "destructive" });
+    } finally {
+      setDetectingIndustryRow(null);
     }
   };
 
@@ -640,6 +700,19 @@ export default function AdminClientReports() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDetectIndustryForRow(report)}
+                            disabled={detectingIndustryRow === report.id}
+                            title="Auto-detect industry"
+                            data-testid={`button-detect-industry-${report.id}`}
+                          >
+                            {detectingIndustryRow === report.id
+                              ? <Loader2 className="w-4 h-4 animate-spin" />
+                              : <Sparkles className="w-4 h-4" />
+                            }
+                          </Button>
                           {report.pdfUrl && (
                             <Button 
                               variant="ghost" 
@@ -799,14 +872,36 @@ export default function AdminClientReports() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="industry">Industry (Optional)</Label>
-              <Input
-                id="industry"
-                value={formData.industry}
-                onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
-                placeholder="Beverage, Alcohol, Financial, Snacks..."
-                data-testid="input-report-industry"
-              />
+              <Label htmlFor="industry">Industry</Label>
+              <div className="flex gap-2">
+                <Select
+                  value={formData.industry || "_none"}
+                  onValueChange={(v) => setFormData({ ...formData, industry: v === "_none" ? "" : v })}
+                >
+                  <SelectTrigger className="flex-1" data-testid="select-report-industry">
+                    <SelectValue placeholder="Select industry..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="_none">None</SelectItem>
+                    {INDUSTRY_TAGS.map(tag => (
+                      <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDetectIndustryForForm}
+                  disabled={detectingIndustryForm || !formData.title}
+                  data-testid="button-detect-report-industry"
+                >
+                  {detectingIndustryForm
+                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    : <Sparkles className="w-4 h-4 mr-2" />
+                  }
+                  Auto-detect
+                </Button>
+              </div>
             </div>
             
             <div className="space-y-2">
