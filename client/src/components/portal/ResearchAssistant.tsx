@@ -6,6 +6,7 @@ import {
   MessageSquare, Send, Plus, Trash2, ChevronRight,
   BookOpen, FlaskConical, ExternalLink, RotateCcw,
   Brain, AlertTriangle, Lock, FileText,
+  ArrowRight, Phone, FileSearch,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -21,6 +22,51 @@ const SUCCESS = "#2A9E5C";
 const SUC_LT  = "#D1FAE5";
 const AMBER_DK = "#B8911A";
 const AMBER_LT = "#FEF6D6";
+
+/* ── Series colours + library label helpers (mirrors AIQueryPanel) ────── */
+const SERIES_COLOR: Record<string, string> = {
+  IRL: "#5566EE",
+  Insights: "#2A9E5C",
+  Launch: "#E8503A",
+  Public: "#1A8FAD",
+  "My Research": "#B8911A",
+  "Raw Data": "#0E7C6A",
+  "Client Report": "#7C3E8F",
+  "AI": "#5A6B7C",
+};
+
+function getLibraryLabel(series: string): string {
+  if (!series) return "Source";
+  const s = series.toLowerCase();
+  if (s === "irl" || s === "insights" || s === "launch" || s === "inside" || s === "public") return "Trends Library";
+  if (s === "client report") return "Client Report";
+  if (s === "raw data" || s === "csv" || s === "raw") return "Raw Data";
+  if (s === "my research") return "My Research";
+  if (s === "web" || s === "web data") return "Web Data";
+  if (s === "ai") return "AI Synthesis";
+  return series;
+}
+
+function SourceBadge({ series }: { series: string }) {
+  const color = SERIES_COLOR[series] ?? "#8A7260";
+  const label = getLibraryLabel(series);
+  return (
+    <span
+      className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0"
+      style={{ background: color + "20", color, border: `1px solid ${color}40` }}
+    >
+      {label}
+    </span>
+  );
+}
+
+/* ── CTA config (mirrors AIQueryPanel) ───────────────────────── */
+const CTA_CONFIG = {
+  launch_brief: { label: "Launch Brief",      Icon: ArrowRight, href: "/portal/test/launch-brief" },
+  book_consult:  { label: "Book a Call",       Icon: Phone,      href: "/consult" },
+  view_report:   { label: "View Reports",      Icon: FileSearch, href: "/portal/intelligence" },
+  contact:       { label: "Contact Innovatr",  Icon: Phone,      href: "/contact" },
+} as const;
 
 /* ── Types ─────────────────────────────────────────────────── */
 type Source = "trends" | "studies" | "client_reports" | "combined";
@@ -142,15 +188,6 @@ function RaSourcePills({
 
 /* ── Citation card ──────────────────────────────────────────── */
 function CitationCard({ c }: { c: AIMeta["citations"][0] }) {
-  const seriesColor: Record<string, string> = {
-    "Raw Data": "#B8911A",
-    "Client Report": CORAL,
-    "AI": N400,
-    "IRL": VIO,
-    "Insights": SUCCESS,
-    "Launch": "#1A8FAD",
-  };
-  const color = seriesColor[c.series] ?? VIO;
   return (
     <div
       className="rounded-lg p-3 text-xs"
@@ -158,12 +195,7 @@ function CitationCard({ c }: { c: AIMeta["citations"][0] }) {
     >
       <div className="flex items-start justify-between gap-2 mb-1 flex-wrap">
         <span className="font-semibold" style={{ color: VDK }}>{c.title}</span>
-        <span
-          className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-          style={{ background: `${color}18`, color }}
-        >
-          {c.series}
-        </span>
+        <SourceBadge series={c.series} />
       </div>
       <p className="leading-relaxed" style={{ color: N500 }}>{c.excerpt.slice(0, 160)}{c.excerpt.length > 160 ? "…" : ""}</p>
       {c.url && (
@@ -171,7 +203,7 @@ function CitationCard({ c }: { c: AIMeta["citations"][0] }) {
           className="inline-flex items-center gap-1 mt-1.5 font-semibold"
           style={{ color: VIO }}
         >
-          View report <ExternalLink className="w-3 h-3" />
+          View Full Report <ExternalLink className="w-3 h-3" />
         </a>
       )}
     </div>
@@ -292,37 +324,50 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                   Key Findings ({msg.meta.reportsAnalysed} source{msg.meta.reportsAnalysed !== 1 ? "s" : ""} analysed)
                 </div>
                 <div className="space-y-2">
-                  {msg.meta.findings.slice(0, 3).map((f, i) => (
+                  {msg.meta.findings.slice(0, 3).map((f, i) => {
+                    const fTitle = f.sourceTitle.toLowerCase();
+                    const fSeries = f.series.toLowerCase();
+                    const matchedCitation = msg.meta!.citations.find(c => {
+                      const cTitle = c.title.toLowerCase();
+                      const cSeries = c.series.toLowerCase();
+                      return cTitle === fTitle || cTitle.includes(fTitle) || fTitle.includes(cTitle) || cSeries === fSeries;
+                    });
+                    const sourceUrl = matchedCitation?.url || null;
+                    return (
                     <div key={i} className="rounded-lg p-3 text-xs"
                       style={{ background: "#FAFAFA", border: `1px solid ${N200}` }}>
                       {/* Quote */}
                       <div className="flex items-start gap-2 mb-2">
                         <div
                           className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold mt-0.5"
-                          style={{ background: SUC_LT, color: SUCCESS }}
+                          style={{ background: SERIES_COLOR[f.series] ? SERIES_COLOR[f.series] + "20" : SUC_LT, color: SERIES_COLOR[f.series] ?? SUCCESS }}
                         >
                           {i + 1}
                         </div>
-                        <blockquote
-                          className="leading-relaxed italic"
-                          style={{ color: VDK }}
-                        >
-                          &ldquo;{f.text}&rdquo;
-                        </blockquote>
+                        <p className="leading-relaxed" style={{ color: VDK }}>{f.text}</p>
                       </div>
                       {/* Source attribution */}
                       <div className="ml-7 flex items-center gap-1.5 flex-wrap">
-                        <FileText className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
-                        <span className="font-medium" style={{ color: N500 }}>{f.sourceTitle}</span>
-                        {f.series && f.series !== f.sourceTitle && (
-                          <>
-                            <span style={{ color: N300 }}>·</span>
-                            <span style={{ color: N400 }}>{f.series}</span>
-                          </>
+                        <SourceBadge series={f.series} />
+                        {sourceUrl ? (
+                          <a
+                            href={sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] flex items-center gap-0.5 hover:underline"
+                            style={{ color: VIO }}
+                            data-testid={`ra-finding-source-link-${i}`}
+                          >
+                            {f.sourceTitle}
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        ) : (
+                          <span className="text-[10px]" style={{ color: N400 }}>{f.sourceTitle}</span>
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -337,9 +382,11 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                   {msg.meta.recommendations.map((r, i) => {
                     const text = typeof r === "string" ? r : r.action;
                     const motivation = typeof r === "object" ? r.motivation : undefined;
-                    const ctaType = typeof r === "object" && r.ctaType ? r.ctaType : null;
-                    const ctaLabel = typeof r === "object" && r.cta ? r.cta : ctaType === "launch_brief" ? "Launch Brief" : ctaType === "book_consult" ? "Book a Call" : ctaType === "view_report" ? "View Reports" : ctaType === "contact" ? "Contact Innovatr" : null;
-                    const ctaHref = ctaType === "launch_brief" ? "/portal/test/launch-brief" : ctaType === "book_consult" ? "/consult" : ctaType === "view_report" ? "/portal/intelligence" : ctaType === "contact" ? "/contact" : null;
+                    const ctaType = typeof r === "object" && r.ctaType ? r.ctaType as keyof typeof CTA_CONFIG : null;
+                    const ctaConfig = ctaType ? CTA_CONFIG[ctaType] : null;
+                    const ctaLabel = (typeof r === "object" && r.cta ? r.cta : ctaConfig?.label) ?? null;
+                    const ctaHref = ctaConfig?.href ?? null;
+                    const CtaIcon = ctaConfig?.Icon ?? null;
                     const isExpanded = expandedRecs[i] ?? false;
                     return (
                       <li key={i} className="flex flex-col gap-1.5">
@@ -372,10 +419,11 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                         {ctaLabel && ctaHref && (
                           <a
                             href={ctaHref}
-                            className="ml-5 self-start flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+                            className="ml-5 self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
                             style={{ background: CORAL }}
                             data-testid={`ra-rec-cta-${ctaType}`}
                           >
+                            {CtaIcon && <CtaIcon className="w-3 h-3" />}
                             {ctaLabel}
                           </a>
                         )}
