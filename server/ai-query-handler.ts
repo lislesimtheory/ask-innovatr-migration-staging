@@ -700,3 +700,26 @@ export async function processAIQuery(
     sectionsReviewed: Math.max(totalSections, trendResults.length * 8),
   };
 }
+
+/**
+ * Extracts key points from the LLM's prose response to use as "Key Insights" bullets.
+ * Splits the prose on sentence boundaries and returns up to 4 meaningful sentences
+ * formatted as AIFinding objects (series="AI" so they render with the AI badge colour).
+ */
+export function extractKeyPointsFromProse(prose: string): AIFinding[] {
+  if (!prose || prose.trim().length === 0) return [];
+
+  // Strip any residual delimiter or JSON that may have leaked into prose
+  const clean = prose.replace(/---\s*RECOMMENDATIONS\s*---[\s\S]*/i, "").trim();
+
+  return clean
+    .split(/(?<=[.!?])\s+/)
+    .map(s => s.trim())
+    .filter(s => s.length > 50 && s.length < 500)
+    .slice(0, 4)
+    .map(sentence => ({
+      text: sentence.charAt(0).toUpperCase() + sentence.slice(1),
+      sourceTitle: "AI Analysis",
+      series: "AI",
+    }));
+}

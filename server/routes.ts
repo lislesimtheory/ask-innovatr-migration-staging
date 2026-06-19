@@ -6265,7 +6265,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       const {
         buildSummary,
-        extractFindings,
+        extractKeyPointsFromProse,
         buildRecommendations,
         buildCitations,
         fetchAndSummarizeAsset,
@@ -6504,7 +6504,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         finalSummary = buildSummary(query, filteredTrendResults, studies, sources, clientReportContext, csvDataContext);
       }
 
-      const findings = extractFindings(filteredTrendResults, studies, clientReportContext, csvDataContext);
+      const findings = extractKeyPointsFromProse(finalSummary);
       const templateRecs = buildRecommendations(query, filteredTrendResults, studies, clientReportContext, csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
       const rawCitations = buildCitations(csvDataContext, clientReportContext, filteredTrendResults, studies);
@@ -6855,7 +6855,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       };
 
       const {
-        extractFindings,
+        extractKeyPointsFromProse,
         buildCitations,
         fetchAndSummarizeAsset,
         capAggregateExtractedText,
@@ -7047,7 +7047,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       }
 
       // Build structured sidebar data from assembled sources
-      const findings = extractFindings(trendResults, studies, clientReportContext, csvDataContext);
+      const findings = extractKeyPointsFromProse(proseText);
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
