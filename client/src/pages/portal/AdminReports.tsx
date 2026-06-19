@@ -402,10 +402,13 @@ export default function AdminReports() {
     }
   }, []);
 
-  const handleReExtract = async (reportId: string) => {
+  const handleReExtract = async (reportId: string, isClientReport: boolean) => {
     setReExtractLoading(reportId);
     try {
-      const res = await fetch(`/api/admin/reports/${reportId}/extract`, { method: "POST" });
+      const endpoint = isClientReport
+        ? `/api/admin/client-reports/${reportId}/extract`
+        : `/api/admin/reports/${reportId}/extract`;
+      const res = await fetch(endpoint, { method: "POST" });
       if (!res.ok) throw new Error("Failed to trigger extraction");
       toast({ title: "Extraction started", description: "Text extraction is running in the background." });
       setExtractStatuses(prev => ({ ...prev, [reportId]: { status: "pending" } }));
@@ -1056,7 +1059,11 @@ export default function AdminReports() {
                           )}
                           {(report.pdfUrl || report.pdfPath) && (() => {
                             const ex = extractStatuses[report.id];
-                            if (!ex) return null;
+                            if (!ex) return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500">
+                                Not indexed
+                              </Badge>
+                            );
                             if (ex.status === "extracted") return (
                               <Badge
                                 data-testid={`badge-extract-${report.id}`}
@@ -1064,7 +1071,7 @@ export default function AdminReports() {
                                 className="text-[10px] border-0 px-1.5 py-0 bg-green-50 text-green-700"
                               >
                                 <Sparkles className="w-2.5 h-2.5 mr-0.5" />
-                                AI
+                                AI ready
                               </Badge>
                             );
                             if (ex.status === "pending") return (
@@ -1127,7 +1134,7 @@ export default function AdminReports() {
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
-                                  onClick={() => handleReExtract(report.id)}
+                                  onClick={() => handleReExtract(report.id, report.isClientReport === true)}
                                   disabled={reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"}
                                   data-testid={`button-reextract-${report.id}`}
                                 >

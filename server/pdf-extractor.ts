@@ -52,13 +52,19 @@ export async function extractAndStore(
 
     const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
 
+    // Treat empty extraction as a failure — empty string from parser usually means
+    // a scanned/image-only PDF; storing it as "extracted" would silently serve zero context.
+    if (!text || wordCount === 0) {
+      throw new Error("No text content found — file may be image-only or empty");
+    }
+
     await storage.upsertReportExtract({
       sourceType,
       sourceId,
       storagePath,
       fileName,
       status: "extracted",
-      extractedText: text || null,
+      extractedText: text,
       pageCount: pageCount ?? null,
       wordCount,
       errorMessage: null,

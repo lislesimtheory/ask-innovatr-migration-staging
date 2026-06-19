@@ -6541,6 +6541,26 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           ? searchPDFs(query, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
           : Promise.resolve([] as SearchResult[]);
 
+      // Inject full extracted text of admin-uploaded library reports via the extract cache.
+      // This supplements the vector-search chunks with complete document content.
+      const libraryExtractPromise: Promise<CsvDataSummary[]> =
+        (sources === "trends" || sources === "combined")
+          ? storage.listReportExtracts().then(all =>
+              all
+                .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText)
+                .slice(0, 4)
+                .map(e => ({
+                  filename: e.fileName,
+                  reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+                  rowCount: 0,
+                  columns: [] as string[],
+                  numericStats: {},
+                  categoricalStats: {},
+                  extractedText: e.extractedText!,
+                } as CsvDataSummary))
+            ).catch((): CsvDataSummary[] => [])
+          : Promise.resolve([] as CsvDataSummary[]);
+
       const clientDataPromise: Promise<{ clientReportContext: ClientReportContext[]; csvDataContext: CsvDataSummary[] }> =
         (companyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
           ? (async () => {
@@ -6634,10 +6654,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, { clientReportContext, csvDataContext }] = await Promise.all([
+      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext }, libraryExtractContext] = await Promise.all([
         pdfSearchPromise,
         clientDataPromise,
+        libraryExtractPromise,
       ]);
+      const csvDataContext = capAggregateExtractedText([...clientCsvContext, ...libraryExtractContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -7237,6 +7259,25 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           ? searchPDFs(enrichedQuery, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
           : Promise.resolve([] as SearchResult[]);
 
+      // Inject full extracted text of admin-uploaded library reports via the extract cache.
+      const libraryExtractPromise2: Promise<CsvDataSummary[]> =
+        (sources === "trends" || sources === "combined")
+          ? storage.listReportExtracts().then(all =>
+              all
+                .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText)
+                .slice(0, 4)
+                .map(e => ({
+                  filename: e.fileName,
+                  reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+                  rowCount: 0,
+                  columns: [] as string[],
+                  numericStats: {},
+                  categoricalStats: {},
+                  extractedText: e.extractedText!,
+                } as CsvDataSummary))
+            ).catch((): CsvDataSummary[] => [])
+          : Promise.resolve([] as CsvDataSummary[]);
+
       const clientDataPromise =
         (activeCompanyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
           ? (async () => {
@@ -7303,10 +7344,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
       // Await ALL data before calling LLM — eliminates contradictory partial responses
-      const [trendResults, { clientReportContext, csvDataContext }] = await Promise.all([
+      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext2 }, libraryExtractContext2] = await Promise.all([
         pdfSearchPromise,
         clientDataPromise,
+        libraryExtractPromise2,
       ]);
+      const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...libraryExtractContext2]);
 
       // ── Resolve provider config from raSet ────────────────────────────────
       const raProviderConfig = raSet ? {
