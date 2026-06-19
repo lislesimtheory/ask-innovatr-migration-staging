@@ -46,7 +46,7 @@ const ACT_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "gaps", label: "Gaps", testId: "tab-act-gaps" },
   { value: "nextsteps", label: "Next Steps", testId: "tab-act-nextsteps" },
   { value: "planning", label: "Planning Assistant", testId: "tab-act-planning" },
-  { value: "assistant", label: "Insights Query AI", testId: "tab-act-assistant" },
+  { value: "assistant", label: "Research Assistant", testId: "tab-act-assistant" },
 ];
 
 const PLANNING_GREETING = "Loading your portfolio context…";
@@ -696,7 +696,7 @@ export default function ActPage() {
             {activeTab === "assistant" && (
               <Suspense fallback={
                 <div className="flex items-center justify-center py-16">
-                  <div className="text-sm" style={{ color: "#8A7260" }}>Loading Insights Query AI…</div>
+                  <div className="text-sm" style={{ color: "#8A7260" }}>Loading Research Assistant…</div>
                 </div>
               }>
                 <ResearchAssistant defaultSource="research" systemPromptHint="insights_query" />

@@ -47,7 +47,7 @@ Preferred communication style: Simple, everyday language.
 - **Phase Pages**:
     - **Explore**: Market Signals, Sandbox, Intelligence Library, Explore AI, Team Chat. Sandbox run results persisted.
     - **Test**: Launch a Brief wizard, Studies list, Research Assistant, Research AI, Team Chat.
-    - **Act**: Gaps analysis, Next Steps, Planning Assistant, Insights Query AI, Team Chat.
+    - **Act**: Gaps analysis, Next Steps, Planning Assistant, Research Assistant, Team Chat.
 - **Other Sections**: Trends & Insights Library, Launch New Brief, Credits & Billing, Past Research Dashboard, Member Deals, Settings.
 - **Dig Research Integration**: Server-side HTTP proxy to the Innovatr Dig ETL API (`https://innovatr-dig-etl.vercel.app/api/dig/*`) at `/api/member/dig/*` (9 routes). Auth via `DIG_ETL_SERVICE_TOKEN` secret with `Authorization: Service <token>` and `X-Company-Id` headers. Typed HTTP client at `server/integrations/dig-etl.ts`. Client types in `client/src/lib/dig-api.types.ts` match ETL API response shapes. Hooks in `client/src/lib/dig-api.ts`. UI components in `client/src/components/dig/`. Search posts to `/api/member/dig/search` (proxied to ETL's vector search).
 - **Admin Section**: Dedicated `/portal/admin` for ADMIN users, with tabs for Overview, Companies, Users, Orders, Briefs, Reports, Deals. Includes a "View-as-Company Mode" for admin impersonation.

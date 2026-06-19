@@ -1004,7 +1004,7 @@ export default function ResearchAssistant({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: VDK }}>
-                {systemPromptHint === "insights_query" ? "Insights Query AI" : "Research Assistant"}
+                Research Assistant
               </div>
               <div className="text-xs truncate" style={{ color: N500 }}>
                 {systemPromptHint === "insights_query"
@@ -1067,7 +1067,7 @@ export default function ResearchAssistant({
                   <Brain className="w-7 h-7" style={{ color: CORAL }} />
                 </div>
                 <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>
-                  {systemPromptHint === "insights_query" ? "Insights Query AI" : "Research Assistant"}
+                  Research Assistant
                 </div>
                 <p className="text-xs max-w-xs text-center" style={{ color: N500 }}>
                   {systemPromptHint === "insights_query"
