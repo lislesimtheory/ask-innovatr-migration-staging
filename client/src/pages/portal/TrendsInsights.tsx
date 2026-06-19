@@ -351,6 +351,15 @@ function ReportCard({ report, userTier, isLoggedIn, userCompanyId, isPaidSeat, o
               NEW
             </Badge>
           )}
+          {report.isFeatured && (
+            <Badge
+              className="text-white text-xs font-medium px-2 py-1"
+              style={{ backgroundColor: '#E8503A' }}
+              data-testid={`badge-recommended-${report.id}`}
+            >
+              Recommended
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -1255,6 +1264,15 @@ export default function TrendsInsights() {
                         )}
                         {report.isNew && (
                           <Badge className="bg-[#00D084] text-white text-xs">NEW</Badge>
+                        )}
+                        {report.isFeatured && (
+                          <Badge
+                            className="text-white text-xs font-medium"
+                            style={{ backgroundColor: '#E8503A' }}
+                            data-testid={`badge-recommended-list-${report.id}`}
+                          >
+                            Recommended
+                          </Badge>
                         )}
                       </div>
                       <h3 className="font-semibold text-foreground truncate">{report.title}</h3>

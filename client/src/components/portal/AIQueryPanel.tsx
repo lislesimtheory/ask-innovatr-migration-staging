@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch, SlidersHorizontal, Check } from "lucide-react";
+import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch, SlidersHorizontal, Check, AlertTriangle } from "lucide-react";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -372,9 +372,11 @@ export default function AIQueryPanel({
   const [source, setSource]               = useState<Source>(defaultSource);
   const [input, setInput]                 = useState("");
   const [messages, setMessages]           = useState<ChatMessage[]>([]);
-  const [showSources, setShowSources]     = useState(false);
-  const [showReportFilter, setShowReportFilter] = useState(false);
-  const [selectedReports, setSelectedReports]   = useState<Set<string>>(new Set());
+  const [showSources, setShowSources]               = useState(false);
+  const [showReportFilter, setShowReportFilter]     = useState(false);
+  const [selectedReports, setSelectedReports]       = useState<Set<string>>(new Set());
+  const [showClientFilter, setShowClientFilter]     = useState(false);
+  const [selectedClientReports, setSelectedClientReports] = useState<Set<string>>(new Set());
   const [isPending, setIsPending]         = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef  = useRef<AbortController | null>(null);
@@ -388,6 +390,37 @@ export default function AIQueryPanel({
       return r.json();
     },
   });
+
+  // Fetch company's client reports for the My Research filter panel
+  const { data: clientReports = [] } = useQuery<{
+    id: string; title: string; studyType?: string; industry?: string;
+    pdfUrl?: string; verbatim1?: string; topIdeaLabel?: string;
+    description?: string; csvFiles?: unknown[];
+  }[]>({
+    queryKey: ["/api/member/client-reports"],
+    queryFn: async () => {
+      const r = await fetch("/api/member/client-reports", { credentials: "include" });
+      if (!r.ok) return [];
+      return r.json();
+    },
+  });
+
+  const clientReportHasContent = (r: { pdfUrl?: string; verbatim1?: string; topIdeaLabel?: string; description?: string; csvFiles?: unknown[] }) =>
+    !!(
+      (r.pdfUrl && r.pdfUrl !== "") ||
+      (r.verbatim1 && r.verbatim1 !== "") ||
+      (r.topIdeaLabel && r.topIdeaLabel !== "") ||
+      (r.description && r.description !== "") ||
+      (r.csvFiles && r.csvFiles.length > 0)
+    );
+
+  const toggleClientReport = (id: string) => {
+    setSelectedClientReports(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
   const toggleReport = (title: string) => {
     setSelectedReports(prev => {
@@ -433,6 +466,7 @@ export default function AIQueryPanel({
           query: q,
           sources: source,
           ...(selectedReports.size > 0 ? { reportFilter: Array.from(selectedReports) } : {}),
+          ...(selectedClientReports.size > 0 ? { clientReportFilter: Array.from(selectedClientReports) } : {}),
         }),
         signal: controller.signal,
       });
@@ -689,6 +723,122 @@ export default function AIQueryPanel({
                     </button>
                   );
                 })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Client report filter — visible when source includes research */}
+        {(source === "research" || source === "combined") && clientReports.length > 0 && (
+          <>
+            <div style={{ borderTop: `1px solid ${N200}` }}>
+              <button
+                className="w-full flex items-center gap-2 px-3 py-2 text-left"
+                onClick={() => setShowClientFilter(o => !o)}
+                data-testid="button-ai-client-filter-toggle"
+              >
+                <SlidersHorizontal className="w-3 h-3 flex-shrink-0" style={{ color: selectedClientReports.size > 0 ? CORAL : N400 }} />
+                <span className="text-[11px] font-semibold flex-1" style={{ color: selectedClientReports.size > 0 ? CORAL : VDK }}>
+                  {selectedClientReports.size > 0
+                    ? `${selectedClientReports.size} study${selectedClientReports.size > 1 ? " studies" : ""} selected`
+                    : "Filter my studies"}
+                </span>
+                {selectedClientReports.size > 0 && (
+                  <button
+                    onClick={e => { e.stopPropagation(); setSelectedClientReports(new Set()); }}
+                    className="text-[10px] px-1.5 py-0.5 rounded"
+                    style={{ background: CORAL + "20", color: CORAL }}
+                    data-testid="button-ai-client-filter-clear"
+                  >
+                    Clear
+                  </button>
+                )}
+                {showClientFilter
+                  ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                  : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                }
+              </button>
+            </div>
+            {showClientFilter && (
+              <div className="px-2 pb-2 flex flex-col gap-0.5">
+                <div
+                  className="flex items-center justify-between px-1 py-1 sticky top-0 z-10"
+                  style={{ background: "#fff", borderBottom: `1px solid ${N200}` }}
+                >
+                  <span className="text-[10px]" style={{ color: N400 }}>
+                    {clientReports.length} stud{clientReports.length !== 1 ? "ies" : "y"}
+                  </span>
+                  <button
+                    onClick={() => {
+                      const contentReports = clientReports.filter(r => clientReportHasContent(r));
+                      const allSelected = contentReports.length > 0 && contentReports.every(r => selectedClientReports.has(r.id));
+                      if (allSelected) {
+                        setSelectedClientReports(new Set());
+                      } else {
+                        setSelectedClientReports(new Set(contentReports.map(r => r.id)));
+                      }
+                    }}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded"
+                    style={{ background: CORAL + "15", color: CORAL }}
+                    data-testid="button-ai-client-select-all"
+                  >
+                    {clientReports.filter(r => clientReportHasContent(r)).every(r => selectedClientReports.has(r.id)) && clientReports.some(r => clientReportHasContent(r))
+                      ? "Deselect All"
+                      : "Select All"}
+                  </button>
+                </div>
+                <div className="max-h-48 overflow-y-auto flex flex-col gap-0.5 pt-1">
+                  {clientReports.map(r => {
+                    const hasContent = clientReportHasContent(r);
+                    const isOn = selectedClientReports.has(r.id);
+                    const studyType = r.studyType?.replace(/_/g, " ").replace(/test24/i, "Test24") || "";
+                    return (
+                      <button
+                        key={r.id}
+                        onClick={() => hasContent && toggleClientReport(r.id)}
+                        className="flex items-center gap-2 px-2.5 py-2 rounded-md text-left w-full"
+                        style={{
+                          background: isOn ? CORAL + "10" : "transparent",
+                          border: `1px solid ${isOn ? CORAL + "30" : "transparent"}`,
+                          opacity: hasContent ? 1 : 0.45,
+                          cursor: hasContent ? "pointer" : "default",
+                        }}
+                        data-testid={`button-client-report-toggle-${r.id}`}
+                        title={hasContent ? undefined : "No data available for AI queries"}
+                      >
+                        <div
+                          className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
+                          style={{
+                            background: isOn ? CORAL : "#fff",
+                            border: `1.5px solid ${isOn ? CORAL : N200}`,
+                          }}
+                        >
+                          {isOn && <Check className="w-2.5 h-2.5 text-white" />}
+                        </div>
+                        <span className="text-[11px] flex-1 leading-tight" style={{ color: VDK }}>{r.title}</span>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {!hasContent && (
+                            <span
+                              className="flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                              style={{ background: "#FFF3CD", color: "#856404" }}
+                            >
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              No data
+                            </span>
+                          )}
+                          {studyType && (
+                            <span
+                              className="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
+                              style={{ background: CORAL + "15", color: CORAL }}
+                            >
+                              {studyType}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
