@@ -17,6 +17,7 @@ import { mapPreferredDigStudiesByReportId } from "@/lib/dig-study-selection";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
+import PhaseInsightsPanel from "@/components/portal/PhaseInsightsPanel";
 import {
   BarChart as ReBarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip, ResponsiveContainer, Legend as ReLegend,
 } from "recharts";
@@ -350,6 +351,8 @@ export default function TestPage() {
             Launch a Brief
           </button>
         </div>
+
+        <PhaseInsightsPanel phase="test" accentColor={SUCCESS} />
 
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={TEST_TABS} accentColor={CORAL}>
         {/* Body */}

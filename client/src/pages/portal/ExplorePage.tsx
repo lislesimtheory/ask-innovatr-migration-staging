@@ -9,6 +9,7 @@ import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { PortalTabs } from "@/components/portal/PortalTabs";
 import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
+import PhaseInsightsPanel from "@/components/portal/PhaseInsightsPanel";
 import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
@@ -104,6 +105,8 @@ export default function ExplorePage() {
             </p>
           </div>
         </div>
+
+        <PhaseInsightsPanel phase="explore" accentColor={VIO} />
 
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={EXPLORE_TABS} accentColor={CORAL}>
         {/* Body */}

@@ -13,6 +13,7 @@ import { PortalBreadcrumbs } from "@/components/portal/PortalBreadcrumbs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { Study } from "@shared/schema";
 import { usePortalFeed } from "@/lib/portal-feed";
+import PhaseInsightsPanel from "@/components/portal/PhaseInsightsPanel";
 import PortalLayout from "./PortalLayout";
 
 const ResearchAssistant = lazy(() => import("@/components/portal/ResearchAssistant"));
@@ -240,6 +241,8 @@ export default function ActPage() {
                 </p>
               </div>
             </div>
+
+            <PhaseInsightsPanel phase="act" accentColor={CORAL} />
 
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
 

@@ -31,6 +31,12 @@ import { PROVIDER_MODELS } from "./ra-llm";
 const PAGE_COUNT_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const pageCountCache = new Map<string, { pageCount: number | null; cachedAt: number }>();
 
+// ── Phase insights cache ───────────────────────────────────────────────────────
+// Keyed by `${companyId}:${phase}`. 30-minute TTL so the briefing feels fresh
+// but doesn't cost a token on every page visit.
+const PHASE_INSIGHTS_TTL_MS = 30 * 60 * 1000;
+const phaseInsightsCache = new Map<string, { data: object; expiresAt: number }>();
+
 // Multer for handling multipart/form-data (PayFast webhooks and file uploads)
 const upload = multer();
 
@@ -4030,6 +4036,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(portalFeed);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // ── Phase insights briefing ────────────────────────────────────────────────
+  // Returns a personalised { headline, insights[], nextActions[] } for the
+  // top-of-page panel. Results are cached 30 min per company+phase.
+  app.get("/api/member/phase-insights/:phase", requireAuth, async (req: AuthenticatedRequest, res) => {
+    const VALID_PHASES = ["explore", "test", "act"] as const;
+    type Phase = typeof VALID_PHASES[number];
+    const phase = req.params.phase as string;
+    if (!(VALID_PHASES as readonly string[]).includes(phase)) {
+      return res.status(400).json({ error: "Invalid phase" });
+    }
+
+    const sessionUser = req.user!;
+    const companyId = sessionUser.companyId;
+    const cacheKey = `${companyId ?? "anon"}:${phase}`;
+
+    const cached = phaseInsightsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json(cached.data);
+    }
+
+    function fallbackInsights(p: string): object {
+      const map: Record<string, object> = {
+        explore: {
+          headline: "Browse the Trends Library to find signals worth testing.",
+          insights: [
+            "No proprietary research data is connected yet.",
+            "The Trends Library has reports across consumer behaviour, retail, and innovation.",
+            "Uploading a client report unlocks personalised signal analysis.",
+          ],
+          nextActions: [
+            { action: "Browse available trend reports in the Intelligence Library", cta: "View Reports", ctaType: "view_report" },
+            { action: "Launch a Test24 Brief to commission your first study", cta: "Launch Brief", ctaType: "launch_brief" },
+            { action: "Upload an existing client research report to the portal", cta: "Contact Innovatr", ctaType: "contact" },
+          ],
+        },
+        test: {
+          headline: "Launch a brief to get your first consumer data into the system.",
+          insights: [
+            "No study results are connected to your account yet.",
+            "Test24 delivers concept scores in under 24 hours.",
+            "Uploaded client reports unlock benchmarking and gap analysis.",
+          ],
+          nextActions: [
+            { action: "Launch a Test24 Brief to commission concept research", cta: "Launch Brief", ctaType: "launch_brief" },
+            { action: "Browse the Trends Library for category benchmarks", cta: "View Reports", ctaType: "view_report" },
+            { action: "Contact Innovatr to upload an existing study", cta: "Contact Innovatr", ctaType: "contact" },
+          ],
+        },
+        act: {
+          headline: "Upload your research evidence to unlock strategic recommendations.",
+          insights: [
+            "No research evidence is connected yet — recommendations require data.",
+            "Gaps analysis and next-step sequencing are powered by your portfolio.",
+            "Even one uploaded study unlocks the Act phase insights engine.",
+          ],
+          nextActions: [
+            { action: "Upload a completed research report to unlock gap analysis", cta: "Contact Innovatr", ctaType: "contact" },
+            { action: "Launch a Test24 Brief to start building your evidence base", cta: "Launch Brief", ctaType: "launch_brief" },
+            { action: "Browse the Trends Library for category context", cta: "View Reports", ctaType: "view_report" },
+          ],
+        },
+      };
+      return map[p] ?? map.explore;
+    }
+
+    try {
+      if (!process.env.OPENAI_API_KEY) {
+        const fb = fallbackInsights(phase);
+        phaseInsightsCache.set(cacheKey, { data: fb, expiresAt: Date.now() + PHASE_INSIGHTS_TTL_MS });
+        return res.json(fb);
+      }
+
+      const company = companyId ? await storage.getCompany(companyId) : null;
+      const [clientReportsRaw, studiesRaw, allReports] = await Promise.all([
+        companyId ? storage.getClientReportsByCompanyId(companyId) : Promise.resolve([]),
+        companyId ? storage.getStudiesByCompanyId(companyId) : Promise.resolve([]),
+        storage.getAllReports(),
+      ]);
+
+      const trendSample = allReports
+        .filter(r => r.status === "published" && !r.isArchived && !(r.clientCompanyIds?.length))
+        .slice(0, 6)
+        .map(r => r.title)
+        .join(", ");
+
+      const studySummary = studiesRaw.slice(0, 5).map(s =>
+        `• ${s.title} (${s.status}${s.description ? ` — ${String(s.description).slice(0, 100)}` : ""})`
+      ).join("\n");
+
+      const reportSummary = clientReportsRaw.slice(0, 3).map(cr => {
+        const lines = [`• "${cr.title}"`];
+        if (cr.topIdeaLabel) lines.push(`  Top concept: "${cr.topIdeaLabel}" (IDEA: ${cr.topIdeaIdeaScore ?? "N/A"})`);
+        if (cr.verbatim1) lines.push(`  Verbatim: "${String(cr.verbatim1).slice(0, 150)}"`);
+        return lines.join("\n");
+      }).join("\n\n");
+
+      const hasData = studiesRaw.length > 0 || clientReportsRaw.length > 0;
+      const companyName = company?.name ?? "this company";
+      const industry = company?.industry ? ` in the ${company.industry} sector` : "";
+
+      const phaseContext: Record<Phase, string> = {
+        explore: "The user is in the EXPLORE phase — scanning for signals and opportunities. Help them decide what's worth testing next.",
+        test: "The user is in the TEST phase — reviewing study findings or planning new tests. Focus on what the data shows and what gaps remain.",
+        act: "The user is in the ACT phase — deciding what to do next based on research evidence. Bridge findings and strategic action.",
+      };
+      const phaseQuestion: Record<Phase, string> = {
+        explore: `What are the most important market signals and untested opportunities for ${companyName}${industry} right now?`,
+        test: `What do ${companyName}'s findings show, and what critical gaps still need to be tested?`,
+        act: `Based on ${companyName}'s research evidence, what are the top 2–3 actions to take in the next 30–90 days?`,
+      };
+
+      const contextSection = hasData
+        ? `COMPANY: ${companyName}${industry}
+STUDIES (${studiesRaw.length} total):
+${studySummary || "None"}
+CLIENT REPORTS (${clientReportsRaw.length} total):
+${reportSummary || "None"}
+TREND LIBRARY SAMPLE: ${trendSample || "None"}`
+        : `COMPANY: ${companyName} — NO RESEARCH DATA YET. Provide onboarding guidance only.`;
+
+      const systemPrompt = `You are a senior market research analyst providing a personalised daily briefing for a brand team. ${phaseContext[phase as Phase]}
+
+Be specific and evidence-backed. If company data is present, reference specific studies, scores, or verbatims. If no data exists, give exactly 3 concrete portal actions.
+
+OUTPUT: Return ONLY a valid JSON object — no markdown, no code fences, no extra text:
+{
+  "headline": "One sentence — the single most important thing for this phase right now (max 20 words, direct, specific)",
+  "insights": ["concrete finding or signal 1", "concrete finding or signal 2", "concrete finding or signal 3"],
+  "nextActions": [
+    {"action": "specific action tied to evidence", "cta": "max 4 words", "ctaType": "launch_brief|book_consult|view_report|contact"}
+  ]
+}
+
+Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextActions must use: view_report, launch_brief, contact.`;
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `${contextSection}\n\nQUESTION: ${phaseQuestion[phase as Phase]}` },
+        ],
+        max_completion_tokens: 700,
+        temperature: 0.55,
+      });
+
+      const rawText = (completion.choices[0]?.message?.content ?? "").trim();
+      let result: object;
+      try {
+        result = JSON.parse(rawText);
+      } catch {
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        result = jsonMatch ? JSON.parse(jsonMatch[0]) : fallbackInsights(phase);
+      }
+
+      phaseInsightsCache.set(cacheKey, { data: result, expiresAt: Date.now() + PHASE_INSIGHTS_TTL_MS });
+      return res.json(result);
+    } catch (error: any) {
+      console.error("Phase insights error:", error);
+      const fb = fallbackInsights(phase);
+      return res.json(fb);
     }
   });
 
