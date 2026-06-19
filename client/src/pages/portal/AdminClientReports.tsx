@@ -54,7 +54,8 @@ import {
   Archive,
   ArchiveRestore,
   Sparkles,
-  Loader2
+  Loader2,
+  X,
 } from "lucide-react";
 import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { useToast } from "@/hooks/use-toast";
@@ -155,6 +156,42 @@ export default function AdminClientReports() {
   const [detectingIndustryForm, setDetectingIndustryForm] = useState(false);
   const [detectingIndustryRow, setDetectingIndustryRow] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Extraction status — keyed by report ID (all client_report sourceType)
+  const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string; wordCount?: number | null }>>({});
+  const [reExtractLoading, setReExtractLoading] = useState<string | null>(null);
+
+  const fetchExtractStatuses = async () => {
+    try {
+      const res = await fetch("/api/admin/report-extracts");
+      if (!res.ok) return;
+      const data: Array<{ sourceType: string; sourceId: string; status: string; wordCount?: number | null }> = await res.json();
+      const map: Record<string, { status: string; wordCount?: number | null }> = {};
+      for (const e of data) {
+        if (e.sourceType === "client_report") {
+          map[e.sourceId] = { status: e.status, wordCount: e.wordCount };
+        }
+      }
+      setExtractStatuses(map);
+    } catch {
+      // non-critical
+    }
+  };
+
+  const handleReExtract = async (reportId: string) => {
+    setReExtractLoading(reportId);
+    try {
+      const res = await fetch(`/api/admin/client-reports/${reportId}/extract`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to start extraction");
+      toast({ title: "Extraction started", description: "Text extraction is running in the background." });
+      setExtractStatuses(prev => ({ ...prev, [reportId]: { status: "pending" } }));
+      setTimeout(() => fetchExtractStatuses(), 3000);
+    } catch {
+      toast({ title: "Error", description: "Could not start extraction.", variant: "destructive" });
+    } finally {
+      setReExtractLoading(null);
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -263,6 +300,7 @@ export default function AdminClientReports() {
   useEffect(() => {
     fetchData();
     fetchPageCounts();
+    fetchExtractStatuses();
   }, []);
 
   useEffect(() => {
@@ -682,15 +720,48 @@ export default function AdminClientReports() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {!report.pdfUrl ? (
-                          <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
-                        ) : pageCountsLoading ? (
-                          <span className="text-xs text-muted-foreground animate-pulse" data-testid={`text-pages-${report.id}`}>…</span>
-                        ) : pageCounts[report.id] != null ? (
-                          <span className="text-sm tabular-nums" data-testid={`text-pages-${report.id}`}>{pageCounts[report.id]}</span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
-                        )}
+                        <div className="flex flex-col gap-1">
+                          {!report.pdfUrl ? (
+                            <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
+                          ) : pageCountsLoading ? (
+                            <span className="text-xs text-muted-foreground animate-pulse" data-testid={`text-pages-${report.id}`}>…</span>
+                          ) : pageCounts[report.id] != null ? (
+                            <span className="text-sm tabular-nums" data-testid={`text-pages-${report.id}`}>{pageCounts[report.id]}p</span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
+                          )}
+                          {report.pdfUrl && (() => {
+                            const ex = extractStatuses[report.id];
+                            if (!ex) return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500 w-fit">
+                                Not indexed
+                              </Badge>
+                            );
+                            if (ex.status === "extracted") return (
+                              <Badge
+                                data-testid={`badge-extract-${report.id}`}
+                                title={ex.wordCount ? `${ex.wordCount.toLocaleString()} words extracted` : "Text extracted"}
+                                className="text-[10px] border-0 px-1.5 py-0 bg-green-50 text-green-700 w-fit"
+                              >
+                                <Sparkles className="w-2.5 h-2.5 mr-0.5" />
+                                AI ready
+                              </Badge>
+                            );
+                            if (ex.status === "pending") return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-amber-50 text-amber-700 w-fit">
+                                <Loader2 className="w-2.5 h-2.5 mr-0.5 animate-spin" />
+                                Extracting
+                              </Badge>
+                            );
+                            if (ex.status === "failed") return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-red-50 text-red-600 w-fit">
+                                <X className="w-2.5 h-2.5 mr-0.5" />
+                                Extract failed
+                              </Badge>
+                            );
+                            return null;
+                          })()}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -700,6 +771,21 @@ export default function AdminClientReports() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {report.pdfUrl && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleReExtract(report.id)}
+                              disabled={reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"}
+                              title="Extract text for AI indexing"
+                              data-testid={`button-reextract-${report.id}`}
+                            >
+                              {reExtractLoading === report.id
+                                ? <Loader2 className="w-4 h-4 animate-spin" />
+                                : <FileText className="w-4 h-4" />
+                              }
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
