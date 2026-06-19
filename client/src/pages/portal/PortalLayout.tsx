@@ -35,6 +35,7 @@ import {
   ChevronDown,
   UserPlus,
   Loader2,
+  MessageSquare,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -159,6 +160,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
     location === "/portal/research" ||
     location.startsWith("/portal/reports/");
   const isAct       = location === "/portal/act";
+  const isAsk       = location === "/portal/ask";
   const isHealth    = location.startsWith("/portal/health") || location.startsWith("/portal/credits");
 
   const tierLabel = getTierLabel(user, isAdmin, isPaidMember);
@@ -217,6 +219,17 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                     />
                   </SidebarMenuBadge>
                 )}
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={isAsk}
+                  tooltip="Ask Innovatr"
+                  onClick={() => setLocation("/portal/ask")}
+                  data-testid="menu-item-ask"
+                >
+                  <MessageSquare />
+                  <span>Ask Innovatr</span>
+                </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>

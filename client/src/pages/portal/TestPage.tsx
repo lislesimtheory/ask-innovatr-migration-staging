@@ -1,4 +1,4 @@
-import { useState, useMemo, lazy, Suspense } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -24,6 +24,7 @@ import {
 import PortalLayout from "./PortalLayout";
 
 /* ── Design System tokens ─────────────────────────────── */
+
 const VDK      = "#1E1B3A";
 const VIO      = "#5566EE";
 const VIO_LT   = "#E8ECFF";
@@ -46,11 +47,10 @@ const CARD: React.CSSProperties = {
   boxShadow: "0 2px 8px rgba(0,0,0,.07), 0 1px 3px rgba(0,0,0,.04)",
 };
 
-const TEST_TAB_VALUES = ["studies", "assistant"] as const;
+const TEST_TAB_VALUES = ["studies"] as const;
 type Tab = typeof TEST_TAB_VALUES[number];
 const TEST_TABS: { value: Tab; label: string; testId: string }[] = [
   { value: "studies", label: "Studies", testId: "tab-test-studies" },
-  { value: "assistant", label: "Ask Innovatr", testId: "tab-test-assistant" },
 ];
 
 const STATUS_MAP: Record<string, { label: string; bg: string; color: string }> = {
@@ -149,8 +149,6 @@ function mapReportToStudy(r: ClientReport, companyName?: string) {
   };
 }
 
-
-const ResearchAssistant = lazy(() => import("@/components/portal/ResearchAssistant"));
 
 function RankingMiniChart({ studyId }: { studyId: string }) {
   const { data, isLoading } = useDigRanking(studyId);
@@ -616,16 +614,6 @@ export default function TestPage() {
               </div>
             )}
 
-            {/* ── RESEARCH ASSISTANT ── */}
-            {activeTab === "assistant" && (
-              <Suspense fallback={
-                <div className="flex items-center justify-center py-16">
-                  <div className="text-sm" style={{ color: N500 }}>Loading Research Assistant…</div>
-                </div>
-              }>
-                <ResearchAssistant defaultSource="research" />
-              </Suspense>
-            )}
           </div>
 
         </div>

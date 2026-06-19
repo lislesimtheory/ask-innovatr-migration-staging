@@ -278,34 +278,13 @@ const CTA_ROUTES: Record<string, string> = {
   deals:        "/portal/deals",
 };
 
-// ── Conversation history helpers ──────────────────────────────────────────────
-interface HistoryItem {
+// ── Ask thread (DB-backed conversation history) ───────────────────────────────
+interface AskThread {
   id:        string;
-  timestamp: number;
-  preview:   string;
-  messages:  ChatMessage[];
-}
-const HISTORY_KEY = (phase: Phase) => `ask-innovatr-history-${phase}`;
-
-function loadHistory(phase: Phase): HistoryItem[] {
-  try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY(phase)) ?? "[]") as HistoryItem[];
-  } catch { return []; }
-}
-
-function saveToHistory(phase: Phase, msgs: ChatMessage[]) {
-  if (msgs.length < 2) return;
-  const first = msgs.find(m => m.role === "user");
-  if (!first) return;
-  const item: HistoryItem = {
-    id:        Date.now().toString(),
-    timestamp: Date.now(),
-    preview:   first.content.slice(0, 80) + (first.content.length > 80 ? "…" : ""),
-    messages:  msgs,
-  };
-  const existing = loadHistory(phase);
-  const updated  = [item, ...existing].slice(0, 15);
-  localStorage.setItem(HISTORY_KEY(phase), JSON.stringify(updated));
+  title:     string | null;
+  sources:   string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -346,7 +325,7 @@ export function AskInnovatrBar({
   const [expanded,           setExpanded]           = useState(false);
   const [isPending,          setIsPending]          = useState(false);
   const [showHistory,        setShowHistory]        = useState(false);
-  const [history,            setHistory]            = useState<HistoryItem[]>(() => loadHistory(phase));
+  const [activeThreadId,     setActiveThreadId]     = useState<string | null>(null);
 
   const textareaRef  = useRef<HTMLTextAreaElement>(null);
   const abortRef     = useRef<AbortController | null>(null);
@@ -407,6 +386,16 @@ export function AskInnovatrBar({
       return r.json() as Promise<{ industry?: string; name?: string }>;
     },
     staleTime: 30_000,
+  });
+
+  const { data: askThreads = [], refetch: refetchAskThreads } = useQuery<AskThread[]>({
+    queryKey: ["/api/member/ask/threads", phase, effectiveCompanyId],
+    queryFn: async () => {
+      const r = await fetch(`/api/member/ask/threads?phase=${phase}`, { credentials: "include" });
+      if (!r.ok) return [];
+      return r.json() as Promise<AskThread[]>;
+    },
+    staleTime: 60_000,
   });
 
   // ── Auto-select reports by company industry ───────────────────────────────
@@ -522,6 +511,9 @@ export function AskInnovatrBar({
       const reader  = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let accContent = "";
+      let accMeta: { findings?: unknown[]; recommendations?: unknown[]; citations?: unknown[] } | undefined;
+      let hadError = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -538,6 +530,7 @@ export function AskInnovatrBar({
 
           if (event.type === "token") {
             const t = event.text;
+            accContent += t;
             setMessages(prev => {
               const copy = [...prev];
               const last = copy[copy.length - 1];
@@ -546,6 +539,7 @@ export function AskInnovatrBar({
             });
           } else if (event.type === "meta") {
             const { findings, recommendations, citations } = event;
+            accMeta = { findings, recommendations, citations };
             setMessages(prev => {
               const copy = [...prev];
               const last = copy[copy.length - 1];
@@ -553,6 +547,7 @@ export function AskInnovatrBar({
               return copy;
             });
           } else if (event.type === "error") {
+            hadError = true;
             const m = event.message;
             setMessages(prev => {
               const copy = [...prev];
@@ -578,6 +573,43 @@ export function AskInnovatrBar({
         return copy;
       });
 
+      // ── Persist conversation to DB (fire-and-forget) ────────────────────────
+      if (accContent && !hadError) {
+        void (async () => {
+          try {
+            let threadId = activeThreadId;
+            if (!threadId) {
+              const preview = q.slice(0, 72) + (q.length > 72 ? "…" : "");
+              const ct = await fetch("/api/member/ask/threads", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ phase, title: preview }),
+              });
+              if (ct.ok) {
+                const created = await ct.json() as AskThread;
+                threadId = created.id;
+                setActiveThreadId(threadId);
+              }
+            }
+            if (threadId) {
+              await fetch(`/api/member/ask/threads/${threadId}/messages`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  messages: [
+                    { role: "user", content: q },
+                    { role: "ai",   content: accContent, meta: accMeta ? JSON.stringify(accMeta) : null },
+                  ],
+                }),
+              });
+              void refetchAskThreads();
+            }
+          } catch { /* non-fatal */ }
+        })();
+      }
+
       void queryClient.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
     } catch (e: unknown) {
       if (e instanceof Error && e.name === "AbortError") return;
@@ -591,14 +623,11 @@ export function AskInnovatrBar({
     } finally {
       setIsPending(false);
     }
-  }, [input, isPending, noneSelected, sources, phase, deepOn, messages, queryClient, selectedTrendIds, trendReports]);
+  }, [input, isPending, noneSelected, sources, phase, deepOn, messages, queryClient, selectedTrendIds, trendReports, activeThreadId, refetchAskThreads]);
 
   const handleClear = () => {
     abortRef.current?.abort();
-    if (messages.length > 1) {
-      saveToHistory(phase, messages);
-      setHistory(loadHistory(phase));
-    }
+    setActiveThreadId(null);
     setMessages([]);
     setExpanded(false);
     setShowTrendList(false);
@@ -997,7 +1026,7 @@ export function AskInnovatrBar({
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {history.length > 0 && (
+            {askThreads.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -1082,15 +1111,17 @@ export function AskInnovatrBar({
         </div>
 
         {/* ── History panel ── */}
-        {showHistory && history.length > 0 && (
+        {showHistory && askThreads.length > 0 && (
           <div style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
             <div className="px-4 pt-3 pb-2">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>Previous Conversations</span>
                 <button
-                  onClick={() => {
-                    localStorage.removeItem(HISTORY_KEY(phase));
-                    setHistory([]);
+                  onClick={async () => {
+                    for (const t of askThreads) {
+                      await fetch(`/api/member/ask/threads/${t.id}`, { method: "DELETE", credentials: "include" });
+                    }
+                    void refetchAskThreads();
                     setShowHistory(false);
                   }}
                   className="flex items-center gap-1 text-[10px] opacity-50 hover:opacity-100 transition-opacity"
@@ -1101,22 +1132,35 @@ export function AskInnovatrBar({
                 </button>
               </div>
               <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
-                {history.map((item) => (
+                {askThreads.map((thread) => (
                   <button
-                    key={item.id}
-                    onClick={() => {
-                      setMessages(item.messages);
-                      setExpanded(true);
+                    key={thread.id}
+                    onClick={async () => {
+                      try {
+                        const r = await fetch(`/api/member/ask/threads/${thread.id}/messages`, { credentials: "include" });
+                        if (r.ok) {
+                          const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
+                          const restored: ChatMessage[] = dbMsgs
+                            .filter(m => m.role === "user" || m.role === "ai")
+                            .map(m => {
+                              let meta: ChatMessage["meta"];
+                              if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
+                              return { role: m.role as "user" | "ai", content: m.content, meta };
+                            });
+                          setMessages(restored);
+                          setActiveThreadId(thread.id);
+                          setExpanded(true);
+                        }
+                      } catch { /* non-fatal */ }
                       setShowHistory(false);
                     }}
                     className="text-left px-2.5 py-2 rounded-lg text-[11px] transition-colors hover:opacity-80 flex flex-col gap-0.5"
                     style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
+                    data-testid={`${testIdPrefix}-history-item-${thread.id}`}
                   >
-                    <span className="leading-snug line-clamp-2">{item.preview}</span>
+                    <span className="leading-snug line-clamp-2">{thread.title ?? "Conversation"}</span>
                     <span className="text-[10px]" style={{ color: N400 }}>
-                      {new Date(item.timestamp).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
-                      {" · "}
-                      {item.messages.filter(m => m.role === "user").length} Q
+                      {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
                     </span>
                   </button>
                 ))}

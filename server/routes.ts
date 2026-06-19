@@ -6791,6 +6791,98 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
+  // ── Ask Innovatr Bar — DB-backed conversation history ──
+  // List threads for the current user/company filtered by phase
+  app.get("/api/member/ask/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const phase = typeof req.query.phase === "string" ? req.query.phase : null;
+      const allThreads = await storage.getRaThreadsForMember(userId, companyId);
+      const prefix = phase ? `ask_${phase}` : null;
+      const filtered = allThreads.filter(t =>
+        prefix ? t.sources === prefix : t.sources.startsWith("ask_")
+      );
+      res.json(filtered.slice(0, 30));
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Create a new Ask thread
+  app.post("/api/member/ask/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const { phase, title } = req.body;
+      const sources = phase ? `ask_${phase}` : "ask_combined";
+      const thread = await storage.createRaThread({ userId, companyId, sources, title: title ?? null });
+      res.json(thread);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Fetch messages for an Ask thread
+  app.get("/api/member/ask/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      const allowed = thread && (companyId !== null
+        ? thread.companyId === companyId
+        : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
+      const msgs = await storage.getRaMessagesByThread(threadId);
+      res.json(msgs);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Delete an Ask thread
+  app.delete("/api/member/ask/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      const allowed = thread && (companyId !== null
+        ? thread.companyId === companyId
+        : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
+      await storage.deleteRaThread(threadId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Add messages to an Ask thread (batch — saves user+AI pair at once)
+  app.post("/api/member/ask/threads/:threadId/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const userId = req.user!.id;
+      const companyId = req.user!.companyId ?? null;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      const allowed = thread && (companyId !== null
+        ? thread.companyId === companyId
+        : thread.userId === userId && thread.companyId === null);
+      if (!allowed) return res.status(404).json({ error: "Not found" });
+      const { messages } = req.body as { messages: { role: string; content: string; meta?: string | null }[] };
+      if (!Array.isArray(messages)) return res.status(400).json({ error: "messages array required" });
+      for (const msg of messages) {
+        if (msg.role && msg.content) {
+          await storage.createRaMessage({ threadId, role: msg.role, content: msg.content, meta: msg.meta ?? null, tokenCount: 0 });
+        }
+      }
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // ── Research Assistant member status ──────────────────
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
