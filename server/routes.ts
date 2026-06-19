@@ -6542,23 +6542,43 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve([] as SearchResult[]);
 
       // Inject full extracted text of admin-uploaded library reports via the extract cache.
-      // This supplements the vector-search chunks with complete document content.
+      // Only inject reports the current requester is permitted to access:
+      //   - Authenticated members (companyId set): published + non-archived + any access level except companyOnly
+      //   - Unauthenticated / public: published + non-archived + access level "public" only
       const libraryExtractPromise: Promise<CsvDataSummary[]> =
         (sources === "trends" || sources === "combined")
-          ? storage.listReportExtracts().then(all =>
-              all
-                .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText)
-                .slice(0, 4)
-                .map(e => ({
-                  filename: e.fileName,
-                  reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
-                  rowCount: 0,
-                  columns: [] as string[],
-                  numericStats: {},
-                  categoricalStats: {},
-                  extractedText: e.extractedText!,
-                } as CsvDataSummary))
-            ).catch((): CsvDataSummary[] => [])
+          ? (async (): Promise<CsvDataSummary[]> => {
+              try {
+                const [allReports, allExtracts] = await Promise.all([
+                  storage.getAllReports(),
+                  storage.listReportExtracts(),
+                ]);
+                // Build set of IDs for reports this requester may see
+                const authorizedIds = new Set(
+                  allReports
+                    .filter(r => {
+                      if (r.status !== "published" || (r as any).isArchived) return false;
+                      if (companyId) return r.accessLevel !== "companyOnly";
+                      return r.accessLevel === "public";
+                    })
+                    .map(r => r.id)
+                );
+                return allExtracts
+                  .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText && authorizedIds.has(e.sourceId))
+                  .slice(0, 4)
+                  .map(e => ({
+                    filename: e.fileName,
+                    reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+                    rowCount: 0,
+                    columns: [] as string[],
+                    numericStats: {},
+                    categoricalStats: {},
+                    extractedText: e.extractedText!,
+                  } as CsvDataSummary));
+              } catch {
+                return [];
+              }
+            })()
           : Promise.resolve([] as CsvDataSummary[]);
 
       const clientDataPromise: Promise<{ clientReportContext: ClientReportContext[]; csvDataContext: CsvDataSummary[] }> =
@@ -7260,22 +7280,36 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve([] as SearchResult[]);
 
       // Inject full extracted text of admin-uploaded library reports via the extract cache.
+      // RA thread is always authenticated; gate by published + non-archived + not companyOnly.
       const libraryExtractPromise2: Promise<CsvDataSummary[]> =
         (sources === "trends" || sources === "combined")
-          ? storage.listReportExtracts().then(all =>
-              all
-                .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText)
-                .slice(0, 4)
-                .map(e => ({
-                  filename: e.fileName,
-                  reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
-                  rowCount: 0,
-                  columns: [] as string[],
-                  numericStats: {},
-                  categoricalStats: {},
-                  extractedText: e.extractedText!,
-                } as CsvDataSummary))
-            ).catch((): CsvDataSummary[] => [])
+          ? (async (): Promise<CsvDataSummary[]> => {
+              try {
+                const [allReports, allExtracts] = await Promise.all([
+                  storage.getAllReports(),
+                  storage.listReportExtracts(),
+                ]);
+                const authorizedIds = new Set(
+                  allReports
+                    .filter(r => r.status === "published" && !(r as any).isArchived && r.accessLevel !== "companyOnly")
+                    .map(r => r.id)
+                );
+                return allExtracts
+                  .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText && authorizedIds.has(e.sourceId))
+                  .slice(0, 4)
+                  .map(e => ({
+                    filename: e.fileName,
+                    reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+                    rowCount: 0,
+                    columns: [] as string[],
+                    numericStats: {},
+                    categoricalStats: {},
+                    extractedText: e.extractedText!,
+                  } as CsvDataSummary));
+              } catch {
+                return [];
+              }
+            })()
           : Promise.resolve([] as CsvDataSummary[]);
 
       const clientDataPromise =
