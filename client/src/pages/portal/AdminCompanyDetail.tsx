@@ -338,6 +338,7 @@ export default function AdminCompanyDetail() {
   const [activityEvents, setActivityEvents] = useState<any[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityRange, setActivityRange] = useState<"7d" | "14d" | "30d">("7d");
+  const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string }>>({});
 
   const companyId = params?.companyId;
 
@@ -485,10 +486,27 @@ export default function AdminCompanyDetail() {
     }
   };
 
+  const fetchExtractStatuses = async () => {
+    try {
+      const res = await fetch("/api/admin/report-extracts");
+      if (!res.ok) return;
+      const data: Array<{ sourceType: string; sourceId: string; status: string }> = await res.json();
+      const map: Record<string, { status: string }> = {};
+      for (const e of data) {
+        if (e.sourceType === "client_report") {
+          map[e.sourceId] = { status: e.status };
+        }
+      }
+      setExtractStatuses(map);
+    } catch {
+      // non-critical
+    }
+  };
+
   const fetchAllData = async () => {
     setLoading(true);
     setError(null);
-    await Promise.all([fetchCompany(), fetchUsers(), fetchReports(), fetchBriefs()]);
+    await Promise.all([fetchCompany(), fetchUsers(), fetchReports(), fetchBriefs(), fetchExtractStatuses()]);
     setLoading(false);
   };
 
@@ -1615,6 +1633,14 @@ export default function AdminCompanyDetail() {
                                   >
                                     <FileSpreadsheet className="w-3 h-3" />
                                     {`${csvFiles.length} ${csvFiles.length === 1 ? "file" : "files"}`}
+                                  </Badge>
+                                )}
+                                {report.pdfUrl?.startsWith("/api/files/") && extractStatuses[report.id]?.status === "failed" && (
+                                  <Badge
+                                    data-testid={`badge-unusable-${report.id}`}
+                                    className="text-xs border-0 bg-gray-100 text-gray-500"
+                                  >
+                                    Not usable for AI
                                   </Badge>
                                 )}
                               </div>
