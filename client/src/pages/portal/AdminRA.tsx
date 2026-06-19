@@ -372,27 +372,11 @@ function EditDrawer({
   const effectiveApiKey   = aiApiKey !== "" ? aiApiKey : (settings?.aiApiKey ?? "");
   const effectiveBaseUrl  = aiBaseUrl !== "" ? aiBaseUrl : (settings?.aiBaseUrl ?? "");
 
-  const PROVIDER_MODELS: Record<string, { id: string; label: string }[]> = {
-    openai: [
-      { id: "gpt-4o",        label: "GPT-4o (recommended)" },
-      { id: "gpt-4o-mini",   label: "GPT-4o mini (fast)" },
-      { id: "gpt-4-turbo",   label: "GPT-4 Turbo" },
-      { id: "gpt-3.5-turbo", label: "GPT-3.5 Turbo" },
-    ],
-    anthropic: [
-      { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (recommended)" },
-      { id: "claude-3-5-haiku-20241022",  label: "Claude 3.5 Haiku (fast)" },
-      { id: "claude-3-opus-20240229",     label: "Claude 3 Opus (powerful)" },
-    ],
-    ollama: [
-      { id: "llama3.2",    label: "Llama 3.2 (local)" },
-      { id: "llama3.1",    label: "Llama 3.1 (local)" },
-      { id: "mistral",     label: "Mistral (local)" },
-      { id: "phi3",        label: "Phi-3 (local)" },
-      { id: "deepseek-r1", label: "DeepSeek R1 (local)" },
-    ],
-  };
-  const modelOptions = PROVIDER_MODELS[effectiveProvider] ?? [];
+  const { data: providerModels = {} } = useQuery<Record<string, { id: string; label: string }[]>>({
+    queryKey: ["/api/ra/models"],
+    staleTime: Infinity,
+  });
+  const modelOptions = providerModels[effectiveProvider] ?? [];
 
   const saveMutation = useMutation({
     mutationFn: async () => {

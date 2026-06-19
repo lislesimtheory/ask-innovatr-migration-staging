@@ -86,9 +86,11 @@ export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]
     { id: "gpt-3.5-turbo",       label: "GPT-3.5 Turbo" },
   ],
   anthropic: [
-    { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (recommended)" },
+    { id: "claude-opus-4-5",            label: "Claude Opus 4.5 (powerful)" },
+    { id: "claude-sonnet-4-5",          label: "Claude Sonnet 4.5 (recommended)" },
+    { id: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
     { id: "claude-3-5-haiku-20241022",  label: "Claude 3.5 Haiku (fast)" },
-    { id: "claude-3-opus-20240229",     label: "Claude 3 Opus (powerful)" },
+    { id: "claude-3-opus-20240229",     label: "Claude 3 Opus" },
   ],
   ollama: [
     { id: "llama3.2",   label: "Llama 3.2 (local)" },
@@ -113,7 +115,7 @@ function resolveProvider(cfg?: ProviderConfig): {
   let model: string;
   switch (provider) {
     case "anthropic":
-      model = cfg?.model || "claude-3-5-sonnet-20241022";
+      model = cfg?.model || "claude-sonnet-4-5";
       break;
     case "ollama":
       model = cfg?.model || "llama3.2";

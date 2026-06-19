@@ -23,6 +23,7 @@ import { hashPassword, verifyPassword, validatePasswordStrength, generateResetTo
 import { requireAuth, requireAdmin, optionalAuth, redactUser, redactUsers, isAdminUser as isAdminUserMiddleware, apiError, type AuthenticatedRequest } from "./middleware";
 import { getPortalFeedData } from "./portal-feed";
 import { applyTenantContextToUser, resolveTenantContext } from "./tenant-context";
+import { PROVIDER_MODELS } from "./ra-llm";
 
 // Multer for handling multipart/form-data (PayFast webhooks and file uploads)
 const upload = multer();
@@ -6612,6 +6613,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  });
+
+  // ── Research Assistant public catalogue ─────────────────
+  // Returns the full provider→model list so clients don't need to duplicate it
+  app.get("/api/ra/models", async (_req, res) => {
+    res.json(PROVIDER_MODELS);
   });
 
   // ── Research Assistant admin routes ────────────────────
