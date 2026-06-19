@@ -380,7 +380,7 @@ export default function AIQueryPanel({
   const abortRef  = useRef<AbortController | null>(null);
 
   // Fetch trends library reports for the report filter panel
-  const { data: trendReports = [] } = useQuery<{ id: string; title: string; series?: string; category?: string }[]>({
+  const { data: trendReports = [] } = useQuery<{ id: string; title: string; series?: string; category?: string; industry?: string; tags?: string[] }[]>({
     queryKey: ["/api/member/reports"],
     queryFn: async () => {
       const r = await fetch("/api/member/reports");
@@ -618,11 +618,35 @@ export default function AIQueryPanel({
               </button>
             </div>
             {showReportFilter && (
-              <div className="px-2 pb-2 max-h-48 overflow-y-auto flex flex-col gap-0.5">
+              <div className="px-2 pb-2 flex flex-col gap-0.5">
+                {/* Select all / clear row */}
+                <div
+                  className="flex items-center justify-between px-1 py-1 sticky top-0 z-10"
+                  style={{ background: "#fff", borderBottom: `1px solid ${N200}` }}
+                >
+                  <span className="text-[10px]" style={{ color: N400 }}>{trendReports.length} report{trendReports.length !== 1 ? "s" : ""}</span>
+                  <button
+                    onClick={() => {
+                      const allSelected = trendReports.every(r => selectedReports.has(r.title));
+                      if (allSelected) {
+                        setSelectedReports(new Set());
+                      } else {
+                        setSelectedReports(new Set(trendReports.map(r => r.title)));
+                      }
+                    }}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded"
+                    style={{ background: accentColor + "15", color: accentColor }}
+                    data-testid="button-ai-report-select-all"
+                  >
+                    {trendReports.every(r => selectedReports.has(r.title)) ? "Deselect All" : "Select All"}
+                  </button>
+                </div>
+                <div className="max-h-48 overflow-y-auto flex flex-col gap-0.5 pt-1">
                 {trendReports.map(r => {
                   const isOn = selectedReports.has(r.title);
                   const series = r.series || r.category || "";
                   const seriesColor = SERIES_COLOR[series] ?? N400;
+                  const industryTag = r.industry && r.industry.trim() ? r.industry.trim() : null;
                   return (
                     <button
                       key={r.id}
@@ -644,17 +668,28 @@ export default function AIQueryPanel({
                         {isOn && <Check className="w-2.5 h-2.5 text-white" />}
                       </div>
                       <span className="text-[11px] flex-1 leading-tight" style={{ color: VDK }}>{r.title}</span>
-                      {series && (
-                        <span
-                          className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
-                          style={{ background: seriesColor + "20", color: seriesColor }}
-                        >
-                          {series}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        {industryTag && (
+                          <span
+                            className="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
+                            style={{ background: N200, color: N500 }}
+                          >
+                            {industryTag}
+                          </span>
+                        )}
+                        {series && (
+                          <span
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                            style={{ background: seriesColor + "20", color: seriesColor }}
+                          >
+                            {series}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
+                </div>
               </div>
             )}
           </>
