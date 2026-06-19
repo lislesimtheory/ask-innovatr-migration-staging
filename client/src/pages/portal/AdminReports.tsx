@@ -1059,6 +1059,19 @@ export default function AdminReports() {
                             </Badge>
                           )}
                           {(report.pdfUrl || report.pdfPath) && (() => {
+                            const url = report.pdfUrl || report.pdfPath || "";
+                            const inStorage = url.startsWith("/api/files/");
+                            return inStorage ? (
+                              <Badge data-testid={`badge-storage-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-green-50 text-green-700">
+                                Ready for extraction
+                              </Badge>
+                            ) : (
+                              <Badge data-testid={`badge-storage-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-amber-50 text-amber-700">
+                                Re-upload needed
+                              </Badge>
+                            );
+                          })()}
+                          {(report.pdfUrl || report.pdfPath) && (() => {
                             const extractKey = `${report.isClientReport ? "client_report" : "report"}:${report.id}`;
                             const ex = extractStatuses[extractKey];
                             if (!ex) return (

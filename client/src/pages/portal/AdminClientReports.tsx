@@ -731,6 +731,18 @@ export default function AdminClientReports() {
                             <span className="text-xs text-muted-foreground" data-testid={`text-pages-${report.id}`}>—</span>
                           )}
                           {report.pdfUrl && (() => {
+                            const inStorage = report.pdfUrl.startsWith("/api/files/");
+                            return inStorage ? (
+                              <Badge data-testid={`badge-storage-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-green-50 text-green-700 w-fit">
+                                Ready for extraction
+                              </Badge>
+                            ) : (
+                              <Badge data-testid={`badge-storage-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-amber-50 text-amber-700 w-fit">
+                                Re-upload needed
+                              </Badge>
+                            );
+                          })()}
+                          {report.pdfUrl && (() => {
                             const ex = extractStatuses[report.id];
                             if (!ex) return (
                               <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500 w-fit">
