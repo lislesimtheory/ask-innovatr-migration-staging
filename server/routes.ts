@@ -6777,7 +6777,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const activeCompanyId = req.user!.companyId ?? undefined;
       const activeCompanyIdOrNull = activeCompanyId ?? null;
       const { threadId } = req.params;
-      const { message, sources: sourcesParam } = req.body;
+      const { message, sources: sourcesParam, systemPromptHint } = req.body;
 
       if (!message || typeof message !== "string") {
         return res.status(400).json({ error: "message is required" });
@@ -6970,6 +6970,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         conversationHistory,
         systemPromptOverride: raSet?.systemPromptOverride,
         providerConfig: raProviderConfig,
+        systemPromptHint: typeof systemPromptHint === "string" ? systemPromptHint : undefined,
       });
 
       // Flexible delimiter regex — handles LLM whitespace/newline variations

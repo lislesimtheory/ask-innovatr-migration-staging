@@ -542,8 +542,24 @@ function ThreadList({
   );
 }
 
+/* ── Act-phase Insights Query starter questions ─────────────── */
+const INSIGHTS_QUERY_STARTER_QUESTIONS = [
+  "What is the biggest gap in my research evidence right now?",
+  "Which study scores reveal a competitive positioning opportunity?",
+  "What go-to-market move should we prioritise this quarter?",
+  "Are there any verbatims that point to an unmet need?",
+  "Where is our evidence weakest before the next launch window?",
+  "Which competitor positioning angle is most exposed by our data?",
+];
+
 /* ── Main component ─────────────────────────────────────────── */
-export default function ResearchAssistant({ defaultSource = "combined" }: { defaultSource?: Source }) {
+export default function ResearchAssistant({
+  defaultSource = "combined",
+  systemPromptHint,
+}: {
+  defaultSource?: Source;
+  systemPromptHint?: string;
+}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -682,7 +698,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ message: msg, sources: source }),
+        body: JSON.stringify({ message: msg, sources: source, systemPromptHint }),
         signal: controller.signal,
       });
 
@@ -939,9 +955,14 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               <Brain className="w-5 h-5 text-white" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant</div>
+              <div className="text-sm font-semibold" style={{ color: VDK }}>
+                {systemPromptHint === "insights_query" ? "Insights Query AI" : "Research Assistant"}
+              </div>
               <div className="text-xs truncate" style={{ color: N500 }}>
-                {contextCount} {contextCount === 1 ? "source" : "sources"} in context
+                {systemPromptHint === "insights_query"
+                  ? `Gaps · Competitive positioning · Go-to-market · ${contextCount} ${contextCount === 1 ? "source" : "sources"}`
+                  : `${contextCount} ${contextCount === 1 ? "source" : "sources"} in context · ${source === "combined" ? "Combined" : source === "research" ? "My studies" : "Reports library"}`
+                }
               </div>
             </div>
           </div>
@@ -997,9 +1018,14 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
                   style={{ background: `${CORAL}15` }}>
                   <Brain className="w-7 h-7" style={{ color: CORAL }} />
                 </div>
-                <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>Research Assistant</div>
+                <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>
+                  {systemPromptHint === "insights_query" ? "Insights Query AI" : "Research Assistant"}
+                </div>
                 <p className="text-xs max-w-xs text-center" style={{ color: N500 }}>
-                  Ask me anything about your research. I'll search across the sources below.
+                  {systemPromptHint === "insights_query"
+                    ? "Ask me about gaps, competitive positioning, and go-to-market moves. I'll ground every answer in your study data — scores, verbatims, and all."
+                    : "Ask me anything about your research. I'll search across the sources below."
+                  }
                 </p>
               </div>
 
@@ -1058,7 +1084,7 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg">
-                {STARTER_QUESTIONS.map((q, i) => (
+                {(systemPromptHint === "insights_query" ? INSIGHTS_QUERY_STARTER_QUESTIONS : STARTER_QUESTIONS).map((q, i) => (
                   <button
                     key={i}
                     onClick={() => void handleSend(q)}
@@ -1090,7 +1116,10 @@ export default function ResearchAssistant({ defaultSource = "combined" }: { defa
               rows={1}
               className="flex-1 rounded-xl px-4 py-3 text-sm focus:outline-none resize-none"
               style={{ background: "#F5F5F5", border: `1.5px solid ${N200}`, color: VDK, minHeight: 44, maxHeight: 120 }}
-              placeholder="Ask about your research results, gaps, or next moves…"
+              placeholder={systemPromptHint === "insights_query"
+                ? "Ask about gaps, competitive positioning, scores, or go-to-market moves…"
+                : "Ask about your research results, gaps, or next moves…"
+              }
               data-testid="ra-input"
               onFocus={e => (e.target.style.borderColor = CORAL)}
               onBlur={e => (e.target.style.borderColor = N200)}

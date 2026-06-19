@@ -34,6 +34,7 @@ export interface RaLlmOptions {
   trendResults: SearchResult[];
   conversationHistory: Array<{ role: "user" | "assistant"; content: string }>;
   systemPromptOverride?: string | null;
+  systemPromptHint?: string | null;
   providerConfig?: ProviderConfig;
 }
 
@@ -170,7 +171,7 @@ function getAnthropicClient(apiKey: string | null): OpenAI {
 }
 
 function buildSystemPrompt(opts: RaLlmOptions): string {
-  const { sources, companyId, companyName, companyIndustry, studies, clientReportContext, csvDataContext, systemPromptOverride } = opts;
+  const { sources, companyId, companyName, companyIndustry, studies, clientReportContext, csvDataContext, systemPromptOverride, systemPromptHint } = opts;
 
   const hasPrivateData = studies.length > 0 || clientReportContext.length > 0 || csvDataContext.length > 0;
   const totalPrivateItems = studies.length + clientReportContext.length;
@@ -182,9 +183,24 @@ function buildSystemPrompt(opts: RaLlmOptions): string {
       ? `This company${industryCtx} has an early-stage research portfolio (${totalPrivateItems} item${totalPrivateItems > 1 ? "s" : ""}).`
       : `This company${industryCtx} has a rich research portfolio (${totalPrivateItems} items).`;
 
-  const baseRole = systemPromptOverride
-    ? systemPromptOverride.trim()
-    : `You are the Innovatr Research Assistant — a knowledgeable, commercially-minded partner embedded in a brand team${industryCtx ? ` working in the ${companyIndustry} sector` : ""}. Your role is to turn research data into clear, confident recommendations that help the team move forward with conviction. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the most valuable insight, back it with evidence, and leave the team feeling energised and clear on their next move. Be direct and specific — not generic. When data is limited, encourage the team with concrete next steps they can take right now to unlock better answers.`;
+  // baseRole can be customised per-company, or shaped by a systemPromptHint, but ABSOLUTE RULES are always appended.
+  const insightsQueryRole = `You are the Innovatr Insights Query engine — a specialist analyst focused on the Act phase of research. Your job is to surface the strategic gaps in the company's evidence base, identify competitive positioning opportunities, and specify the go-to-market moves that follow directly from the data.
+
+When answering, always:
+1. Name the specific gap (e.g. "your pricing-perception gap" or "the channel distribution blind spot") and quote the exact study, score, or verbatim that reveals it.
+2. Translate every data point into a competitive positioning implication — what does this gap mean against likely competitor moves?
+3. Close with a concrete go-to-market recommendation that can be actioned within the next sprint or quarter.
+
+If the data contains concept scores (IDEA, INTEREST, PURCHASE INTENT), cite the exact numbers. If it contains verbatims, quote them directly — they are the strongest signal. If scores or verbatims are absent, say so explicitly and recommend the shortest study that would fill the gap.`;
+
+  let baseRole: string;
+  if (systemPromptOverride) {
+    baseRole = systemPromptOverride.trim();
+  } else if (systemPromptHint === "insights_query") {
+    baseRole = insightsQueryRole;
+  } else {
+    baseRole = `You are the Innovatr Research Assistant — a knowledgeable, commercially-minded partner embedded in a brand team${industryCtx ? ` working in the ${companyIndustry} sector` : ""}. Your role is to turn research data into clear, confident recommendations that help the team move forward with conviction. Every response must answer: "Given this data, what is the single most important action this brand should take, and why?" Lead with the most valuable insight, back it with evidence, and leave the team feeling energised and clear on their next move. Be direct and specific — not generic. When data is limited, encourage the team with concrete next steps they can take right now to unlock better answers.`;
+  }
 
   const absoluteRules = `
 
