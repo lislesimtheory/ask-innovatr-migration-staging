@@ -19,6 +19,7 @@ import { uploadFile, downloadFile, deleteFile, listFiles, fileExists } from "./a
 import { digApi, DigApiError } from "./integrations/dig-etl";
 import { generateInvoicePdf } from "./invoices/generator";
 import { createAndUploadPlaceholderPDF } from "./pdf-generator";
+import { extractAndStore } from "./pdf-extractor";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateResetToken, hashResetToken, getResetTokenExpiry, generateSessionToken, getSessionExpiry, isExpired, hashSessionToken } from "./auth/password";
 import { requireAuth, requireAdmin, optionalAuth, redactUser, redactUsers, isAdminUser as isAdminUserMiddleware, apiError, type AuthenticatedRequest } from "./middleware";
 import { getPortalFeedData } from "./portal-feed";
@@ -2546,6 +2547,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertReportSchema.parse(req.body);
       const report = await storage.createReport(validatedData);
+      // Trigger PDF extraction if a PDF file was attached
+      if (report.pdfUrl) {
+        const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+        const fn = sp.split("/").pop() ?? "report.pdf";
+        extractAndStore("report", report.id, sp, fn).catch(console.error);
+      }
       res.status(201).json(report);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -2560,6 +2567,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Report not found" });
       }
       await storage.updateReport(id, req.body);
+      // Re-extract when the PDF URL changes
+      if (req.body.pdfUrl) {
+        const sp = req.body.pdfUrl.startsWith("/api/files/") ? req.body.pdfUrl.slice("/api/files/".length) : req.body.pdfUrl;
+        const fn = sp.split("/").pop() ?? "report.pdf";
+        extractAndStore("report", id, sp, fn).catch(console.error);
+      }
       res.json({ success: true });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -2660,6 +2673,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // List all PDF extraction statuses
+  app.get("/api/admin/report-extracts", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const extracts = await storage.listReportExtracts();
+      res.json(extracts);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Trigger re-extraction for a library report
+  app.post("/api/admin/reports/:id/extract", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const report = await storage.getReport(id);
+      if (!report) return res.status(404).json({ error: "Report not found" });
+      if (!report.pdfUrl) return res.status(400).json({ error: "Report has no PDF attached" });
+      const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+      const fn = sp.split("/").pop() ?? "report.pdf";
+      extractAndStore("report", id, sp, fn).catch(console.error);
+      res.json({ success: true, message: "Extraction started" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 
@@ -3857,11 +3896,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       await storage.updateClientReport(id, { pdfUrl: `/api/files/${filePath}` });
       pageCountCache.delete(id); // invalidate cached page count for this report
+      // Trigger background text extraction
+      extractAndStore("client_report", id, filePath, req.file.originalname).catch(console.error);
       
       const updated = await storage.getClientReport(id);
       res.json(updated);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Trigger re-extraction for a client report PDF
+  app.post("/api/admin/client-reports/:id/extract", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const report = await storage.getClientReport(id);
+      if (!report) return res.status(404).json({ error: "Client report not found" });
+      if (!report.pdfUrl) return res.status(400).json({ error: "Client report has no PDF attached" });
+      const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+      const fn = sp.split("/").pop() ?? "report.pdf";
+      extractAndStore("client_report", id, sp, fn).catch(console.error);
+      res.json({ success: true, message: "Extraction started" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 
@@ -6541,7 +6598,21 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     companyReports
                       .filter((cr: ClientReport) => !!cr.pdfUrl)
                       .slice(0, 6)
-                      .map((cr: ClientReport) => {
+                      .map(async (cr: ClientReport) => {
+                        // Use DB extract cache when available — avoids re-downloading on every query
+                        const cached = await storage.getReportExtract("client_report", cr.id).catch(() => null);
+                        if (cached?.status === "extracted" && cached.extractedText) {
+                          const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
+                          return {
+                            filename,
+                            reportTitle: cr.title,
+                            rowCount: 0,
+                            columns: [],
+                            numericStats: {},
+                            categoricalStats: {},
+                            extractedText: cached.extractedText,
+                          } as CsvDataSummary;
+                        }
                         const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
                         return fetchAndSummarizeAsset(cr.pdfUrl!, filename, cr.title).catch(() => null);
                       })
@@ -7198,7 +7269,21 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     companyReports
                       .filter((cr: ClientReport) => !!cr.pdfUrl)
                       .slice(0, 6)
-                      .map((cr: ClientReport) => {
+                      .map(async (cr: ClientReport) => {
+                        // Use DB extract cache when available — avoids re-downloading on every query
+                        const cached = await storage.getReportExtract("client_report", cr.id).catch(() => null);
+                        if (cached?.status === "extracted" && cached.extractedText) {
+                          const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
+                          return {
+                            filename,
+                            reportTitle: cr.title,
+                            rowCount: 0,
+                            columns: [],
+                            numericStats: {},
+                            categoricalStats: {},
+                            extractedText: cached.extractedText,
+                          } as CsvDataSummary;
+                        }
                         const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
                         return fetchAndSummarizeAsset(cr.pdfUrl!, filename, cr.title).catch(() => null);
                       })

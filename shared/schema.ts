@@ -1158,3 +1158,25 @@ export type InsertRaSettings = z.infer<typeof insertRaSettingsSchema>;
 export type RaSettings = typeof raSettings.$inferSelect;
 export type RaPromptTemplate = typeof raPromptTemplates.$inferSelect;
 export type RaNotificationLog = typeof raNotificationLog.$inferSelect;
+
+// ── PDF text extraction cache ─────────────────────────────────────────────────
+// Stores extracted text from uploaded PDFs/PPTX files so the AI query handler
+// can inject report content without re-downloading from object storage on every query.
+export const reportExtracts = pgTable("report_extracts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceType: varchar("source_type", { length: 20 }).notNull(), // "report" | "client_report"
+  sourceId: varchar("source_id").notNull(),
+  fileName: text("file_name").notNull().default(""),
+  storagePath: text("storage_path").notNull().default(""),
+  pageCount: integer("page_count"),
+  wordCount: integer("word_count"),
+  extractedText: text("extracted_text"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // "pending" | "extracted" | "failed"
+  errorMessage: text("error_message"),
+  extractedAt: timestamp("extracted_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertReportExtractSchema = createInsertSchema(reportExtracts).omit({ id: true, createdAt: true });
+export type InsertReportExtract = z.infer<typeof insertReportExtractSchema>;
+export type ReportExtract = typeof reportExtracts.$inferSelect;

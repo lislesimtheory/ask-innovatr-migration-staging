@@ -149,6 +149,8 @@ export default function AdminReports() {
   const [reports, setReports] = useState<ReportData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string; wordCount?: number | null; pageCount?: number | null }>>({});
+  const [reExtractLoading, setReExtractLoading] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusType>("all");
   const [accessFilter, setAccessFilter] = useState<AccessLevel>("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -383,9 +385,42 @@ export default function AdminReports() {
     }
   }, []);
 
+  const fetchExtractStatuses = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/report-extracts");
+      if (!res.ok) return;
+      const data: Array<{ sourceType: string; sourceId: string; status: string; wordCount?: number | null; pageCount?: number | null }> = await res.json();
+      const map: Record<string, { status: string; wordCount?: number | null; pageCount?: number | null }> = {};
+      for (const e of data) {
+        if (e.sourceType === "report") {
+          map[e.sourceId] = { status: e.status, wordCount: e.wordCount, pageCount: e.pageCount };
+        }
+      }
+      setExtractStatuses(map);
+    } catch {
+      // non-critical
+    }
+  }, []);
+
+  const handleReExtract = async (reportId: string) => {
+    setReExtractLoading(reportId);
+    try {
+      const res = await fetch(`/api/admin/reports/${reportId}/extract`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to trigger extraction");
+      toast({ title: "Extraction started", description: "Text extraction is running in the background." });
+      setExtractStatuses(prev => ({ ...prev, [reportId]: { status: "pending" } }));
+      setTimeout(() => fetchExtractStatuses(), 3000);
+    } catch {
+      toast({ title: "Error", description: "Could not start extraction.", variant: "destructive" });
+    } finally {
+      setReExtractLoading(null);
+    }
+  };
+
   useEffect(() => {
     fetchReports();
-  }, [fetchReports]);
+    fetchExtractStatuses();
+  }, [fetchReports, fetchExtractStatuses]);
 
   const categories = useMemo(() => 
     Array.from(new Set(reports.map(r => r.category))),
@@ -1019,6 +1054,33 @@ export default function AdminReports() {
                               Image
                             </Badge>
                           )}
+                          {(report.pdfUrl || report.pdfPath) && (() => {
+                            const ex = extractStatuses[report.id];
+                            if (!ex) return null;
+                            if (ex.status === "extracted") return (
+                              <Badge
+                                data-testid={`badge-extract-${report.id}`}
+                                title={ex.wordCount ? `${ex.wordCount.toLocaleString()} words extracted` : "Text extracted"}
+                                className="text-[10px] border-0 px-1.5 py-0 bg-green-50 text-green-700"
+                              >
+                                <Sparkles className="w-2.5 h-2.5 mr-0.5" />
+                                AI
+                              </Badge>
+                            );
+                            if (ex.status === "pending") return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-amber-50 text-amber-700">
+                                <Loader2 className="w-2.5 h-2.5 mr-0.5 animate-spin" />
+                                Extracting
+                              </Badge>
+                            );
+                            if (ex.status === "failed") return (
+                              <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-red-50 text-red-600">
+                                <X className="w-2.5 h-2.5 mr-0.5" />
+                                Extract failed
+                              </Badge>
+                            );
+                            return null;
+                          })()}
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
@@ -1060,6 +1122,23 @@ export default function AdminReports() {
                               <Eye className="w-4 h-4 mr-2" />
                               View
                             </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {(report.pdfUrl || report.pdfPath) && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => handleReExtract(report.id)}
+                                  disabled={reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"}
+                                  data-testid={`button-reextract-${report.id}`}
+                                >
+                                  {reExtractLoading === report.id
+                                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    : <Sparkles className="w-4 h-4 mr-2" />
+                                  }
+                                  Extract Text
+                                </DropdownMenuItem>
+                              </>
+                            )}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem 
                               onClick={() => handleArchive(report.id)}

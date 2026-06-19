@@ -95,6 +95,7 @@ import {
   raSettings,
   raPromptTemplates,
   raNotificationLog,
+  reportExtracts,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
@@ -102,6 +103,8 @@ import {
   type RaSettings,
   type RaPromptTemplate,
   type RaNotificationLog,
+  type ReportExtract,
+  type InsertReportExtract,
 } from "@shared/schema";
 import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "./db";
@@ -295,6 +298,12 @@ export interface IStorage {
   getDataFilesByCompanyId(companyId: string): Promise<ClientReportDataFile[]>;
   getClientReportDataFile(id: string): Promise<ClientReportDataFile | undefined>;
   deleteClientReportDataFile(id: string): Promise<void>;
+
+  // Report Extracts (PDF/PPTX text extraction cache)
+  upsertReportExtract(data: Omit<InsertReportExtract, "id">): Promise<ReportExtract>;
+  getReportExtract(sourceType: string, sourceId: string): Promise<ReportExtract | undefined>;
+  listReportExtracts(): Promise<ReportExtract[]>;
+  deleteReportExtract(sourceType: string, sourceId: string): Promise<void>;
 
   // Research Assistant threads + messages
   createRaThread(thread: InsertRaThread): Promise<RaThread>;
@@ -2660,6 +2669,61 @@ export class DatabaseStorage implements IStorage {
     } catch {
       return [];
     }
+  }
+
+  // ── Report Extracts ────────────────────────────────────────────────────────
+
+  async upsertReportExtract(data: Omit<InsertReportExtract, "id">): Promise<ReportExtract> {
+    const existing = await db.select()
+      .from(reportExtracts)
+      .where(and(
+        eq(reportExtracts.sourceType, data.sourceType),
+        eq(reportExtracts.sourceId, data.sourceId)
+      ))
+      .limit(1);
+
+    if (existing.length > 0) {
+      const { createdAt: _c, ...updateData } = data as any;
+      await db.update(reportExtracts)
+        .set(updateData)
+        .where(and(
+          eq(reportExtracts.sourceType, data.sourceType),
+          eq(reportExtracts.sourceId, data.sourceId)
+        ));
+      const rows = await db.select()
+        .from(reportExtracts)
+        .where(and(
+          eq(reportExtracts.sourceType, data.sourceType),
+          eq(reportExtracts.sourceId, data.sourceId)
+        ))
+        .limit(1);
+      return rows[0];
+    }
+
+    const [row] = await db.insert(reportExtracts).values(data as any).returning();
+    return row;
+  }
+
+  async getReportExtract(sourceType: string, sourceId: string): Promise<ReportExtract | undefined> {
+    const rows = await db.select()
+      .from(reportExtracts)
+      .where(and(
+        eq(reportExtracts.sourceType, sourceType),
+        eq(reportExtracts.sourceId, sourceId)
+      ))
+      .limit(1);
+    return rows[0];
+  }
+
+  async listReportExtracts(): Promise<ReportExtract[]> {
+    return db.select().from(reportExtracts).orderBy(desc(reportExtracts.createdAt));
+  }
+
+  async deleteReportExtract(sourceType: string, sourceId: string): Promise<void> {
+    await db.delete(reportExtracts).where(and(
+      eq(reportExtracts.sourceType, sourceType),
+      eq(reportExtracts.sourceId, sourceId)
+    ));
   }
 
 }
