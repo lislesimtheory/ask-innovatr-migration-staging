@@ -773,6 +773,11 @@ export default function AdminClientReports() {
                             );
                             return null;
                           })()}
+                          {report.pdfUrl?.startsWith("/api/files/") && extractStatuses[report.id]?.status === "failed" && (
+                            <Badge data-testid={`badge-unusable-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500 w-fit">
+                              Not usable for AI
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>

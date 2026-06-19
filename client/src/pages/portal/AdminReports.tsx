@@ -1103,6 +1103,18 @@ export default function AdminReports() {
                             );
                             return null;
                           })()}
+                          {(() => {
+                            const url = report.pdfUrl || report.pdfPath || "";
+                            const extractKey = `${report.isClientReport ? "client_report" : "report"}:${report.id}`;
+                            if (url.startsWith("/api/files/") && extractStatuses[extractKey]?.status === "failed") {
+                              return (
+                                <Badge data-testid={`badge-unusable-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500">
+                                  Not usable for AI
+                                </Badge>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                       </TableCell>
                       <TableCell className="text-center">
