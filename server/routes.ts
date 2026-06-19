@@ -25,6 +25,12 @@ import { getPortalFeedData } from "./portal-feed";
 import { applyTenantContextToUser, resolveTenantContext } from "./tenant-context";
 import { PROVIDER_MODELS } from "./ra-llm";
 
+// ── Page-count cache ──────────────────────────────────────────────────────────
+// Keyed by reportId. Invalidated explicitly on PDF upload/generate; TTL of 1h
+// as a safety net so stale entries are never served indefinitely.
+const PAGE_COUNT_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const pageCountCache = new Map<string, { pageCount: number | null; cachedAt: number }>();
+
 // Multer for handling multipart/form-data (PayFast webhooks and file uploads)
 const upload = multer();
 
@@ -3701,13 +3707,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const reports = await storage.getAllClientReports();
       const reportsWithFile = reports.filter(r => r.pdfUrl);
+      const now = Date.now();
 
       const results = await Promise.allSettled(
         reportsWithFile.map(async (report) => {
+          // Return cached value if still fresh
+          const cached = pageCountCache.get(report.id);
+          if (cached && (now - cached.cachedAt) < PAGE_COUNT_CACHE_TTL_MS) {
+            return { reportId: report.id, title: report.title, pageCount: cached.pageCount };
+          }
+
           const fileUrl = report.pdfUrl!;
           const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
           const buffer = await downloadFile(storagePath);
-          if (!buffer) return { reportId: report.id, title: report.title, pageCount: null };
+          if (!buffer) {
+            pageCountCache.set(report.id, { pageCount: null, cachedAt: now });
+            return { reportId: report.id, title: report.title, pageCount: null };
+          }
 
           const filename = storagePath.split("/").pop() ?? "";
           const ext = filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
@@ -3719,6 +3735,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             pageCount = await getPptxSlideCount(buffer);
           }
 
+          pageCountCache.set(report.id, { pageCount, cachedAt: now });
           return { reportId: report.id, title: report.title, pageCount };
         })
       );
@@ -3833,6 +3850,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: `File upload failed: ${uploadResult.error || "storage error"}` });
       }
       await storage.updateClientReport(id, { pdfUrl: `/api/files/${filePath}` });
+      pageCountCache.delete(id); // invalidate cached page count for this report
       
       const updated = await storage.getClientReport(id);
       res.json(updated);
@@ -3907,6 +3925,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (result.success && result.url) {
         await storage.updateClientReport(id, { pdfUrl: result.url });
+        pageCountCache.delete(id); // invalidate cached page count for this report
         const updated = await storage.getClientReport(id);
         res.json({ success: true, report: updated });
       } else {
@@ -3958,6 +3977,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           if (result.success && result.url) {
             await storage.updateClientReport(report.id, { pdfUrl: result.url });
+            pageCountCache.delete(report.id); // invalidate cached page count
             results.push({ id: report.id, title: report.title, success: true });
           } else {
             results.push({ id: report.id, title: report.title, success: false, error: result.error });
