@@ -149,6 +149,7 @@ export default function AdminReports() {
   const [reports, setReports] = useState<ReportData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  // Keyed by `${sourceType}:${sourceId}` so library and client reports don't collide
   const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string; wordCount?: number | null; pageCount?: number | null }>>({});
   const [reExtractLoading, setReExtractLoading] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusType>("all");
@@ -392,9 +393,8 @@ export default function AdminReports() {
       const data: Array<{ sourceType: string; sourceId: string; status: string; wordCount?: number | null; pageCount?: number | null }> = await res.json();
       const map: Record<string, { status: string; wordCount?: number | null; pageCount?: number | null }> = {};
       for (const e of data) {
-        if (e.sourceType === "report") {
-          map[e.sourceId] = { status: e.status, wordCount: e.wordCount, pageCount: e.pageCount };
-        }
+        // Key by composite to prevent library-report and client-report IDs from colliding
+        map[`${e.sourceType}:${e.sourceId}`] = { status: e.status, wordCount: e.wordCount, pageCount: e.pageCount };
       }
       setExtractStatuses(map);
     } catch {
@@ -411,7 +411,8 @@ export default function AdminReports() {
       const res = await fetch(endpoint, { method: "POST" });
       if (!res.ok) throw new Error("Failed to trigger extraction");
       toast({ title: "Extraction started", description: "Text extraction is running in the background." });
-      setExtractStatuses(prev => ({ ...prev, [reportId]: { status: "pending" } }));
+      const sourceType = isClientReport ? "client_report" : "report";
+      setExtractStatuses(prev => ({ ...prev, [`${sourceType}:${reportId}`]: { status: "pending" } }));
       setTimeout(() => fetchExtractStatuses(), 3000);
     } catch {
       toast({ title: "Error", description: "Could not start extraction.", variant: "destructive" });
@@ -1058,7 +1059,8 @@ export default function AdminReports() {
                             </Badge>
                           )}
                           {(report.pdfUrl || report.pdfPath) && (() => {
-                            const ex = extractStatuses[report.id];
+                            const extractKey = `${report.isClientReport ? "client_report" : "report"}:${report.id}`;
+                            const ex = extractStatuses[extractKey];
                             if (!ex) return (
                               <Badge data-testid={`badge-extract-${report.id}`} className="text-[10px] border-0 px-1.5 py-0 bg-gray-100 text-gray-500">
                                 Not indexed
@@ -1135,7 +1137,7 @@ export default function AdminReports() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   onClick={() => handleReExtract(report.id, report.isClientReport === true)}
-                                  disabled={reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"}
+                                  disabled={reExtractLoading === report.id || extractStatuses[`${report.isClientReport ? "client_report" : "report"}:${report.id}`]?.status === "pending"}
                                   data-testid={`button-reextract-${report.id}`}
                                 >
                                   {reExtractLoading === report.id
