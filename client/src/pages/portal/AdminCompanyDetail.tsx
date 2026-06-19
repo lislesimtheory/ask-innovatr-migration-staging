@@ -1635,6 +1635,32 @@ export default function AdminCompanyDetail() {
                                     {`${csvFiles.length} ${csvFiles.length === 1 ? "file" : "files"}`}
                                   </Badge>
                                 )}
+                                {report.pdfUrl && (() => {
+                                  const ex = extractStatuses[report.id];
+                                  if (!ex) return (
+                                    <Badge data-testid={`badge-extract-${report.id}`} className="text-xs border-0 bg-gray-100 text-gray-500">
+                                      Not indexed
+                                    </Badge>
+                                  );
+                                  if (ex.status === "extracted") return (
+                                    <Badge data-testid={`badge-extract-${report.id}`} className="text-xs border-0 bg-green-50 text-green-700">
+                                      <Sparkles className="w-3 h-3 mr-1" />
+                                      AI ready
+                                    </Badge>
+                                  );
+                                  if (ex.status === "pending") return (
+                                    <Badge data-testid={`badge-extract-${report.id}`} className="text-xs border-0 bg-amber-50 text-amber-700">
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                      Extracting
+                                    </Badge>
+                                  );
+                                  if (ex.status === "failed") return (
+                                    <Badge data-testid={`badge-extract-${report.id}`} className="text-xs border-0 bg-red-50 text-red-600">
+                                      Extract failed
+                                    </Badge>
+                                  );
+                                  return null;
+                                })()}
                                 {report.pdfUrl?.startsWith("/api/files/") && extractStatuses[report.id]?.status === "failed" && (
                                   <Badge
                                     data-testid={`badge-unusable-${report.id}`}
