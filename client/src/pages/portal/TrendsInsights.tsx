@@ -551,6 +551,17 @@ export default function TrendsInsights() {
     fetchReports();
   }, [fetchReports]);
 
+  const { data: companyData } = useQuery<{ industry?: string }>({
+    queryKey: ['/api/member/company', user?.companyId],
+    queryFn: async () => {
+      const response = await fetch('/api/member/company');
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!user?.companyId,
+  });
+  const companyIndustry = companyData?.industry || null;
+
   const filteredAndSortedReports = useMemo(() => {
     let filtered = reports.filter((report) => {
       if (report.isClientReport) return false;
@@ -566,8 +577,24 @@ export default function TrendsInsights() {
       const matchesCategory = filters.category === "all" || 
         report.category.toLowerCase() === filters.category.toLowerCase();
       
-      const matchesIndustry = filters.industry === "all" || 
-        (report.industry && report.industry.toLowerCase() === filters.industry.toLowerCase());
+      const matchesIndustry = (() => {
+        if (filters.industry === "all") return true;
+        // "My Industry" — fuzzy match against the logged-in company's industry
+        if (filters.industry === "__my_industry__") {
+          if (!companyIndustry) return true;
+          const ci = companyIndustry.toLowerCase().trim();
+          const ri = (report.industry || "").toLowerCase().trim();
+          if (!ri) return false;
+          return ri.includes(ci) || ci.includes(ri);
+        }
+        // "General Market" — cross-industry / no specific vertical
+        if (filters.industry === "__general__") {
+          const ri = (report.industry || "").toLowerCase().trim();
+          return !ri || ri === "general" || ri.includes("cross") || ri.includes("general");
+        }
+        // Exact match from the dropdown
+        return !!(report.industry && report.industry.toLowerCase() === filters.industry.toLowerCase());
+      })();
       
       const isReportFree = isFreeContent({
         slug: report.slug,
@@ -598,21 +625,10 @@ export default function TrendsInsights() {
           return 0;
       }
     });
-  }, [filters.search, filters.category, filters.industry, filters.sort, filters.access, reports]);
+  }, [filters.search, filters.category, filters.industry, filters.sort, filters.access, reports, companyIndustry]);
 
   const displayedReports = filters.showAll ? filteredAndSortedReports : filteredAndSortedReports.slice(0, 6);
   const hasMoreReports = filteredAndSortedReports.length > 6;
-
-  const { data: companyData } = useQuery<{ industry?: string }>({
-    queryKey: ['/api/member/company', user?.companyId],
-    queryFn: async () => {
-      const response = await fetch('/api/member/company');
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!user?.companyId,
-  });
-  const companyIndustry = companyData?.industry || null;
 
   const [expandedInsightIdx, setExpandedInsightIdx] = useState<number | null>(null);
 
@@ -950,6 +966,33 @@ export default function TrendsInsights() {
             </div>
           )}
 
+          {/* Industry quick-filter pills — visible to logged-in users with a company */}
+          {user && companyIndustry && (
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              {[
+                { value: "all", label: "All Reports" },
+                { value: "__my_industry__", label: `My Industry (${companyIndustry})` },
+                { value: "__general__", label: "General Market" },
+              ].map((opt) => {
+                const isActive = filters.industry === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    onClick={() => setFilters({ industry: opt.value })}
+                    className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                      isActive
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
+                    }`}
+                    data-testid={`pill-industry-${opt.value.replace(/_/g, "")}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-3 mb-8">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
@@ -965,13 +1008,15 @@ export default function TrendsInsights() {
             <div className="flex gap-2">
               <Select value={filters.industry} onValueChange={(value) => setFilters({ industry: value })}>
                 <SelectTrigger 
-                  className="w-32 h-10 rounded-full border-border"
+                  className="w-36 h-10 rounded-full border-border"
                   data-testid="select-industry"
                 >
                   <SelectValue placeholder="Industry" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="all">All Industries</SelectItem>
+                  <SelectItem value="__my_industry__">My Industry</SelectItem>
+                  <SelectItem value="__general__">General Market</SelectItem>
                   <SelectItem value="Food">Food</SelectItem>
                   <SelectItem value="Beverages">Beverages</SelectItem>
                   <SelectItem value="Alcohol">Alcohol</SelectItem>

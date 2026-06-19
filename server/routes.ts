@@ -2502,22 +2502,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filteredReports = reports.filter(r => {
         // Must be published and not archived
         if (r.status !== "published" || r.isArchived) return false;
-        
+
         // Client-specific reports: only show to the linked company
         if (r.clientCompanyIds && r.clientCompanyIds.length > 0) {
           return !!(userCompanyId && r.clientCompanyIds.includes(userCompanyId));
         }
-        
-        // Public trend reports: filter by industry audience
-        const audience = resolveReportAudience(r.industry);
-        // "cross-industry" audience → show to everyone
-        if (audience.includes("cross-industry")) return true;
-        // Innovatr staff (null groups) → see everything
-        if (!industryGroups) return true;
-        // Show only if user's groups overlap with the report's target audience
-        return audience.some(tag => industryGroups.includes(tag));
+
+        // All public trend reports are visible to every member regardless of industry.
+        // Industry is used client-side for "My Industry" / "General Market" filtering only.
+        return true;
       });
-      
+
       res.json(filteredReports);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -4123,11 +4118,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const timestamp = Date.now();
           const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
           const storagePath = `client_report_data_files/${report.companyId}/${reportId}/${timestamp}-${safeName}`;
-          const uploadResult = await uploadFile(file.buffer, storagePath);
-          if (!uploadResult.ok || !uploadResult.path) {
-            console.error(`Failed to upload asset: ${file.originalname}`, uploadResult.error);
-            continue;
-          }
+
+          // Text extraction runs on the in-memory buffer — independent of object storage
           let pageCount: number | null = null;
           let extractedText: string | null = null;
           const ext = file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
@@ -4147,20 +4139,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
             extractedText = file.buffer.toString("utf8").slice(0, 50000) || null;
           }
 
+          // Upload to object storage (needed for downloads). If storage fails, the extracted
+          // text is still saved to DB so the LLM ASK feature works — fileUrl is empty string.
+          const uploadResult = await uploadFile(file.buffer, storagePath);
+          const fileUrl = (uploadResult.ok && uploadResult.path)
+            ? `/api/files/${uploadResult.path}`
+            : "";
+          if (!uploadResult.ok) {
+            console.warn(`Storage unavailable for "${file.originalname}": ${uploadResult.error}. Extracted text will still be stored for LLM use.`);
+          }
+
           const record = await storage.createClientReportDataFile({
             clientReportId: reportId,
             companyId: report.companyId,
             filename: file.originalname,
-            fileUrl: `/api/files/${uploadResult.path}`,
+            fileUrl,
             mimeType: file.mimetype || "application/octet-stream",
             extractedText: extractedText ?? undefined,
             pageCount: pageCount ?? undefined,
           });
-          created.push({ ...record, pageCount });
+          created.push({ ...record, pageCount, storageOk: uploadResult.ok });
         }
 
         const totalPages = created.reduce((sum: number, f: any) => sum + (f.pageCount ?? 0), 0);
-        res.json({ success: true, files: created, totalPages: totalPages > 0 ? totalPages : null });
+        const storageFailures = created.filter((f: any) => !f.storageOk).length;
+        res.json({
+          success: true,
+          files: created,
+          totalPages: totalPages > 0 ? totalPages : null,
+          storageWarning: storageFailures > 0
+            ? `${storageFailures} file(s) saved for LLM use but unavailable for download (storage error).`
+            : undefined,
+        });
       } catch (error: any) {
         console.error("Asset upload error:", error);
         res.status(500).json({ error: error.message });

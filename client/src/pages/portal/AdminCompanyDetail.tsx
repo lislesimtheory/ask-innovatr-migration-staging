@@ -373,6 +373,17 @@ export default function AdminCompanyDetail() {
       if (!res.ok) throw new Error("Failed to fetch reports");
       const data = await res.json();
       setReports(data);
+      // Auto-load data files for every report so page counts are immediately visible
+      if (data.length > 0) {
+        await Promise.all(
+          data.map((r: any) =>
+            fetch(`/api/admin/client-reports/${r.id}/data-files`)
+              .then(res => res.ok ? res.json() : [])
+              .then(files => setDataFilesByReport(prev => ({ ...prev, [r.id]: files })))
+              .catch(() => {})
+          )
+        );
+      }
     } catch (err) {
       console.error("Failed to fetch reports:", err);
     }
@@ -423,10 +434,13 @@ export default function AdminCompanyDetail() {
 
   const handleCsvUpload = async (reportId: string, files: FileList | null) => {
     if (!files || files.length === 0) return;
+    // Snapshot count immediately — the live FileList empties once the input is reset
+    const fileCount = files.length;
+    const fileArray = Array.from(files);
     setUploadingCsvForReport(reportId);
     try {
       const formData = new FormData();
-      for (let i = 0; i < files.length; i++) formData.append("files", files[i]);
+      fileArray.forEach(f => formData.append("files", f));
       const res = await fetch(`/api/admin/client-reports/${reportId}/data-files`, {
         method: "POST",
         body: formData,
@@ -442,8 +456,11 @@ export default function AdminCompanyDetail() {
       }
       const result = await res.json().catch(() => ({}));
       await fetchDataFilesForReport(reportId);
-      const pageInfo = result?.totalPages ? ` (${result.totalPages} page${result.totalPages === 1 ? "" : "s"})` : "";
-      toast({ title: "Files Uploaded", description: `${files.length} file(s) attached to report${pageInfo}` });
+      const pageInfo = result?.totalPages ? ` · ${result.totalPages} page${result.totalPages === 1 ? "" : "s"} extracted` : "";
+      toast({ title: "Files Uploaded", description: `${fileCount} file${fileCount === 1 ? "" : "s"} attached${pageInfo}` });
+      if (result?.storageWarning) {
+        toast({ title: "Storage Notice", description: result.storageWarning, variant: "destructive" });
+      }
     } catch (err) {
       toast({ title: "Upload Failed", description: "Could not upload file(s).", variant: "destructive" });
     } finally {
@@ -1692,15 +1709,24 @@ export default function AdminCompanyDetail() {
                                       <div className="flex items-center gap-2 min-w-0">
                                         <FileIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                                         <span className="truncate text-xs font-medium">{file.filename}</span>
-                                        {([".pdf", ".pptx", ".ppt"].includes(ext)) && (
+                                        {(file as any).extractedText ? (
                                           <Badge variant="outline" className="text-xs shrink-0 text-green-700 border-green-300 bg-green-50">
                                             Text extracted
                                           </Badge>
-                                        )}
+                                        ) : ([".pdf", ".pptx", ".ppt"].includes(ext)) ? (
+                                          <Badge variant="outline" className="text-xs shrink-0 text-amber-700 border-amber-300 bg-amber-50">
+                                            No text found
+                                          </Badge>
+                                        ) : null}
                                         {(file as any).pageCount != null && (file as any).pageCount > 0 && (
-                                          <span className="text-xs text-muted-foreground shrink-0">
+                                          <span className="text-xs text-muted-foreground shrink-0 font-medium">
                                             {(file as any).pageCount}p
                                           </span>
+                                        )}
+                                        {!(file as any).fileUrl && (
+                                          <Badge variant="outline" className="text-xs shrink-0 text-orange-700 border-orange-300 bg-orange-50">
+                                            No download
+                                          </Badge>
                                         )}
                                         {(file as any).extractedText && (
                                           <span
