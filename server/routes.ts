@@ -4882,17 +4882,32 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
   });
 
   // Serve files from App Storage - require authentication with access control
-  app.get("/api/files/*", requireAuth, async (req: AuthenticatedRequest, res) => {
+  app.get("/api/files/*", async (req: AuthenticatedRequest, res) => {
     try {
-      const sessionUser = req.user!;
+      // Internal service bypass: allow server-side extraction to fetch files without a user session.
+      // The secret is ephemeral (regenerated on restart) and only accepted from loopback.
+      const { INTERNAL_FILE_SECRET } = await import("./internal-auth");
+      const internalToken = req.headers["x-internal-service"] as string | undefined;
+      const isInternal = internalToken === INTERNAL_FILE_SECRET &&
+        (req.socket.remoteAddress === "127.0.0.1" || req.socket.remoteAddress === "::1" || req.socket.remoteAddress === "::ffff:127.0.0.1");
+
+      if (!isInternal) {
+        await new Promise<void>((resolve, reject) => {
+          requireAuth(req, res, (err?: any) => err ? reject(err) : resolve());
+        });
+        if (res.headersSent) return;
+      }
+
+      const sessionUser = req.user;
       const filePath = (req.params as Record<string, string>)[0];
       
       if (!filePath) {
         return res.status(400).json({ error: "File path required" });
       }
 
+      // Internal requests (from pdf-extractor) bypass all access checks.
       // Admins bypass all per-company and per-status access checks below.
-      const requesterIsAdmin = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
+      const requesterIsAdmin = isInternal || (sessionUser && (isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN"));
 
       // Access control: authorize DB-backed tenant files before touching storage.
       if (!requesterIsAdmin && filePath.startsWith("client_reports/")) {
@@ -4900,17 +4915,14 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         if (!report) {
           return res.status(404).json({ error: "File not found" });
         }
-        if (report.companyId !== sessionUser.companyId) {
+        if (report.companyId !== sessionUser?.companyId) {
           return res.status(403).json({ error: "Access denied" });
         }
       }
 
       // CSV data files: admin-only — members are never allowed access
-      if (filePath.startsWith("client_report_data_files/")) {
-        const isAdmin = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
-        if (!isAdmin) {
-          return res.status(403).json({ error: "Access denied" });
-        }
+      if (!requesterIsAdmin && filePath.startsWith("client_report_data_files/")) {
+        return res.status(403).json({ error: "Access denied" });
       }
 
       if (!requesterIsAdmin && filePath.startsWith("briefs/")) {
@@ -4918,7 +4930,7 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         if (!briefFile) {
           return res.status(404).json({ error: "File not found" });
         }
-        if (briefFile.companyId !== sessionUser.companyId) {
+        if (briefFile.companyId !== sessionUser?.companyId) {
           return res.status(403).json({ error: "Access denied" });
         }
       }
@@ -4928,7 +4940,7 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         if (!report || report.status !== "published" || report.isArchived) {
           return res.status(404).json({ error: "File not found" });
         }
-        if (report.clientCompanyIds?.length && !report.clientCompanyIds.includes(sessionUser.companyId ?? "")) {
+        if (report.clientCompanyIds?.length && !report.clientCompanyIds.includes(sessionUser?.companyId ?? "")) {
           return res.status(403).json({ error: "Access denied" });
         }
       }
@@ -4938,9 +4950,13 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         return res.status(403).json({ error: "Access denied" });
       }
 
-      const exists = await fileExists(filePath);
-      if (!exists) {
-        return res.status(404).json({ error: "File not found" });
+      // Internal requests skip the exists check (Object Storage may not be
+      // reachable from within the process; download is attempted directly).
+      if (!isInternal) {
+        const exists = await fileExists(filePath);
+        if (!exists) {
+          return res.status(404).json({ error: "File not found" });
+        }
       }
 
       const fileBuffer = await downloadFile(filePath);

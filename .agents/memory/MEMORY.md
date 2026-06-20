@@ -1,3 +1,4 @@
 - [React Query stable defaults](react-query-stable-defaults.md) — inline `= []` in useQuery causes infinite loops when used as useEffect dependency; use module-level constants instead.
 - [RA LLM integration principles](ra-llm.md) — validate provider secrets before SSE headers; reset monthly budget before 429 gate; never trust client input for companyId scoping.
 - [OpenAI max_completion_tokens](openai-max-completion-tokens.md) — gpt-5.5 and newer models reject `max_tokens`; use `max_completion_tokens` instead across all chat.completions.create calls.
+- [Object Storage disk fallback](object-storage-fallback.md) — Object Storage not provisioned; app-storage.ts falls back to server/uploads/ on disk; old uploads pre-fix need re-uploading.

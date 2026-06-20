@@ -17,10 +17,13 @@ const LOCAL_STATIC_ROOTS = [
 ];
 
 /**
- * Fetch a file buffer from any of three source types:
+ * Fetch a file buffer from any of four source types:
  *  1. External URL (http:// / https://) — fetched over the network.
  *  2. Local /assets/ path — read from the Vite static root on disk.
  *  3. Object Storage key (everything else) — downloaded from Replit Object Storage.
+ *  4. Fallback: if Object Storage returns null, try the internal /api/files/ HTTP
+ *     endpoint using a shared server secret (handles envs where Object Storage
+ *     credentials are only available inside the managed HTTP process).
  *
  * Security: local path access is restricted to /assets/ and validated against
  * the allowed static roots to prevent path traversal.
@@ -69,7 +72,30 @@ async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
   }
 
   // ── Object Storage key ────────────────────────────────────────────────────
-  return downloadFile(storagePath);
+  const buf = await downloadFile(storagePath);
+  if (buf) return buf;
+
+  // ── Internal HTTP fallback ─────────────────────────────────────────────────
+  // Object Storage download returned null. Try fetching via the local HTTP file
+  // endpoint — this works even when Object Storage credentials are not directly
+  // accessible from within the process (the HTTP layer has its own auth context).
+  try {
+    const { INTERNAL_FILE_SECRET } = await import("./internal-auth");
+    const url = `http://127.0.0.1:5000/api/files/${storagePath}`;
+    console.log(`[pdf-extractor] Object Storage returned null, trying internal HTTP: ${url}`);
+    const response = await fetch(url, {
+      headers: { "x-internal-service": INTERNAL_FILE_SECRET },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) {
+      console.warn(`[pdf-extractor] Internal HTTP fetch failed (${response.status}) for: ${storagePath}`);
+      return null;
+    }
+    return Buffer.from(await response.arrayBuffer());
+  } catch (err) {
+    console.warn(`[pdf-extractor] Internal HTTP fallback error for ${storagePath}:`, err);
+    return null;
+  }
 }
 
 /**
