@@ -41,7 +41,8 @@ export async function extractDocumentText(
       return { text, pageCount: slideCount, characterCount: text.length };
     }
 
-    if (ext === "docx" || ext === "doc") {
+    if (ext === "docx") {
+      // mammoth supports DOCX (Open XML) only — not legacy binary .doc
       const mammoth = await import("mammoth");
       const result = await mammoth.extractRawText({ buffer });
       const text = (result.value || "").replace(/\s+/g, " ").trim();
@@ -78,7 +79,7 @@ export function mimeToFileType(mimeType: string, originalName: string): string {
   if (mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation" || ext === "pptx") return "pptx";
   if (mimeType === "application/vnd.ms-powerpoint" || ext === "ppt") return "ppt";
   if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || ext === "docx") return "docx";
-  if (mimeType === "application/msword" || ext === "doc") return "doc";
+  // NOTE: legacy binary .doc is not supported (mammoth only handles DOCX)
   if (mimeType === "text/csv" || ext === "csv") return "csv";
   return ext || "unknown";
 }

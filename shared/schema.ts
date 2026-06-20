@@ -1189,7 +1189,7 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   // File identity
   originalName: text("original_name").notNull(),
-  fileType: varchar("file_type", { length: 10 }).notNull(), // "pdf" | "pptx" | "docx" | "doc" | "csv"
+  fileType: varchar("file_type", { length: 10 }).notNull(), // "pdf" | "pptx" | "docx" | "csv"
   mimeType: text("mime_type").notNull(),
   fileSizeBytes: integer("file_size_bytes"),
   // Extracted content (stored in DB — no file storage needed)
@@ -1203,6 +1203,8 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   // Pipeline status
   extractionStatus: varchar("extraction_status", { length: 20 }).notNull().default("uploaded"),
   // "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed"
+  // Explicit boolean flag set when status reaches "ai_ready"
+  aiReady: boolean("ai_ready").notNull().default(false),
   errorMessage: text("error_message"),
   // Classification
   docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client"

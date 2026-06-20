@@ -119,18 +119,18 @@ const reportAssetUpload = multer({
   },
 });
 
-// Multer for Data Manager document uploads (PDF, PPTX, DOCX, DOC, CSV)
+// Multer for Data Manager document uploads (PDF, PPTX, DOCX, CSV)
+// NOTE: legacy .doc (binary Word) is NOT supported — mammoth only handles DOCX (Open XML)
 const DATA_MANAGER_ALLOWED_TYPES = new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword",
   "text/csv",
   "application/csv",
   "text/plain",
 ]);
-const DATA_MANAGER_ALLOWED_EXTS = new Set([".pdf", ".pptx", ".ppt", ".docx", ".doc", ".csv"]);
+const DATA_MANAGER_ALLOWED_EXTS = new Set([".pdf", ".pptx", ".ppt", ".docx", ".csv"]);
 const dataManagerUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max
@@ -6716,13 +6716,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
       // Fetch AI-ready Data Manager documents as additional context.
-      // Security: only inject for authenticated users (companyId is set).
+      // Security: only inject for authenticated users (req.user set).
+      // - Trend docs: available to all authenticated users.
+      // - Client docs: only to the matching company.
       // dataManagerDocIds: if provided by an admin caller, restrict to those specific docs.
+      const isAuthenticated = !!req.user;
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
-        (companyId && (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research"))
+        (isAuthenticated && (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research"))
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
-                const allDocs = await storage.listAiReadyDataManagerDocuments(companyId);
+                // Pass companyId for client-doc scoping (undefined for admins without active company)
+                const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
                 // If caller explicitly requested specific doc IDs (admin test chat), filter to those only
                 const filtered = (dataManagerDocIds && dataManagerDocIds.length > 0)
                   ? allDocs.filter(d => dataManagerDocIds.includes(d.id))
@@ -7744,6 +7748,7 @@ ${snippet}`;
         metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
         characterCount: doc.extractedText.length,
         extractionStatus: "ai_ready",
+        aiReady: true,
         analysedAt: new Date(),
         errorMessage: null,
       });

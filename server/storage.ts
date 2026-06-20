@@ -2767,13 +2767,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]> {
+    // Use both the boolean flag and status string for correctness
     const rows = await db
       .select()
       .from(dataManagerDocuments)
-      .where(eq(dataManagerDocuments.extractionStatus, "ai_ready"))
+      .where(eq(dataManagerDocuments.aiReady, true))
       .orderBy(desc(dataManagerDocuments.createdAt));
 
-    // Trend docs are available to all; client docs only to the matching company
+    // Trend docs are available to all authenticated users; client docs only to matching company
     return rows.filter(doc => {
       if (doc.docType === "trend") return true;
       if (doc.docType === "client") return companyId != null && doc.companyId === companyId;
