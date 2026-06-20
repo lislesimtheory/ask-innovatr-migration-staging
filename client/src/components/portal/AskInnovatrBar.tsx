@@ -410,8 +410,8 @@ export function AskInnovatrBar({
     },
     staleTime: 60_000,
   });
-  // Only show trend-type DM docs in the member panel
-  const trendDmDocs = dmDocs.filter(d => d.docType === "trend");
+  // Show all AI-ready DM docs (trend + client) — same pool as Test Chat
+  const trendDmDocs = dmDocs;
 
   const { data: askThreads = [], refetch: refetchAskThreads } = useQuery<AskThread[]>({
     queryKey: ["/api/member/ask/threads", phase, effectiveCompanyId],
@@ -999,6 +999,11 @@ export function AskInnovatrBar({
                         <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
                           {name}
                         </span>
+                        {doc.docType === "client" && (
+                          <span className="flex-shrink-0 text-[8px] font-semibold px-1 py-0.5 rounded" style={{ background: CORAL + "18", color: CORAL }}>
+                            client
+                          </span>
+                        )}
                         {isOpen
                           ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
                           : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
@@ -1473,8 +1478,8 @@ export function AskInnovatrBar({
         {/* ── Client reports list (below when Client Reports source is active) ── */}
         {clientReportsOn && myReports.length > 0 && renderClientReportList()}
 
-        {/* ── Knowledge Base (Data Manager trend docs) — visible when any source is on ── */}
-        {!noneSelected && trendDmDocs.length > 0 && renderDataManagerList()}
+        {/* ── Knowledge Base (Data Manager docs) — visible whenever AI-ready docs exist ── */}
+        {trendDmDocs.length > 0 && renderDataManagerList()}
       </div>
     </TooltipProvider>
   );

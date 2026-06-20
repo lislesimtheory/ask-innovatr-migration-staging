@@ -6717,9 +6717,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Fetch AI-ready Data Manager documents as additional context.
       // Security: only inject for authenticated users (req.user set).
-      // - If admin provides explicit dataManagerDocIds, fetch those exact docs by ID (bypasses
-      //   company scoping so admins can test any doc in the chat panel).
-      // - Otherwise: trend docs available to all authenticated users, client docs scoped to company.
+      // - If the caller provides explicit dataManagerDocIds:
+      //   - Admin: fetch by ID with no company scoping (can test any doc)
+      //   - Member: fetch by ID within company scope (same as Test Chat for members)
+      // - No explicit IDs: load all company-scoped AI-ready docs (auto-context)
       const isAuthenticated = !!req.user;
       const isAdmin = isAdminUser(req.user?.email);
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
@@ -6727,15 +6728,18 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 let docs: any[];
-                if (isAdmin && dataManagerDocIds && dataManagerDocIds.length > 0) {
-                  // Admin explicitly selected specific docs — fetch by ID, no company scoping
-                  docs = await storage.getDataManagerDocumentsByIds(dataManagerDocIds);
+                if (dataManagerDocIds && dataManagerDocIds.length > 0) {
+                  if (isAdmin) {
+                    // Admin: fetch by ID, no company scoping — can test any doc
+                    docs = await storage.getDataManagerDocumentsByIds(dataManagerDocIds);
+                  } else {
+                    // Member: fetch by ID but restrict to company-scoped docs for security
+                    const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
+                    docs = allDocs.filter(d => dataManagerDocIds.includes(d.id));
+                  }
                 } else {
-                  // Normal path: company-scoped fetch with optional ID filter
-                  const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
-                  docs = (dataManagerDocIds && dataManagerDocIds.length > 0)
-                    ? allDocs.filter(d => dataManagerDocIds.includes(d.id))
-                    : allDocs;
+                  // No explicit selection: auto-inject all company-scoped AI-ready docs
+                  docs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
                 }
                 return docs
                   .filter((d: any) => d.extractedText && d.extractedText.length > 0)
