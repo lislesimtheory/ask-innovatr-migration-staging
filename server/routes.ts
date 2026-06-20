@@ -6470,7 +6470,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
   // ─── AI Query endpoint ───────────────────────────────────────────────────
   const aiQuerySchema = z.object({
-    query:        z.string().min(1).max(500),
+    query:        z.string().min(1).max(3000),
     sources:      z.enum(["trends", "research", "studies", "client_reports", "combined"]).default("combined"),
     reportFilter: z.array(z.string()).optional(),
     // clientReportFilter: optional list of client report IDs to limit which
