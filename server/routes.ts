@@ -119,6 +119,31 @@ const reportAssetUpload = multer({
   },
 });
 
+// Multer for Data Manager document uploads (PDF, PPTX, DOCX, DOC, CSV)
+const DATA_MANAGER_ALLOWED_TYPES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+  "text/csv",
+  "application/csv",
+  "text/plain",
+]);
+const DATA_MANAGER_ALLOWED_EXTS = new Set([".pdf", ".pptx", ".ppt", ".docx", ".doc", ".csv"]);
+const dataManagerUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max
+  fileFilter: (_req, file, cb) => {
+    const ext = (file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "");
+    if (DATA_MANAGER_ALLOWED_TYPES.has(file.mimetype) || DATA_MANAGER_ALLOWED_EXTS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type "${ext}" is not supported. Accepted: PDF, PPTX, DOC, DOCX, CSV.`));
+    }
+  },
+});
+
 // Helper to check if user is admin
 const isAdminUser = (email?: string) => {
   return (
@@ -6687,15 +6712,40 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
+      // Fetch AI-ready Data Manager documents as an additional context source
+      const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
+        (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research")
+          ? (async (): Promise<CsvDataSummary[]> => {
+              try {
+                const docs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
+                return docs
+                  .filter(d => d.extractedText && d.extractedText.length > 0)
+                  .slice(0, 5)
+                  .map(d => ({
+                    filename: d.originalName,
+                    reportTitle: d.originalName.replace(/\.[^.]+$/, ""),
+                    rowCount: 0,
+                    columns: [],
+                    numericStats: {},
+                    categoricalStats: {},
+                    extractedText: d.extractedText!,
+                  } as CsvDataSummary));
+              } catch {
+                return [];
+              }
+            })()
+          : Promise.resolve([] as CsvDataSummary[]);
+
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext }, libraryExtractContext] = await Promise.all([
+      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext }, libraryExtractContext, dataManagerContext] = await Promise.all([
         pdfSearchPromise,
         clientDataPromise,
         libraryExtractPromise,
+        dataManagerDocsPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...clientCsvContext, ...libraryExtractContext]);
+      const csvDataContext = capAggregateExtractedText([...clientCsvContext, ...libraryExtractContext, ...dataManagerContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -7639,6 +7689,207 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       res.json(await digApi.search(companyId, searchBody));
     } catch (err) { handleDigError(res, err); }
   });
+
+  // ── Data Manager API ──────────────────────────────────────────────────────────
+
+  // Upload + extract (synchronous extraction for immediate feedback)
+  app.post("/api/admin/data-manager/upload", requireAdmin, dataManagerUpload.single("file"), async (req: AuthenticatedRequest, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: "No file provided" });
+
+      const { extractDocumentText, mimeToFileType } = await import("./data-manager-extractor");
+      const fileType = mimeToFileType(req.file.mimetype, req.file.originalname);
+      const docType = (req.body.docType === "client") ? "client" : "trend";
+      const companyId = docType === "client" ? (req.body.companyId ?? null) : null;
+
+      // Create the record immediately as "uploaded"
+      const doc = await storage.createDataManagerDocument({
+        originalName: req.file.originalname,
+        fileType,
+        mimeType: req.file.mimetype,
+        fileSizeBytes: req.file.size,
+        docType,
+        companyId,
+        extractionStatus: "uploaded",
+      } as any);
+
+      // Run extraction synchronously (buffers are in memory — fast)
+      try {
+        const result = await extractDocumentText(req.file.buffer, fileType, req.file.originalname);
+        if (result.text && result.characterCount > 0) {
+          const updated = await storage.updateDataManagerDocument(doc.id, {
+            extractedText: result.text,
+            pageCount: result.pageCount,
+            characterCount: result.characterCount,
+            extractionStatus: "extracted",
+            extractedAt: new Date(),
+            errorMessage: null,
+          });
+          return res.json(updated);
+        } else {
+          const updated = await storage.updateDataManagerDocument(doc.id, {
+            extractionStatus: "failed",
+            errorMessage: result.error ?? "No text could be extracted",
+          });
+          return res.json(updated);
+        }
+      } catch (extractErr: any) {
+        const updated = await storage.updateDataManagerDocument(doc.id, {
+          extractionStatus: "failed",
+          errorMessage: extractErr?.message ?? "Extraction error",
+        });
+        return res.json(updated);
+      }
+    } catch (err: any) {
+      console.error("[data-manager] Upload error:", err);
+      return res.status(500).json({ error: err?.message ?? "Upload failed" });
+    }
+  });
+
+  // List all documents
+  app.get("/api/admin/data-manager", requireAdmin, async (_req, res) => {
+    try {
+      const docs = await storage.listDataManagerDocuments();
+      // Omit extracted text from list for performance
+      res.json(docs.map(d => ({ ...d, extractedText: d.extractedText ? `[${d.characterCount ?? 0} chars]` : null })));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // Get single document (with full extracted text)
+  app.get("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      res.json(doc);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // Update document metadata (type, company, tags, summary)
+  app.patch("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true };
+      const updates: Record<string, any> = {};
+      for (const key of Object.keys(req.body)) {
+        if (allowed[key]) updates[key] = req.body[key];
+      }
+      if (updates.docType === "trend") updates.companyId = null;
+      const updated = await storage.updateDataManagerDocument(req.params.id, updates);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // Delete document
+  app.delete("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      await storage.deleteDataManagerDocument(req.params.id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // AI analysis: summarise, detect industry, suggest tags
+  app.post("/api/admin/data-manager/:id/analyse", requireAdmin, async (req, res) => {
+    const doc = await storage.getDataManagerDocument(req.params.id);
+    if (!doc) return res.status(404).json({ error: "Not found" });
+    if (!doc.extractedText) return res.status(400).json({ error: "Document has no extracted text" });
+
+    try {
+      const OpenAI = (await import("openai")).default;
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const snippet = doc.extractedText.slice(0, 8000);
+      const prompt = `Analyse the following document text and return a JSON object with these exact fields:
+- "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
+- "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
+- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this document when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
+- "pageCount": An integer estimate of the number of pages or slides based on content volume (or null if unknown from the text alone).
+- "characterCount": The character count of the extracted text.
+
+Respond with only valid JSON, no markdown.
+
+Document text:
+${snippet}`;
+
+      const completion = await client.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        max_completion_tokens: 800,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try {
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(jsonMatch?.[0] ?? "{}");
+      } catch {
+        parsed = {};
+      }
+
+      const updated = await storage.updateDataManagerDocument(doc.id, {
+        aiSummary: parsed.summary ?? null,
+        detectedIndustry: parsed.industry ?? null,
+        metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        pageCount: typeof parsed.pageCount === "number" ? parsed.pageCount : doc.pageCount,
+        characterCount: doc.characterCount ?? (doc.extractedText?.length ?? 0),
+        extractionStatus: "ai_ready",
+        analysedAt: new Date(),
+        errorMessage: null,
+      });
+
+      res.json(updated);
+    } catch (err: any) {
+      console.error("[data-manager] Analysis error:", err);
+      res.status(500).json({ error: err?.message ?? "Analysis failed" });
+    }
+  });
+
+  // Push trend document to the Insights Library
+  app.post("/api/admin/data-manager/:id/push-to-library", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      if (doc.docType !== "trend") return res.status(400).json({ error: "Only trend documents can be pushed to the library" });
+      if (doc.extractionStatus !== "ai_ready") return res.status(400).json({ error: "Document must be AI-ready before pushing to library" });
+
+      // Create a report entry in the intelligence library
+      const report = await storage.createReport({
+        title: doc.originalName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+        slug: `dm-${doc.id.slice(0, 8)}-${Date.now()}`,
+        category: "Insights",
+        industry: doc.detectedIndustry ?? undefined,
+        teaser: doc.aiSummary?.slice(0, 300) ?? "Uploaded via Data Manager",
+        body: doc.extractedText ?? "",
+        accessLevel: "member",
+        status: "published",
+        topics: Array.isArray(doc.metaTags) ? doc.metaTags : [],
+        industryTag: doc.detectedIndustry ?? undefined,
+        themeTags: Array.isArray(doc.metaTags) ? doc.metaTags.slice(0, 5) : [],
+      } as any);
+
+      await storage.updateDataManagerDocument(doc.id, {
+        pushedToLibrary: true,
+        pushedReportId: report.id,
+      });
+
+      res.json({ ok: true, reportId: report.id });
+    } catch (err: any) {
+      console.error("[data-manager] Push to library error:", err);
+      res.status(500).json({ error: err?.message ?? "Failed to push to library" });
+    }
+  });
+
+  // ─── End Data Manager API ──────────────────────────────────────────────────
 
   const httpServer = createServer(app);
 

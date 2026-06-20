@@ -76,6 +76,7 @@
     "input-otp": "^1.4.2",
     "jszip": "^3.10.1",
     "lucide-react": "^0.453.0",
+    "mammoth": "^1.12.0",
     "memorystore": "^1.6.7",
     "minimatch": "^10.2.4",
     "multer": "^2.0.2",

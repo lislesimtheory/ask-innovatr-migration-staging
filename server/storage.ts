@@ -96,6 +96,7 @@ import {
   raPromptTemplates,
   raNotificationLog,
   reportExtracts,
+  dataManagerDocuments,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
@@ -105,6 +106,8 @@ import {
   type RaNotificationLog,
   type ReportExtract,
   type InsertReportExtract,
+  type DataManagerDocument,
+  type InsertDataManagerDocument,
 } from "@shared/schema";
 import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "./db";
@@ -304,6 +307,14 @@ export interface IStorage {
   getReportExtract(sourceType: string, sourceId: string): Promise<ReportExtract | undefined>;
   listReportExtracts(): Promise<ReportExtract[]>;
   deleteReportExtract(sourceType: string, sourceId: string): Promise<void>;
+
+  // Data Manager Documents
+  createDataManagerDocument(data: InsertDataManagerDocument): Promise<DataManagerDocument>;
+  getDataManagerDocument(id: string): Promise<DataManagerDocument | undefined>;
+  listDataManagerDocuments(): Promise<DataManagerDocument[]>;
+  updateDataManagerDocument(id: string, data: Partial<DataManagerDocument>): Promise<DataManagerDocument>;
+  deleteDataManagerDocument(id: string): Promise<void>;
+  listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]>;
 
   // Research Assistant threads + messages
   createRaThread(thread: InsertRaThread): Promise<RaThread>;
@@ -2724,6 +2735,50 @@ export class DatabaseStorage implements IStorage {
       eq(reportExtracts.sourceType, sourceType),
       eq(reportExtracts.sourceId, sourceId)
     ));
+  }
+
+  // ── Data Manager Documents ────────────────────────────────────────────────
+
+  async createDataManagerDocument(data: InsertDataManagerDocument): Promise<DataManagerDocument> {
+    const [doc] = await db.insert(dataManagerDocuments).values(data).returning();
+    return doc;
+  }
+
+  async getDataManagerDocument(id: string): Promise<DataManagerDocument | undefined> {
+    const [doc] = await db.select().from(dataManagerDocuments).where(eq(dataManagerDocuments.id, id));
+    return doc;
+  }
+
+  async listDataManagerDocuments(): Promise<DataManagerDocument[]> {
+    return db.select().from(dataManagerDocuments).orderBy(desc(dataManagerDocuments.createdAt));
+  }
+
+  async updateDataManagerDocument(id: string, data: Partial<DataManagerDocument>): Promise<DataManagerDocument> {
+    const [updated] = await db
+      .update(dataManagerDocuments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(dataManagerDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteDataManagerDocument(id: string): Promise<void> {
+    await db.delete(dataManagerDocuments).where(eq(dataManagerDocuments.id, id));
+  }
+
+  async listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]> {
+    const rows = await db
+      .select()
+      .from(dataManagerDocuments)
+      .where(eq(dataManagerDocuments.extractionStatus, "ai_ready"))
+      .orderBy(desc(dataManagerDocuments.createdAt));
+
+    // Trend docs are available to all; client docs only to the matching company
+    return rows.filter(doc => {
+      if (doc.docType === "trend") return true;
+      if (doc.docType === "client") return companyId != null && doc.companyId === companyId;
+      return false;
+    });
   }
 
 }

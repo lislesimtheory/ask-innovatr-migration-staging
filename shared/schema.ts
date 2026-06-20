@@ -1180,3 +1180,55 @@ export const reportExtracts = pgTable("report_extracts", {
 export const insertReportExtractSchema = createInsertSchema(reportExtracts).omit({ id: true, createdAt: true });
 export type InsertReportExtract = z.infer<typeof insertReportExtractSchema>;
 export type ReportExtract = typeof reportExtracts.$inferSelect;
+
+// ── Data Manager Documents ─────────────────────────────────────────────────────
+// Purpose-built pipeline for uploading, extracting, AI-analysing, and serving
+// documents as LLM context. Text stored directly in PostgreSQL — no file storage
+// dependency. Status progression: uploaded → extracted → analysed → ai_ready.
+export const dataManagerDocuments = pgTable("data_manager_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  // File identity
+  originalName: text("original_name").notNull(),
+  fileType: varchar("file_type", { length: 10 }).notNull(), // "pdf" | "pptx" | "docx" | "doc" | "csv"
+  mimeType: text("mime_type").notNull(),
+  fileSizeBytes: integer("file_size_bytes"),
+  // Extracted content (stored in DB — no file storage needed)
+  extractedText: text("extracted_text"),
+  pageCount: integer("page_count"),
+  characterCount: integer("character_count"),
+  // AI analysis
+  aiSummary: text("ai_summary"),
+  detectedIndustry: text("detected_industry"),
+  metaTags: jsonb("meta_tags").$type<string[]>().default([]),
+  // Pipeline status
+  extractionStatus: varchar("extraction_status", { length: 20 }).notNull().default("uploaded"),
+  // "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed"
+  errorMessage: text("error_message"),
+  // Classification
+  docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client"
+  companyId: varchar("company_id"),  // null = trend (available to all); set = client-only
+  pushedToLibrary: boolean("pushed_to_library").notNull().default(false),
+  pushedReportId: varchar("pushed_report_id"), // ID of the report created in the library
+  // Timestamps
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+  extractedAt: timestamp("extracted_at"),
+  analysedAt: timestamp("analysed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDataManagerDocumentSchema = createInsertSchema(dataManagerDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  uploadedAt: true,
+}).extend({
+  originalName: z.string().min(1),
+  fileType: z.string().min(1),
+  mimeType: z.string().min(1),
+  docType: z.enum(["trend", "client"]).default("trend"),
+  extractionStatus: z.enum(["uploaded", "extracted", "analysed", "ai_ready", "failed"]).default("uploaded"),
+});
+
+export type InsertDataManagerDocument = z.infer<typeof insertDataManagerDocumentSchema>;
+export type DataManagerDocument = typeof dataManagerDocuments.$inferSelect;
