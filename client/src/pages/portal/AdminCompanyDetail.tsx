@@ -339,6 +339,7 @@ export default function AdminCompanyDetail() {
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityRange, setActivityRange] = useState<"7d" | "14d" | "30d">("7d");
   const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string }>>({});
+  const [reExtractLoading, setReExtractLoading] = useState<string | null>(null);
 
   const companyId = params?.companyId;
 
@@ -500,6 +501,21 @@ export default function AdminCompanyDetail() {
       setExtractStatuses(map);
     } catch {
       // non-critical
+    }
+  };
+
+  const handleReExtract = async (reportId: string) => {
+    setReExtractLoading(reportId);
+    try {
+      const res = await fetch(`/api/admin/client-reports/${reportId}/extract`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to start extraction");
+      toast({ title: "Indexing started", description: "Text extraction is running in the background." });
+      setExtractStatuses(prev => ({ ...prev, [reportId]: { status: "pending" } }));
+      setTimeout(() => fetchExtractStatuses(), 4000);
+    } catch {
+      toast({ title: "Error", description: "Could not start extraction.", variant: "destructive" });
+    } finally {
+      setReExtractLoading(null);
     }
   };
 
@@ -1683,6 +1699,21 @@ export default function AdminCompanyDetail() {
                               {report.pdfUrl && (
                                 <Button variant="ghost" size="icon" onClick={() => window.open(report.pdfUrl!, "_blank")} title="Download PDF">
                                   <Download className="w-4 h-4" />
+                                </Button>
+                              )}
+                              {report.pdfUrl && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleReExtract(report.id)}
+                                  disabled={reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"}
+                                  title="Index for AI (extract text)"
+                                  data-testid={`button-reextract-${report.id}`}
+                                >
+                                  {reExtractLoading === report.id || extractStatuses[report.id]?.status === "pending"
+                                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                                    : <Sparkles className="w-4 h-4" />
+                                  }
                                 </Button>
                               )}
                               <Button variant="ghost" size="icon" onClick={() => setLocation("/portal/test")} title="View studies">
