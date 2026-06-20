@@ -6501,6 +6501,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     // clientReportFilter: optional list of client report IDs to limit which
     // company reports are included in the LLM context. Empty = all included.
     clientReportFilter: z.array(z.string()).optional(),
+    // dataManagerDocIds: optional explicit list of Data Manager document IDs to include as context.
+    // Used by the Admin Data Manager test chat. Only honoured for authenticated admins.
+    dataManagerDocIds: z.array(z.string()).optional(),
     history: z.array(z.object({
       role:    z.enum(["user", "ai"]),
       content: z.string().max(2000),
@@ -6516,7 +6519,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, clientReportFilter, history, phase, deepResearch } = parsed.data;
+      const { query, sources, reportFilter, clientReportFilter, dataManagerDocIds, history, phase, deepResearch } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6712,13 +6715,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
-      // Fetch AI-ready Data Manager documents as an additional context source
+      // Fetch AI-ready Data Manager documents as additional context.
+      // Security: only inject for authenticated users (companyId is set).
+      // dataManagerDocIds: if provided by an admin caller, restrict to those specific docs.
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
-        (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research")
+        (companyId && (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research"))
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
-                const docs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
-                return docs
+                const allDocs = await storage.listAiReadyDataManagerDocuments(companyId);
+                // If caller explicitly requested specific doc IDs (admin test chat), filter to those only
+                const filtered = (dataManagerDocIds && dataManagerDocIds.length > 0)
+                  ? allDocs.filter(d => dataManagerDocIds.includes(d.id))
+                  : allDocs;
+                return filtered
                   .filter(d => d.extractedText && d.extractedText.length > 0)
                   .slice(0, 5)
                   .map(d => ({
@@ -7692,7 +7701,63 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
   // ── Data Manager API ──────────────────────────────────────────────────────────
 
-  // Upload + extract (synchronous extraction for immediate feedback)
+  // Shared helper: run OpenAI analysis and advance status through analysed → ai_ready
+  async function runDataManagerAnalysis(docId: string): Promise<void> {
+    const doc = await storage.getDataManagerDocument(docId);
+    if (!doc || !doc.extractedText) return;
+
+    // Mark as "analysed" immediately so the UI shows progress during the AI call
+    await storage.updateDataManagerDocument(docId, { extractionStatus: "analysed" });
+
+    try {
+      const OpenAI = (await import("openai")).default;
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const snippet = doc.extractedText.slice(0, 8000);
+      const prompt = `Analyse the following document text and return a JSON object with these exact fields:
+- "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
+- "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
+- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this document when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
+
+Respond with only valid JSON, no markdown.
+
+Document text:
+${snippet}`;
+
+      const completion = await client.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        max_completion_tokens: 600,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try {
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(jsonMatch?.[0] ?? "{}");
+      } catch { parsed = {}; }
+
+      // Final update: advance to ai_ready with analysis results
+      await storage.updateDataManagerDocument(docId, {
+        aiSummary: parsed.summary ?? null,
+        detectedIndustry: parsed.industry ?? null,
+        metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        characterCount: doc.extractedText.length,
+        extractionStatus: "ai_ready",
+        analysedAt: new Date(),
+        errorMessage: null,
+      });
+    } catch (err: any) {
+      console.error("[data-manager] AI analysis failed for doc", docId, err?.message);
+      // Revert to extracted on failure so admin can retry
+      await storage.updateDataManagerDocument(docId, {
+        extractionStatus: "extracted",
+        errorMessage: `AI analysis failed: ${err?.message ?? "unknown error"}`,
+      });
+    }
+  }
+
+  // Upload + extract, then auto-trigger analysis in background
   app.post("/api/admin/data-manager/upload", requireAdmin, dataManagerUpload.single("file"), async (req: AuthenticatedRequest, res) => {
     try {
       if (!req.file) return res.status(400).json({ error: "No file provided" });
@@ -7717,7 +7782,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       try {
         const result = await extractDocumentText(req.file.buffer, fileType, req.file.originalname);
         if (result.text && result.characterCount > 0) {
-          const updated = await storage.updateDataManagerDocument(doc.id, {
+          const extracted = await storage.updateDataManagerDocument(doc.id, {
             extractedText: result.text,
             pageCount: result.pageCount,
             characterCount: result.characterCount,
@@ -7725,7 +7790,13 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             extractedAt: new Date(),
             errorMessage: null,
           });
-          return res.json(updated);
+          // Respond immediately with "extracted" status so the UI can render
+          res.json(extracted);
+          // Auto-trigger AI analysis in background (uploaded → extracted → analysed → ai_ready)
+          runDataManagerAnalysis(doc.id).catch(err =>
+            console.error("[data-manager] Background analysis error:", err)
+          );
+          return;
         } else {
           const updated = await storage.updateDataManagerDocument(doc.id, {
             extractionStatus: "failed",
@@ -7798,55 +7869,15 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
-  // AI analysis: summarise, detect industry, suggest tags
+  // Manual re-analysis: runs the shared helper synchronously and returns updated doc
   app.post("/api/admin/data-manager/:id/analyse", requireAdmin, async (req, res) => {
     const doc = await storage.getDataManagerDocument(req.params.id);
     if (!doc) return res.status(404).json({ error: "Not found" });
     if (!doc.extractedText) return res.status(400).json({ error: "Document has no extracted text" });
 
     try {
-      const OpenAI = (await import("openai")).default;
-      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-      const snippet = doc.extractedText.slice(0, 8000);
-      const prompt = `Analyse the following document text and return a JSON object with these exact fields:
-- "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
-- "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
-- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this document when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
-- "pageCount": An integer estimate of the number of pages or slides based on content volume (or null if unknown from the text alone).
-- "characterCount": The character count of the extracted text.
-
-Respond with only valid JSON, no markdown.
-
-Document text:
-${snippet}`;
-
-      const completion = await client.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: prompt }],
-        max_completion_tokens: 800,
-      });
-
-      const raw = completion.choices[0]?.message?.content ?? "{}";
-      let parsed: any = {};
-      try {
-        const jsonMatch = raw.match(/\{[\s\S]*\}/);
-        parsed = JSON.parse(jsonMatch?.[0] ?? "{}");
-      } catch {
-        parsed = {};
-      }
-
-      const updated = await storage.updateDataManagerDocument(doc.id, {
-        aiSummary: parsed.summary ?? null,
-        detectedIndustry: parsed.industry ?? null,
-        metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
-        pageCount: typeof parsed.pageCount === "number" ? parsed.pageCount : doc.pageCount,
-        characterCount: doc.characterCount ?? (doc.extractedText?.length ?? 0),
-        extractionStatus: "ai_ready",
-        analysedAt: new Date(),
-        errorMessage: null,
-      });
-
+      await runDataManagerAnalysis(req.params.id);
+      const updated = await storage.getDataManagerDocument(req.params.id);
       res.json(updated);
     } catch (err: any) {
       console.error("[data-manager] Analysis error:", err);

@@ -155,8 +155,9 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
         sources: "combined",
         history: messages.slice(-6).map(m => ({ role: m.role, content: m.content })),
       };
+      // dataManagerDocIds: send selected doc IDs so the AI query uses only those as context
       if (selectedIds.length > 0) {
-        body.clientReportFilter = selectedIds;
+        body.dataManagerDocIds = selectedIds;
       }
 
       const res = await fetch("/api/ai/query", {
@@ -180,8 +181,9 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
           if (!line.startsWith("data: ")) continue;
           try {
             const evt = JSON.parse(line.slice(6));
-            if (evt.type === "token" && evt.token) {
-              aiText += evt.token;
+            // Server emits { type: "token", text: "..." }
+            if (evt.type === "token" && evt.text) {
+              aiText += evt.text;
               setMessages(prev => {
                 const updated = [...prev];
                 updated[updated.length - 1] = { role: "ai", content: aiText };
