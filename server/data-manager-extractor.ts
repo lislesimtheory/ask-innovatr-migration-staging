@@ -42,7 +42,7 @@ export async function extractDocumentText(
     }
 
     if (ext === "docx") {
-      // mammoth supports DOCX (Open XML) only — not legacy binary .doc
+      // mammoth supports DOCX (Open XML Word format)
       const mammoth = await import("mammoth");
       const result = await mammoth.extractRawText({ buffer });
       const text = (result.value || "").replace(/\s+/g, " ").trim();
@@ -50,6 +50,22 @@ export async function extractDocumentText(
         return { text: "", pageCount: null, characterCount: 0, error: "No text found in document" };
       }
       return { text, pageCount: null, characterCount: text.length };
+    }
+
+    if (ext === "doc") {
+      // word-extractor handles legacy binary .doc (OLE/Compound Document format)
+      try {
+        const WordExtractor = (await import("word-extractor")).default;
+        const extractor = new WordExtractor();
+        const extracted = await extractor.extract(buffer);
+        const text = (extracted.getBody() || "").replace(/\s+/g, " ").trim();
+        if (!text || text.length < 10) {
+          return { text: "", pageCount: null, characterCount: 0, error: "No text found in legacy Word document" };
+        }
+        return { text, pageCount: null, characterCount: text.length };
+      } catch (docErr: any) {
+        return { text: "", pageCount: null, characterCount: 0, error: `Failed to read .doc file: ${docErr?.message ?? "unknown error"}` };
+      }
     }
 
     if (ext === "csv") {
@@ -79,7 +95,7 @@ export function mimeToFileType(mimeType: string, originalName: string): string {
   if (mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation" || ext === "pptx") return "pptx";
   if (mimeType === "application/vnd.ms-powerpoint" || ext === "ppt") return "ppt";
   if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || ext === "docx") return "docx";
-  // NOTE: legacy binary .doc is not supported (mammoth only handles DOCX)
+  if (mimeType === "application/msword" || ext === "doc") return "doc";
   if (mimeType === "text/csv" || ext === "csv") return "csv";
   return ext || "unknown";
 }

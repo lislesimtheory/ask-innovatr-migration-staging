@@ -793,7 +793,7 @@ export default function AdminDataManager() {
                       <Upload className="w-8 h-8 text-gray-400" />
                       <div>
                         <p className="text-sm font-medium text-gray-700">Drop a file here or click to upload</p>
-                        <p className="text-xs text-muted-foreground mt-1">PDF, PPTX, DOCX, CSV — up to 50MB</p>
+                        <p className="text-xs text-muted-foreground mt-1">PDF, PPTX, DOC, DOCX, CSV — up to 50MB</p>
                       </div>
                     </div>
                   )}
@@ -801,7 +801,7 @@ export default function AdminDataManager() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".pdf,.pptx,.ppt,.docx,.csv"
+                  accept=".pdf,.pptx,.ppt,.docx,.doc,.csv"
                   onChange={handleFileInput}
                   className="hidden"
                   data-testid="input-file-upload"

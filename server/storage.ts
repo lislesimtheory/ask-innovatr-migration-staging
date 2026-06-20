@@ -314,6 +314,7 @@ export interface IStorage {
   listDataManagerDocuments(): Promise<DataManagerDocument[]>;
   updateDataManagerDocument(id: string, data: Partial<DataManagerDocument>): Promise<DataManagerDocument>;
   deleteDataManagerDocument(id: string): Promise<void>;
+  getDataManagerDocumentsByIds(ids: string[]): Promise<DataManagerDocument[]>;
   listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]>;
 
   // Research Assistant threads + messages
@@ -2764,6 +2765,16 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDataManagerDocument(id: string): Promise<void> {
     await db.delete(dataManagerDocuments).where(eq(dataManagerDocuments.id, id));
+  }
+
+  async getDataManagerDocumentsByIds(ids: string[]): Promise<DataManagerDocument[]> {
+    if (ids.length === 0) return [];
+    const rows = await db
+      .select()
+      .from(dataManagerDocuments)
+      .where(inArray(dataManagerDocuments.id, ids))
+      .orderBy(desc(dataManagerDocuments.createdAt));
+    return rows;
   }
 
   async listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]> {

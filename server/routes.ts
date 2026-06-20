@@ -119,18 +119,18 @@ const reportAssetUpload = multer({
   },
 });
 
-// Multer for Data Manager document uploads (PDF, PPTX, DOCX, CSV)
-// NOTE: legacy .doc (binary Word) is NOT supported — mammoth only handles DOCX (Open XML)
+// Multer for Data Manager document uploads (PDF, PPTX, DOCX, DOC, CSV)
 const DATA_MANAGER_ALLOWED_TYPES = new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
   "text/csv",
   "application/csv",
   "text/plain",
 ]);
-const DATA_MANAGER_ALLOWED_EXTS = new Set([".pdf", ".pptx", ".ppt", ".docx", ".csv"]);
+const DATA_MANAGER_ALLOWED_EXTS = new Set([".pdf", ".pptx", ".ppt", ".docx", ".doc", ".csv"]);
 const dataManagerUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max
@@ -6717,24 +6717,30 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Fetch AI-ready Data Manager documents as additional context.
       // Security: only inject for authenticated users (req.user set).
-      // - Trend docs: available to all authenticated users.
-      // - Client docs: only to the matching company.
-      // dataManagerDocIds: if provided by an admin caller, restrict to those specific docs.
+      // - If admin provides explicit dataManagerDocIds, fetch those exact docs by ID (bypasses
+      //   company scoping so admins can test any doc in the chat panel).
+      // - Otherwise: trend docs available to all authenticated users, client docs scoped to company.
       const isAuthenticated = !!req.user;
+      const isAdmin = isAdminUser(req.user?.email);
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
         (isAuthenticated && (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research"))
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
-                // Pass companyId for client-doc scoping (undefined for admins without active company)
-                const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
-                // If caller explicitly requested specific doc IDs (admin test chat), filter to those only
-                const filtered = (dataManagerDocIds && dataManagerDocIds.length > 0)
-                  ? allDocs.filter(d => dataManagerDocIds.includes(d.id))
-                  : allDocs;
-                return filtered
-                  .filter(d => d.extractedText && d.extractedText.length > 0)
+                let docs: any[];
+                if (isAdmin && dataManagerDocIds && dataManagerDocIds.length > 0) {
+                  // Admin explicitly selected specific docs — fetch by ID, no company scoping
+                  docs = await storage.getDataManagerDocumentsByIds(dataManagerDocIds);
+                } else {
+                  // Normal path: company-scoped fetch with optional ID filter
+                  const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
+                  docs = (dataManagerDocIds && dataManagerDocIds.length > 0)
+                    ? allDocs.filter(d => dataManagerDocIds.includes(d.id))
+                    : allDocs;
+                }
+                return docs
+                  .filter((d: any) => d.extractedText && d.extractedText.length > 0)
                   .slice(0, 5)
-                  .map(d => ({
+                  .map((d: any) => ({
                     filename: d.originalName,
                     reportTitle: d.originalName.replace(/\.[^.]+$/, ""),
                     rowCount: 0,
