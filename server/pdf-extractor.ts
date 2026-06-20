@@ -1,11 +1,53 @@
+import { promises as fs } from "fs";
+import path from "path";
 import { downloadFile } from "./app-storage";
 import { extractPdfText, extractPptxText, getPdfPageCount, getPptxSlideCount } from "./ai-query-handler";
 import { storage } from "./storage";
 
 /**
+ * Fetch a file buffer from any of three sources:
+ * - External URL (http:// / https://) — fetched over the network
+ * - Local public path (/assets/..., /reports/..., etc.) — read from disk
+ * - Object Storage key (everything else) — downloaded from Replit Object Storage
+ */
+async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
+  if (storagePath.startsWith("http://") || storagePath.startsWith("https://")) {
+    try {
+      const response = await fetch(storagePath, { signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) {
+        console.warn(`[pdf-extractor] HTTP fetch failed (${response.status}): ${storagePath}`);
+        return null;
+      }
+      return Buffer.from(await response.arrayBuffer());
+    } catch (err) {
+      console.warn(`[pdf-extractor] HTTP fetch error for ${storagePath}:`, err);
+      return null;
+    }
+  }
+
+  if (storagePath.startsWith("/")) {
+    try {
+      const localPath = path.join(process.cwd(), "public", storagePath);
+      return await fs.readFile(localPath);
+    } catch (err) {
+      console.warn(`[pdf-extractor] Local file read failed for ${storagePath}:`, err);
+      return null;
+    }
+  }
+
+  // Default: Object Storage key
+  return downloadFile(storagePath);
+}
+
+/**
  * Trigger background PDF/PPTX text extraction and persist the result.
  * This is called fire-and-forget after an upload completes — it MUST NOT
  * throw (all errors are swallowed and recorded in the DB).
+ *
+ * storagePath may be:
+ *   - An Object Storage key (e.g. "reports/abc/file.pdf")
+ *   - A local public path (e.g. "/assets/reports/file.pdf")
+ *   - An external URL (e.g. "https://example.com/file.pdf")
  */
 export async function extractAndStore(
   sourceType: "report" | "client_report",
@@ -27,9 +69,9 @@ export async function extractAndStore(
       wordCount: null,
     });
 
-    const buffer = await downloadFile(storagePath);
+    const buffer = await fetchFileBuffer(storagePath);
     if (!buffer) {
-      throw new Error("File not found in object storage");
+      throw new Error("File not found or could not be fetched");
     }
 
     const ext = fileName.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
