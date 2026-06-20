@@ -7082,6 +7082,28 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   });
 
   // ── Research Assistant member status ──────────────────
+  // ── Member: AI-ready trend Data Manager docs (for Ask Innovatr context selection) ──
+  app.get("/api/member/data-manager/docs", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const companyId = req.user!.companyId ?? undefined;
+      const docs = await storage.listAiReadyDataManagerDocuments(companyId);
+      // Return safe fields only — no extracted text (too large)
+      const safe = docs.map(d => ({
+        id: d.id,
+        originalName: d.originalName,
+        docType: d.docType,
+        fileType: d.fileType,
+        aiSummary: d.aiSummary,
+        aiTags: d.aiTags,
+        aiIndustry: d.aiIndustry,
+        characterCount: d.characterCount,
+      }));
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       // companyId always comes from the auth middleware (handles view-as correctly).

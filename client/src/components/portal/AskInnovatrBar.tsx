@@ -179,6 +179,14 @@ const PILLS = [
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
 
+// Short description shown below active source pills
+const PILL_DESC: Record<PillKey, string> = {
+  trends:         "IRL, Insights & Launch trend reports",
+  studies:        "Your past Test24 study data",
+  client_reports: "Your commissioned client research",
+  deep:           "Broad market knowledge beyond your library",
+};
+
 // Deep Research is an add-on flag — sources are determined by trendsOn/studiesOn/clientReportsOn.
 // When only deepOn (no other source), default to "combined" so server has data to search.
 function deriveSource(t: boolean, s: boolean, cr: boolean): SourceKey {
@@ -315,10 +323,13 @@ export function AskInnovatrBar({
   const [showSuggest,            setShowSuggest]            = useState(false);
   const [showTrendList,          setShowTrendList]          = useState(false);
   const [showClientReportList,   setShowClientReportList]   = useState(false);
+  const [showDataManagerList,    setShowDataManagerList]    = useState(false);
   const [expandedReportId,       setExpandedReportId]       = useState<string | null>(null);
   const [expandedClientRepId,    setExpandedClientRepId]    = useState<string | null>(null);
+  const [expandedDmDocId,        setExpandedDmDocId]        = useState<string | null>(null);
   const [selectedTrendIds,       setSelectedTrendIds]       = useState<Set<string>>(new Set());
   const [selectedClientRepIds,   setSelectedClientRepIds]   = useState<Set<string>>(new Set());
+  const [selectedDmDocIds,       setSelectedDmDocIds]       = useState<Set<string>>(new Set());
   const [autoSelected,           setAutoSelected]           = useState(false);
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
@@ -387,6 +398,20 @@ export function AskInnovatrBar({
     },
     staleTime: 30_000,
   });
+
+  // AI-ready Data Manager trend docs available to this user
+  interface DmDoc { id: string; originalName: string; docType: string; fileType: string; aiSummary?: string | null; aiTags?: string[] | null; aiIndustry?: string | null }
+  const { data: dmDocs = [] } = useQuery<DmDoc[]>({
+    queryKey: ["/api/member/data-manager/docs", effectiveCompanyId],
+    queryFn: async () => {
+      const r = await fetch("/api/member/data-manager/docs", { credentials: "include" });
+      if (!r.ok) return [];
+      return r.json() as Promise<DmDoc[]>;
+    },
+    staleTime: 60_000,
+  });
+  // Only show trend-type DM docs in the member panel
+  const trendDmDocs = dmDocs.filter(d => d.docType === "trend");
 
   const { data: askThreads = [], refetch: refetchAskThreads } = useQuery<AskThread[]>({
     queryKey: ["/api/member/ask/threads", phase, effectiveCompanyId],
@@ -495,6 +520,9 @@ export function AskInnovatrBar({
           }),
           ...(selectedClientRepIds.size > 0 && {
             clientReportFilter: Array.from(selectedClientRepIds),
+          }),
+          ...(selectedDmDocIds.size > 0 && {
+            dataManagerDocIds: Array.from(selectedDmDocIds),
           }),
         }),
         signal: controller.signal,
@@ -632,8 +660,10 @@ export function AskInnovatrBar({
     setExpanded(false);
     setShowTrendList(false);
     setShowClientReportList(false);
+    setShowDataManagerList(false);
     setSelectedTrendIds(new Set());
     setSelectedClientRepIds(new Set());
+    setSelectedDmDocIds(new Set());
     setAutoSelected(false);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -661,7 +691,7 @@ export function AskInnovatrBar({
           style={{ background: accentColor + "06" }}
           data-testid={`${testIdPrefix}-trend-list-toggle`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
               Trends Library — {trendReports.length} report{trendReports.length !== 1 ? "s" : ""}
             </span>
@@ -672,6 +702,16 @@ export function AskInnovatrBar({
               >
                 {selCount} added
               </span>
+            )}
+            {trendReports.length > 0 && selCount < trendReports.length && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedTrendIds(new Set(trendReports.map(r => String(r.id)))); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: accentColor + "20", color: accentColor }}
+                data-testid={`${testIdPrefix}-trend-select-all`}
+              >
+                Select all
+              </button>
             )}
             {selCount > 0 && (
               <button
@@ -783,7 +823,7 @@ export function AskInnovatrBar({
           style={{ background: CORAL + "06" }}
           data-testid={`${testIdPrefix}-client-report-list-toggle`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: CORAL }}>
               Client Reports — {myReports.length} report{myReports.length !== 1 ? "s" : ""}
             </span>
@@ -791,6 +831,16 @@ export function AskInnovatrBar({
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: CORAL, color: "#fff" }}>
                 {selCount} added
               </span>
+            )}
+            {myReports.length > 0 && selCount < myReports.length && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedClientRepIds(new Set(myReports.map(r => r.id))); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: CORAL + "20", color: CORAL }}
+                data-testid={`${testIdPrefix}-client-report-select-all`}
+              >
+                Select all
+              </button>
             )}
             {selCount > 0 && (
               <button
@@ -859,6 +909,133 @@ export function AskInnovatrBar({
                         )}
                         {report.industry && (
                           <p className="text-[11px]" style={{ color: CORAL }}>Industry: {report.industry}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Data Manager knowledge base list ─────────────────────────────────────
+  function renderDataManagerList() {
+    const DM_COLOR = "#0E7C6A"; // teal — distinct from violet accent and coral
+    const selCount = selectedDmDocIds.size;
+    return (
+      <div style={{ borderTop: `1px solid ${N200}` }}>
+        <button
+          onClick={() => setShowDataManagerList(s => !s)}
+          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
+          style={{ background: DM_COLOR + "06" }}
+          data-testid={`${testIdPrefix}-dm-list-toggle`}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: DM_COLOR }}>
+              Knowledge Base — {trendDmDocs.length} doc{trendDmDocs.length !== 1 ? "s" : ""}
+            </span>
+            {selCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: DM_COLOR, color: "#fff" }}>
+                {selCount} added
+              </span>
+            )}
+            {trendDmDocs.length > 0 && selCount < trendDmDocs.length && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedDmDocIds(new Set(trendDmDocs.map(d => d.id))); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: DM_COLOR + "20", color: DM_COLOR }}
+                data-testid={`${testIdPrefix}-dm-select-all`}
+              >
+                Select all
+              </button>
+            )}
+            {selCount > 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedDmDocIds(new Set()); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: DM_COLOR + "20", color: DM_COLOR }}
+                data-testid={`${testIdPrefix}-dm-deselect-all`}
+              >
+                Deselect all
+              </button>
+            )}
+          </div>
+          {showDataManagerList
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: DM_COLOR }} />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: DM_COLOR }} />
+          }
+        </button>
+
+        {showDataManagerList && (
+          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
+            {trendDmDocs.length === 0 ? (
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No knowledge base documents available.</p>
+            ) : (
+              trendDmDocs.map(doc => {
+                const isOpen = expandedDmDocId === doc.id;
+                const isSel  = selectedDmDocIds.has(doc.id);
+                const name   = doc.originalName.replace(/\.[^.]+$/, "");
+                return (
+                  <div key={doc.id} style={{ borderBottom: `1px solid ${N200}` }}>
+                    <div
+                      className="flex items-center gap-2 px-4 py-2"
+                      style={{ background: isOpen ? DM_COLOR + "06" : isSel ? DM_COLOR + "04" : "transparent" }}
+                    >
+                      <button
+                        onClick={() => setExpandedDmDocId(isOpen ? null : doc.id)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        data-testid={`${testIdPrefix}-dm-doc-${doc.id}`}
+                      >
+                        <span
+                          className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                          style={{ background: DM_COLOR + "15", color: DM_COLOR }}
+                        >
+                          {doc.fileType ?? "doc"}
+                        </span>
+                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                          {name}
+                        </span>
+                        {isOpen
+                          ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        }
+                      </button>
+                      <button
+                        onClick={() => setSelectedDmDocIds(prev => {
+                          const next = new Set(prev);
+                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                          return next;
+                        })}
+                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
+                        style={isSel
+                          ? { background: DM_COLOR, color: "#fff" }
+                          : { background: DM_COLOR + "15", color: DM_COLOR, border: `1px solid ${DM_COLOR}40` }
+                        }
+                        data-testid={`${testIdPrefix}-dm-toggle-${doc.id}`}
+                      >
+                        {isSel ? "✓ Added" : "+ Add"}
+                      </button>
+                    </div>
+                    {isOpen && (
+                      <div className="px-4 py-2.5" style={{ background: DM_COLOR + "04", borderTop: `1px solid ${DM_COLOR}15` }}>
+                        {doc.aiSummary && (
+                          <p className="text-[11px] leading-relaxed mb-1" style={{ color: N500 }}>{doc.aiSummary}</p>
+                        )}
+                        {doc.aiIndustry && (
+                          <p className="text-[11px]" style={{ color: DM_COLOR }}>Industry: {doc.aiIndustry}</p>
+                        )}
+                        {doc.aiTags && doc.aiTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {doc.aiTags.slice(0, 5).map(tag => (
+                              <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: DM_COLOR + "12", color: DM_COLOR }}>
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
                     )}
@@ -1110,6 +1287,17 @@ export function AskInnovatrBar({
           })}
         </div>
 
+        {/* ── Active source descriptions ── */}
+        {PILLS.some(p => pillActive(p.key)) && (
+          <div className="px-4 py-1.5 flex flex-wrap gap-x-3 gap-y-0.5" style={{ borderBottom: `1px solid ${N200}` }}>
+            {PILLS.filter(p => pillActive(p.key)).map(p => (
+              <span key={p.key} className="text-[10px]" style={{ color: N400 }}>
+                <span className="font-semibold" style={{ color: N500 }}>{p.label}:</span> {PILL_DESC[p.key]}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* ── History panel ── */}
         {showHistory && askThreads.length > 0 && (
           <div style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
@@ -1284,6 +1472,9 @@ export function AskInnovatrBar({
 
         {/* ── Client reports list (below when Client Reports source is active) ── */}
         {clientReportsOn && myReports.length > 0 && renderClientReportList()}
+
+        {/* ── Knowledge Base (Data Manager trend docs) — visible when any source is on ── */}
+        {!noneSelected && trendDmDocs.length > 0 && renderDataManagerList()}
       </div>
     </TooltipProvider>
   );
