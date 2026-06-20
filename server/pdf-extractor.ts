@@ -4,13 +4,29 @@ import { downloadFile } from "./app-storage";
 import { extractPdfText, extractPptxText, getPdfPageCount, getPptxSlideCount } from "./ai-query-handler";
 import { storage } from "./storage";
 
+// Allowed prefix for local static-file extraction. Only /assets/ paths are
+// supported — this prevents arbitrary filesystem reads.
+const ALLOWED_LOCAL_PREFIX = "/assets/";
+
+// Candidate roots to search for local files. Vite serves from client/public
+// in development; a compiled production build may serve from a different root.
+// We try both and use whichever one contains the file.
+const LOCAL_STATIC_ROOTS = [
+  path.join(process.cwd(), "client", "public"),
+  path.join(process.cwd(), "public"),
+];
+
 /**
- * Fetch a file buffer from any of three sources:
- * - External URL (http:// / https://) — fetched over the network
- * - Local public path (/assets/..., /reports/..., etc.) — read from disk
- * - Object Storage key (everything else) — downloaded from Replit Object Storage
+ * Fetch a file buffer from any of three source types:
+ *  1. External URL (http:// / https://) — fetched over the network.
+ *  2. Local /assets/ path — read from the Vite static root on disk.
+ *  3. Object Storage key (everything else) — downloaded from Replit Object Storage.
+ *
+ * Security: local path access is restricted to /assets/ and validated against
+ * the allowed static roots to prevent path traversal.
  */
 async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
+  // ── External URL ──────────────────────────────────────────────────────────
   if (storagePath.startsWith("http://") || storagePath.startsWith("https://")) {
     try {
       const response = await fetch(storagePath, { signal: AbortSignal.timeout(30_000) });
@@ -25,18 +41,48 @@ async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
     }
   }
 
-  if (storagePath.startsWith("/")) {
-    try {
-      const localPath = path.join(process.cwd(), "public", storagePath);
-      return await fs.readFile(localPath);
-    } catch (err) {
-      console.warn(`[pdf-extractor] Local file read failed for ${storagePath}:`, err);
+  // ── Local /assets/ path ───────────────────────────────────────────────────
+  if (storagePath.startsWith(ALLOWED_LOCAL_PREFIX)) {
+    // Normalize to strip any traversal sequences (e.g. /../)
+    const normalized = path.normalize(storagePath);
+    if (!normalized.startsWith(ALLOWED_LOCAL_PREFIX)) {
+      console.warn(`[pdf-extractor] Rejected path traversal attempt: ${storagePath}`);
       return null;
     }
+
+    // Try each static root in order, return the first one that exists
+    for (const root of LOCAL_STATIC_ROOTS) {
+      const resolved = path.join(root, normalized);
+      // Containment check: resolved path must stay inside the static root
+      if (!resolved.startsWith(root + path.sep) && resolved !== root) {
+        continue;
+      }
+      try {
+        return await fs.readFile(resolved);
+      } catch {
+        // File not found in this root — try the next one
+      }
+    }
+
+    console.warn(`[pdf-extractor] Local file not found in any static root: ${storagePath}`);
+    return null;
   }
 
-  // Default: Object Storage key
+  // ── Object Storage key ────────────────────────────────────────────────────
   return downloadFile(storagePath);
+}
+
+/**
+ * Returns true when a pdfUrl can be extracted by this extractor — used by
+ * the API routes to decide whether to attempt extraction at all.
+ */
+export function isExtractablePath(pdfUrl: string): boolean {
+  return (
+    pdfUrl.startsWith("http://") ||
+    pdfUrl.startsWith("https://") ||
+    pdfUrl.startsWith(ALLOWED_LOCAL_PREFIX) ||
+    pdfUrl.startsWith("/api/files/")
+  );
 }
 
 /**
@@ -46,7 +92,7 @@ async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
  *
  * storagePath may be:
  *   - An Object Storage key (e.g. "reports/abc/file.pdf")
- *   - A local public path (e.g. "/assets/reports/file.pdf")
+ *   - A local /assets/ path (e.g. "/assets/reports/file.pdf")
  *   - An external URL (e.g. "https://example.com/file.pdf")
  */
 export async function extractAndStore(
