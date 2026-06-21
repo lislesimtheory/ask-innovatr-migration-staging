@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Send, Info, X, BookOpen, FlaskConical, Layers, FileText,
+  Send, Info, X, BookOpen, FlaskConical, Layers,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, Trash2, ArrowUpRight, Sparkles,
 } from "lucide-react";
@@ -21,8 +21,6 @@ const N500  = "#8A7260";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Phase = "explore" | "test" | "act";
-
-interface ClientReportSummary { id: string; title: string; description?: string; industry?: string }
 
 interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
 
@@ -85,25 +83,20 @@ function getCategoryUseCase(category: string | undefined): string {
 }
 
 // ── Suggested prompts per phase × source ─────────────────────────────────────
-type SourceKey = "trends" | "research" | "studies" | "client_reports" | "combined";
+type SourceKey = "trends" | "research" | "studies" | "combined";
 const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
   explore: {
-    trends:         [
+    trends:   [
       "What are the biggest signals in my category I should explore before testing?",
       "Which market trends are most relevant to my industry right now?",
       "What's the most underserved consumer need in the trends library?",
     ],
-    studies:        [
+    studies:  [
       "What gaps exist in my past study coverage?",
       "Which areas haven't I explored yet based on my portfolio?",
       "What patterns keep recurring across my existing studies?",
     ],
-    client_reports: [
-      "What key findings stand out across my client reports?",
-      "Which client report has the most actionable insights?",
-      "What themes keep appearing in my client research?",
-    ],
-    research:       [
+    research: [
       "What gaps exist in my past research coverage?",
       "Which areas haven't I explored yet based on my portfolio?",
       "What patterns keep recurring across my existing reports?",
@@ -115,22 +108,17 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
     ],
   },
   test: {
-    trends:         [
+    trends:   [
       "What benchmarks should I test my concept against?",
       "What has category research typically shown about consumer acceptance?",
       "What's a strong hypothesis worth putting to the test right now?",
     ],
-    studies:        [
+    studies:  [
       "How did my most recent study perform?",
       "Which concept scored highest across my study portfolio?",
       "What should my next Test24 brief focus on?",
     ],
-    client_reports: [
-      "What do my client reports reveal about concept performance?",
-      "Which findings from my client reports should guide my next test?",
-      "What consumer patterns in my reports should I validate?",
-    ],
-    research:       [
+    research: [
       "How did my most recent study perform?",
       "Which concept scored highest across my research portfolio?",
       "What should my next Test24 brief focus on?",
@@ -142,22 +130,17 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
     ],
   },
   act: {
-    trends:         [
+    trends:   [
       "Which market trends should I be acting on right now?",
       "What market moves would have the fastest time-to-value?",
       "Where is the biggest opportunity in the trends I haven't addressed?",
     ],
-    studies:        [
+    studies:  [
       "What do my study results say I should do next?",
       "What's the highest-priority action from my completed studies?",
       "Where is the biggest performance gap I need to close?",
     ],
-    client_reports: [
-      "What actions are recommended by my client reports?",
-      "Which client report insights should I prioritise this quarter?",
-      "What's the most urgent finding across my client reports?",
-    ],
-    research:       [
+    research: [
       "What do my research results say I should do next?",
       "What's the highest-priority action from my completed studies?",
       "Where is the biggest performance gap I need to close?",
@@ -172,30 +155,25 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
 
 // ── Source pills ──────────────────────────────────────────────────────────────
 const PILLS = [
-  { key: "trends"         as const, label: "Trend Library",   Icon: BookOpen     },
-  { key: "studies"        as const, label: "My Studies",      Icon: FlaskConical },
-  { key: "client_reports" as const, label: "Client Reports",  Icon: FileText     },
-  { key: "deep"           as const, label: "Deep Research",   Icon: Layers       },
+  { key: "trends"   as const, label: "Trend Library", Icon: BookOpen     },
+  { key: "studies"  as const, label: "My Studies",    Icon: FlaskConical },
+  { key: "deep"     as const, label: "Deep Research", Icon: Layers       },
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
 
 // Short description shown below active source pills
 const PILL_DESC: Record<PillKey, string> = {
-  trends:         "IRL, Insights & Launch trend reports",
-  studies:        "Your past Test24 study data",
-  client_reports: "Your commissioned client research",
-  deep:           "Broad market knowledge beyond your library",
+  trends:  "IRL, Insights & Launch trend reports",
+  studies: "Your past Test24 study data",
+  deep:    "Broad market knowledge beyond your library",
 };
 
-// Deep Research is an add-on flag — sources are determined by trendsOn/studiesOn/clientReportsOn.
+// Deep Research is an add-on flag — sources are determined by trendsOn/studiesOn.
 // When only deepOn (no other source), default to "combined" so server has data to search.
-function deriveSource(t: boolean, s: boolean, cr: boolean): SourceKey {
-  const hasPrivate = s || cr;
-  if (t && hasPrivate) return "combined";
-  if (s && cr)         return "research"; // both private types → combined private
-  if (s)               return "studies";
-  if (cr)              return "client_reports";
-  if (t)               return "trends";
+function deriveSource(t: boolean, s: boolean): SourceKey {
+  if (t && s) return "combined";
+  if (s)      return "studies";
+  if (t)      return "trends";
   return "combined"; // deep-only → search everything
 }
 
@@ -314,21 +292,17 @@ export function AskInnovatrBar({
   // ── Source toggle state (smart defaults per phase) ───────────────────────
   const [trendsOn,        setTrendsOn]        = useState(phase !== "test");
   const [studiesOn,       setStudiesOn]       = useState(phase !== "explore");
-  const [clientReportsOn, setClientReportsOn] = useState(phase !== "explore");
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
   const [, navigate] = useLocation();
 
-  const [showSuggest,            setShowSuggest]            = useState(false);
-  const [showTrendList,          setShowTrendList]          = useState(false);
-  const [showClientReportList,   setShowClientReportList]   = useState(false);
-  const [showDataManagerList,    setShowDataManagerList]    = useState(false);
-  const [expandedReportId,       setExpandedReportId]       = useState<string | null>(null);
-  const [expandedClientRepId,    setExpandedClientRepId]    = useState<string | null>(null);
-  const [expandedDmDocId,        setExpandedDmDocId]        = useState<string | null>(null);
-  const [selectedTrendIds,       setSelectedTrendIds]       = useState<Set<string>>(new Set());
-  const [selectedClientRepIds,   setSelectedClientRepIds]   = useState<Set<string>>(new Set());
+  const [showSuggest,         setShowSuggest]         = useState(false);
+  const [showTrendList,       setShowTrendList]       = useState(false);
+  const [showDataManagerList, setShowDataManagerList] = useState(false);
+  const [expandedReportId,    setExpandedReportId]    = useState<string | null>(null);
+  const [expandedDmDocId,     setExpandedDmDocId]     = useState<string | null>(null);
+  const [selectedTrendIds,    setSelectedTrendIds]    = useState<Set<string>>(new Set());
   const [selectedDmDocIds,       setSelectedDmDocIds]       = useState<Set<string>>(new Set());
   const [autoSelected,           setAutoSelected]           = useState(false);
   const [input,              setInput]              = useState("");
@@ -376,17 +350,6 @@ export function AskInnovatrBar({
       return r.json() as Promise<{ id: string }[]>;
     },
     staleTime: 60_000,
-  });
-
-  // staleTime: 0 — always reflect the latest count, especially in view-as mode
-  const { data: myReports = [] } = useQuery<ClientReportSummary[]>({
-    queryKey: ["/api/member/client-reports", effectiveCompanyId],
-    queryFn: async () => {
-      const r = await fetch("/api/member/client-reports", { credentials: "include" });
-      if (!r.ok) return [];
-      return r.json() as Promise<ClientReportSummary[]>;
-    },
-    staleTime: 0,
   });
 
   const { data: company } = useQuery<{ industry?: string; name?: string }>({
@@ -445,8 +408,8 @@ export function AskInnovatrBar({
   }, [trendReports, company, autoSelected]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const sources      = deriveSource(trendsOn, studiesOn, clientReportsOn);
-  const noneSelected = !trendsOn && !studiesOn && !clientReportsOn && !deepOn;
+  const sources      = deriveSource(trendsOn, studiesOn);
+  const noneSelected = !trendsOn && !studiesOn && !deepOn;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -469,10 +432,9 @@ export function AskInnovatrBar({
 
   // ── Pill toggle — Deep Research is fully independent ──────────────────────
   const togglePill = (key: PillKey) => {
-    if (key === "trends")         setTrendsOn(p => !p);
-    if (key === "studies")        setStudiesOn(p => !p);
-    if (key === "client_reports") setClientReportsOn(p => !p);
-    if (key === "deep")           setDeepOn(p => !p);
+    if (key === "trends")  setTrendsOn(p => !p);
+    if (key === "studies") setStudiesOn(p => !p);
+    if (key === "deep")    setDeepOn(p => !p);
   };
 
   // ── Send ──────────────────────────────────────────────────────────────────
@@ -483,7 +445,6 @@ export function AskInnovatrBar({
     setInput("");
     setShowSuggest(false);
     setShowTrendList(false);
-    setShowClientReportList(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     setExpanded(true);
 
@@ -517,9 +478,6 @@ export function AskInnovatrBar({
             reportFilter: Array.from(selectedTrendIds)
               .map(id => trendReports.find(r => String(r.id) === id)?.title)
               .filter(Boolean) as string[],
-          }),
-          ...(selectedClientRepIds.size > 0 && {
-            clientReportFilter: Array.from(selectedClientRepIds),
           }),
           ...(selectedDmDocIds.size > 0 && {
             dataManagerDocIds: Array.from(selectedDmDocIds),
@@ -659,10 +617,8 @@ export function AskInnovatrBar({
     setMessages([]);
     setExpanded(false);
     setShowTrendList(false);
-    setShowClientReportList(false);
     setShowDataManagerList(false);
     setSelectedTrendIds(new Set());
-    setSelectedClientRepIds(new Set());
     setSelectedDmDocIds(new Set());
     setAutoSelected(false);
     setInput("");
@@ -671,13 +627,12 @@ export function AskInnovatrBar({
 
   // ── Count badges ──────────────────────────────────────────────────────────
   const pillCount = (key: PillKey): string | null => {
-    if (key === "trends")         return trendReports.length > 0 ? String(trendReports.length) : null;
-    if (key === "studies")        return String(myStudies.length);
-    if (key === "client_reports") return String(myReports.length);
+    if (key === "trends")  return trendReports.length > 0 ? String(trendReports.length) : null;
+    if (key === "studies") return String(myStudies.length);
     return null;
   };
   const pillActive = (key: PillKey) =>
-    key === "trends" ? trendsOn : key === "studies" ? studiesOn : key === "client_reports" ? clientReportsOn : deepOn;
+    key === "trends" ? trendsOn : key === "studies" ? studiesOn : deepOn;
 
   // ── Trend reports list ────────────────────────────────────────────────────
   function renderTrendList() {
@@ -800,116 +755,6 @@ export function AskInnovatrBar({
                         <p className="text-[11px] leading-relaxed italic" style={{ color: accentColor }}>
                           {getCategoryUseCase(report.category)}
                         </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ── Client reports list ───────────────────────────────────────────────────
-  function renderClientReportList() {
-    const selCount = selectedClientRepIds.size;
-    return (
-      <div style={{ borderTop: `1px solid ${N200}` }}>
-        <button
-          onClick={() => setShowClientReportList(s => !s)}
-          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
-          style={{ background: CORAL + "06" }}
-          data-testid={`${testIdPrefix}-client-report-list-toggle`}
-        >
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: CORAL }}>
-              Client Reports — {myReports.length} report{myReports.length !== 1 ? "s" : ""}
-            </span>
-            {selCount > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: CORAL, color: "#fff" }}>
-                {selCount} added
-              </span>
-            )}
-            {myReports.length > 0 && selCount < myReports.length && (
-              <button
-                onClick={(e) => { e.stopPropagation(); setSelectedClientRepIds(new Set(myReports.map(r => r.id))); }}
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
-                style={{ background: CORAL + "20", color: CORAL }}
-                data-testid={`${testIdPrefix}-client-report-select-all`}
-              >
-                Select all
-              </button>
-            )}
-            {selCount > 0 && (
-              <button
-                onClick={(e) => { e.stopPropagation(); setSelectedClientRepIds(new Set()); }}
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
-                style={{ background: CORAL + "20", color: CORAL }}
-                data-testid={`${testIdPrefix}-client-report-deselect-all`}
-              >
-                Deselect all
-              </button>
-            )}
-          </div>
-          {showClientReportList
-            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
-            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: CORAL }} />
-          }
-        </button>
-
-        {showClientReportList && (
-          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
-            {myReports.length === 0 ? (
-              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No client reports available.</p>
-            ) : (
-              myReports.map(report => {
-                const rid = report.id;
-                const isOpen = expandedClientRepId === rid;
-                const isSel = selectedClientRepIds.has(rid);
-                return (
-                  <div key={rid} style={{ borderBottom: `1px solid ${N200}` }}>
-                    <div
-                      className="flex items-center gap-2 px-4 py-2"
-                      style={{ background: isOpen ? CORAL + "06" : isSel ? CORAL + "04" : "transparent" }}
-                    >
-                      <button
-                        onClick={() => setExpandedClientRepId(isOpen ? null : rid)}
-                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                      >
-                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
-                          {report.title}
-                        </span>
-                        {isOpen
-                          ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
-                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
-                        }
-                      </button>
-                      <button
-                        onClick={() => setSelectedClientRepIds(prev => {
-                          const next = new Set(prev);
-                          if (next.has(rid)) next.delete(rid); else next.add(rid);
-                          return next;
-                        })}
-                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
-                        style={isSel
-                          ? { background: CORAL, color: "#fff" }
-                          : { background: CORAL + "15", color: CORAL, border: `1px solid ${CORAL}40` }
-                        }
-                        data-testid={`${testIdPrefix}-client-report-toggle-${rid}`}
-                      >
-                        {isSel ? "✓ Added" : "+ Add"}
-                      </button>
-                    </div>
-                    {isOpen && (
-                      <div className="px-4 py-2.5" style={{ background: CORAL + "04", borderTop: `1px solid ${CORAL}15` }}>
-                        {report.description && (
-                          <p className="text-[11px] leading-relaxed mb-1" style={{ color: N500 }}>{report.description}</p>
-                        )}
-                        {report.industry && (
-                          <p className="text-[11px]" style={{ color: CORAL }}>Industry: {report.industry}</p>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1474,9 +1319,6 @@ export function AskInnovatrBar({
 
         {/* ── Trend reports list (below input when Trends Library is active) ── */}
         {trendsOn && trendReports.length > 0 && renderTrendList()}
-
-        {/* ── Client reports list (below when Client Reports source is active) ── */}
-        {clientReportsOn && myReports.length > 0 && renderClientReportList()}
 
         {/* ── Knowledge Base (Data Manager docs) — visible whenever AI-ready docs exist ── */}
         {trendDmDocs.length > 0 && renderDataManagerList()}

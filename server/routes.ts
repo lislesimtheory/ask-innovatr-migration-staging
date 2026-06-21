@@ -6498,9 +6498,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     query:        z.string().min(1).max(3000),
     sources:      z.enum(["trends", "research", "studies", "client_reports", "combined"]).default("combined"),
     reportFilter: z.array(z.string()).optional(),
-    // clientReportFilter: optional list of client report IDs to limit which
-    // company reports are included in the LLM context. Empty = all included.
-    clientReportFilter: z.array(z.string()).optional(),
     // dataManagerDocIds: optional explicit list of Data Manager document IDs to include as context.
     // Used by the Admin Data Manager test chat. Only honoured for authenticated admins.
     dataManagerDocIds: z.array(z.string()).optional(),
@@ -6519,7 +6516,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, clientReportFilter, dataManagerDocIds, history, phase, deepResearch } = parsed.data;
+      const { query, sources, reportFilter, dataManagerDocIds, history, phase, deepResearch } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6625,96 +6622,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
-      const clientDataPromise: Promise<{ clientReportContext: ClientReportContext[]; csvDataContext: CsvDataSummary[] }> =
-        (companyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
-          ? (async () => {
-              try {
-                // DB queries in parallel
-                const [allCompanyReports, allDataFiles] = await Promise.all([
-                  storage.getClientReportsByCompanyId(companyId),
-                  storage.getDataFilesByCompanyId(companyId),
-                ]);
-
-                // Apply optional client report ID filter from the UI selector
-                const companyReports = (clientReportFilter && clientReportFilter.length > 0)
-                  ? allCompanyReports.filter((cr: ClientReport) => clientReportFilter.includes(cr.id))
-                  : allCompanyReports;
-
-                // Only keep data files belonging to the filtered set of reports
-                const selectedReportIds = new Set(companyReports.map((cr: ClientReport) => cr.id));
-                const dataFiles = allDataFiles.filter((df: ClientReportDataFile) => selectedReportIds.has(df.clientReportId));
-
-                const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
-                  title: cr.title,
-                  description: cr.description ?? undefined,
-                  studyType: cr.studyType ?? undefined,
-                  industry: cr.industry ?? undefined,
-                  verbatim1: cr.verbatim1 ?? undefined,
-                  verbatim2: cr.verbatim2 ?? undefined,
-                  topIdeaLabel: cr.topIdeaLabel ?? undefined,
-                  topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
-                  topIdeaInterest: cr.topIdeaInterest ?? undefined,
-                }));
-
-                const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
-
-                // Attached data files: prefer stored extractedText over re-fetching from storage
-                const [assetResults, mainPdfResults] = await Promise.all([
-                  Promise.all(
-                    dataFiles.slice(0, 6).map(async (df: ClientReportDataFile) => {
-                      const rtitle = reportIdToTitle.get(df.clientReportId) ?? "Client Report";
-                      if ((df as any).extractedText) {
-                        // Use stored text — no storage round-trip needed
-                        return {
-                          filename: df.filename,
-                          reportTitle: rtitle,
-                          rowCount: 0,
-                          columns: [],
-                          numericStats: {},
-                          categoricalStats: {},
-                          extractedText: (df as any).extractedText as string,
-                        } as CsvDataSummary;
-                      }
-                      return fetchAndSummarizeAsset(df.fileUrl, df.filename, rtitle).catch(() => null);
-                    })
-                  ),
-                  Promise.all(
-                    companyReports
-                      .filter((cr: ClientReport) => !!cr.pdfUrl)
-                      .slice(0, 6)
-                      .map(async (cr: ClientReport) => {
-                        // Use DB extract cache when available — avoids re-downloading on every query
-                        const cached = await storage.getReportExtract("client_report", cr.id).catch(() => null);
-                        if (cached?.status === "extracted" && cached.extractedText) {
-                          const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
-                          return {
-                            filename,
-                            reportTitle: cr.title,
-                            rowCount: 0,
-                            columns: [],
-                            numericStats: {},
-                            categoricalStats: {},
-                            extractedText: cached.extractedText,
-                          } as CsvDataSummary;
-                        }
-                        const filename = cr.pdfUrl!.split("/").pop() ?? `${cr.title}.pdf`;
-                        return fetchAndSummarizeAsset(cr.pdfUrl!, filename, cr.title).catch(() => null);
-                      })
-                  ),
-                ]);
-
-                const allAssets = [
-                  ...assetResults.filter((s): s is CsvDataSummary => s !== null),
-                  ...mainPdfResults.filter((s): s is CsvDataSummary => s !== null),
-                ];
-                const csvDataContext = capAggregateExtractedText(allAssets);
-                return { clientReportContext, csvDataContext };
-              } catch {
-                return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };
-              }
-            })()
-          : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
-
       // Fetch AI-ready Data Manager documents as additional context.
       // Security: only inject for authenticated users (req.user set).
       // - If the caller provides explicit dataManagerDocIds:
@@ -6724,7 +6631,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const isAuthenticated = !!req.user;
       const isAdmin = isAdminUser(req.user?.email);
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
-        (isAuthenticated && (sources === "trends" || sources === "combined" || sources === "client_reports" || sources === "research"))
+        (isAuthenticated && (sources === "trends" || sources === "combined" || sources === "research"))
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 let docs: any[];
@@ -6762,13 +6669,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext }, libraryExtractContext, dataManagerContext] = await Promise.all([
+      const [trendResults, libraryExtractContext, dataManagerContext] = await Promise.all([
         pdfSearchPromise,
-        clientDataPromise,
         libraryExtractPromise,
         dataManagerDocsPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...clientCsvContext, ...libraryExtractContext, ...dataManagerContext]);
+      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -6776,7 +6682,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ? trendResults.filter(r => reportFilter.some(f => (r.title ?? "").toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes((r.title ?? "").toLowerCase())))
         : trendResults;
 
-      const hasClientData = clientReportContext.length > 0 || csvDataContext.length > 0;
+      const hasClientData = csvDataContext.length > 0;
 
       let finalSummary: string;
       let llmRecommendations: Array<string | { action: string; cta?: string; ctaType?: string }> = [];
@@ -6810,7 +6716,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           companyName: company?.name,
           companyIndustry: company?.industry,
           studies,
-          clientReportContext,
+          clientReportContext: [],
           csvDataContext,
           trendResults: filteredTrendResults,
           conversationHistory: (history ?? []).map(m => ({ role: m.role === "ai" ? "assistant" : "user" as const, content: m.content })),
@@ -6875,20 +6781,20 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           sendEvent({ type: "token", text: chunk });
           await new Promise(r => setImmediate(r));
         }
-        finalSummary = buildSummary(query, filteredTrendResults, studies, sources, clientReportContext, csvDataContext);
+        finalSummary = buildSummary(query, filteredTrendResults, studies, sources, [], csvDataContext);
       }
 
       const findings = extractKeyPointsFromProse(finalSummary);
-      const templateRecs = buildRecommendations(query, filteredTrendResults, studies, clientReportContext, csvDataContext);
+      const templateRecs = buildRecommendations(query, filteredTrendResults, studies, [], csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
-      const rawCitations = buildCitations(csvDataContext, clientReportContext, filteredTrendResults, studies);
+      const rawCitations = buildCitations(csvDataContext, [], filteredTrendResults, studies);
       const citations = rawCitations.map((c: any) => ({
         label: c.title ?? c.label ?? "Source",
         type: c.series ?? c.type ?? "",
         url: c.url || undefined,
         excerpt: c.excerpt || undefined,
       }));
-      const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
+      const reportsAnalysed = trendResults.length + studies.length + csvDataContext.length;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
 
       sendEvent({
