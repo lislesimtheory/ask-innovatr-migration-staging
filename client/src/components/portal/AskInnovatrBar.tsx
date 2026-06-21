@@ -20,7 +20,7 @@ const N400  = "#A89078";
 const N500  = "#8A7260";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type Phase = "explore" | "test" | "act";
+type Phase = "explore" | "test" | "act" | "dashboard";
 
 interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
 
@@ -64,9 +64,10 @@ interface ChatMessage {
 
 // ── Phase config ──────────────────────────────────────────────────────────────
 const NEXT_STEPS_LABEL: Record<Phase, string> = {
-  explore: "Suggested Tests",
-  test:    "What to Watch",
-  act:     "Next Steps",
+  explore:   "Suggested Tests",
+  test:      "What to Watch",
+  act:       "Next Steps",
+  dashboard: "Key Actions",
 };
 
 // ── Category use-case descriptions ────────────────────────────────────────────
@@ -149,6 +150,28 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
       "Based on all my data, what's the clearest action to take?",
       "Where is the gap between market trends and my current position?",
       "What should I do in the next 30 days based on everything I know?",
+    ],
+  },
+  dashboard: {
+    trends: [
+      "What are the most important market signals I should be aware of right now?",
+      "Which category trends are most relevant to my industry?",
+      "What consumer shifts should be on my radar this month?",
+    ],
+    studies: [
+      "What's the status of my current research projects?",
+      "What have my most recent studies revealed?",
+      "Which of my research areas needs the most attention?",
+    ],
+    research: [
+      "What's the status of my current research projects?",
+      "What have my most recent reports revealed?",
+      "Which of my research areas needs the most attention?",
+    ],
+    combined: [
+      "What's the most important thing I should focus on today?",
+      "Where is my biggest opportunity based on trends and my research?",
+      "What are the key insights across all my data?",
     ],
   },
 };
@@ -328,12 +351,12 @@ export function AskInnovatrBar({
 }: Props) {
   // ── Source toggle state (smart defaults per phase) ───────────────────────
   const [trendsOn,        setTrendsOn]        = useState(phase !== "test");
-  const [studiesOn,       setStudiesOn]       = useState(phase !== "explore");
+  const [studiesOn,       setStudiesOn]       = useState(phase !== "explore" && phase !== "dashboard");
   const [reportsOn,       setReportsOn]       = useState(true);
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
 
   const [showSuggest,         setShowSuggest]         = useState(false);
   const [showTrendList,       setShowTrendList]       = useState(false);
@@ -452,13 +475,14 @@ export function AskInnovatrBar({
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
   const prompts      = SUGGESTED[phase][sources];
-  const defaultInfo  = `Ask Innovatr is phase-aware. In ${phase.charAt(0).toUpperCase() + phase.slice(1)} it focuses on ${
-    phase === "explore" ? "discovery — what to test" :
-    phase === "test"    ? "interpretation — what your results mean" :
+  const defaultInfo  = `Ask Innovatr is phase-aware. In ${phase === "dashboard" ? "Dashboard" : phase.charAt(0).toUpperCase() + phase.slice(1)} it focuses on ${
+    phase === "explore"   ? "discovery — what to test" :
+    phase === "test"      ? "interpretation — what your results mean" :
+    phase === "dashboard" ? "overview — what matters most right now" :
     "action — what to do next"
   }. Toggle sources above to control which library is searched. Deep Research adds general market knowledge on top of any selected sources.`;
 
-  // ── URL param thread resumption (run once on mount) ──────────────────────
+  // ── URL param thread resumption — reactive to location changes ───────────
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const threadParam = params.get("thread");
@@ -483,7 +507,7 @@ export function AskInnovatrBar({
         }
       } catch { /* non-fatal */ }
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location]); // re-run when route changes so ?thread= is caught after navigating
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
   useEffect(() => { return () => { abortRef.current?.abort(); }; }, []);
@@ -1238,24 +1262,9 @@ export function AskInnovatrBar({
                   return (
                     <button
                       key={thread.id}
-                      onClick={async () => {
-                        try {
-                          const r = await fetch(`/api/member/ask/threads/${thread.id}/messages`, { credentials: "include" });
-                          if (r.ok) {
-                            const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
-                            const restored: ChatMessage[] = dbMsgs
-                              .filter(m => m.role === "user" || m.role === "ai")
-                              .map(m => {
-                                let meta: ChatMessage["meta"];
-                                if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
-                                return { role: m.role as "user" | "ai", content: m.content, meta };
-                              });
-                            setMessages(restored);
-                            setActiveThreadId(thread.id);
-                            setExpanded(true);
-                          }
-                        } catch { /* non-fatal */ }
+                      onClick={() => {
                         setShowHistory(false);
+                        navigate(`${getAreaPath(thread.sources)}?thread=${thread.id}`);
                       }}
                       className="text-left px-2.5 py-2 rounded-lg text-[11px] hover:opacity-80 transition-opacity flex flex-col gap-1"
                       style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}

@@ -434,7 +434,7 @@ export default function Dashboard() {
 
           {/* ── Ask Innovatr ── */}
           <AskInnovatrBar
-            phase="explore"
+            phase="dashboard"
             placeholder="Ask anything about your market, research, or next steps…"
             infoText="Ask Innovatr searches your trends library and research reports to give you context-aware insights across all three phases of the innovation cycle."
           />
