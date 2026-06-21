@@ -1093,6 +1093,7 @@ export const raThreads = pgTable("ra_threads", {
   companyId: varchar("company_id"),
   sources: varchar("sources", { length: 20 }).notNull().default("combined"),
   title: text("title"),
+  archived: boolean("archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

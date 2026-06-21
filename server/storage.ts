@@ -323,7 +323,9 @@ export interface IStorage {
   getRaThreadsByUser(userId: string, companyId: string | null): Promise<RaThread[]>;
   getRaThreadsForMember(userId: string, companyId: string | null): Promise<(RaThread & { userEmail?: string | null })[]>;
   getRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]>;
+  getArchivedRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]>;
   updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void>;
+  archiveRaThread(id: string): Promise<void>;
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
   getRaMessagesByThread(threadId: string): Promise<RaMessage[]>;
@@ -2487,25 +2489,26 @@ export class DatabaseStorage implements IStorage {
 
   async getRaThreadsForMember(userId: string, companyId: string | null): Promise<(RaThread & { userEmail?: string | null })[]> {
     if (companyId !== null) {
-      // Company-scoped: return ALL threads for this company with creator email
+      // Company-scoped: return non-archived threads for this company with creator email
       return db.select({
         id: raThreads.id,
         userId: raThreads.userId,
         companyId: raThreads.companyId,
         title: raThreads.title,
         sources: raThreads.sources,
+        archived: raThreads.archived,
         createdAt: raThreads.createdAt,
         updatedAt: raThreads.updatedAt,
         userEmail: users.email,
       })
         .from(raThreads)
         .leftJoin(users, eq(raThreads.userId, users.id))
-        .where(eq(raThreads.companyId, companyId))
+        .where(and(eq(raThreads.companyId, companyId), eq(raThreads.archived, false)))
         .orderBy(desc(raThreads.updatedAt));
     }
-    // No company: return only this user's own threads
+    // No company: return only this user's own non-archived threads
     return db.select().from(raThreads)
-      .where(and(eq(raThreads.userId, userId), isNull(raThreads.companyId)))
+      .where(and(eq(raThreads.userId, userId), isNull(raThreads.companyId), eq(raThreads.archived, false)))
       .orderBy(desc(raThreads.updatedAt));
   }
 
@@ -2516,19 +2519,43 @@ export class DatabaseStorage implements IStorage {
       companyId: raThreads.companyId,
       title: raThreads.title,
       sources: raThreads.sources,
+      archived: raThreads.archived,
       createdAt: raThreads.createdAt,
       updatedAt: raThreads.updatedAt,
       userName: users.name,
     })
       .from(raThreads)
       .leftJoin(users, eq(raThreads.userId, users.id))
-      .where(eq(raThreads.companyId, companyId))
+      .where(and(eq(raThreads.companyId, companyId), eq(raThreads.archived, false)))
       .orderBy(desc(raThreads.updatedAt))
       .limit(100);
   }
 
+  async getArchivedRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]> {
+    return db.select({
+      id: raThreads.id,
+      userId: raThreads.userId,
+      companyId: raThreads.companyId,
+      title: raThreads.title,
+      sources: raThreads.sources,
+      archived: raThreads.archived,
+      createdAt: raThreads.createdAt,
+      updatedAt: raThreads.updatedAt,
+      userName: users.name,
+    })
+      .from(raThreads)
+      .leftJoin(users, eq(raThreads.userId, users.id))
+      .where(and(eq(raThreads.companyId, companyId), eq(raThreads.archived, true)))
+      .orderBy(desc(raThreads.updatedAt))
+      .limit(200);
+  }
+
   async updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void> {
     await db.update(raThreads).set({ ...updates, updatedAt: new Date() }).where(eq(raThreads.id, id));
+  }
+
+  async archiveRaThread(id: string): Promise<void> {
+    await db.update(raThreads).set({ archived: true, updatedAt: new Date() }).where(eq(raThreads.id, id));
   }
 
   async deleteRaThread(id: string): Promise<void> {

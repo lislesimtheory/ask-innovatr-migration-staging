@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import {
   Send, Info, X, BookOpen, FlaskConical, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
-  Clock, ArrowUpRight, Sparkles, ExternalLink,
+  Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1270,7 +1270,7 @@ export function AskInnovatrBar({
           <div style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
             <div className="px-4 pt-3 pb-2">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>Recent Conversations</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>My Conversations</span>
                 <button
                   onClick={() => navigate("/portal/conversations")}
                   className="flex items-center gap-1 text-[10px] transition-opacity hover:opacity-70"
@@ -1285,34 +1285,56 @@ export function AskInnovatrBar({
                   const areaColors = getAreaColors(thread.sources);
                   const areaLabel  = getAreaLabel(thread.sources);
                   return (
-                    <button
+                    <div
                       key={thread.id}
-                      onClick={() => {
-                        setShowHistory(false);
-                        navigate(`${getAreaPath(thread.sources)}?thread=${thread.id}`);
-                      }}
-                      className="text-left px-2.5 py-2 rounded-lg text-[11px] hover:opacity-80 transition-opacity flex flex-col gap-1"
-                      style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
+                      className="flex items-center gap-1 rounded-lg"
+                      style={{ background: "#fff", border: `1px solid ${N200}` }}
                       data-testid={`${testIdPrefix}-history-item-${thread.id}`}
                     >
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide flex-shrink-0"
-                          style={{ background: areaColors.bg, color: areaColors.text }}
-                        >
-                          {areaLabel}
+                      <button
+                        onClick={() => {
+                          setShowHistory(false);
+                          navigate(`${getAreaPath(thread.sources)}?thread=${thread.id}`);
+                        }}
+                        className="flex-1 min-w-0 text-left px-2.5 py-2 text-[11px] flex flex-col gap-1"
+                      >
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide flex-shrink-0"
+                            style={{ background: areaColors.bg, color: areaColors.text }}
+                          >
+                            {areaLabel}
+                          </span>
+                          {thread.userName && (
+                            <span className="text-[10px] flex-shrink-0" style={{ color: N500 }}>{thread.userName}</span>
+                          )}
+                          <span className="text-[10px] ml-auto flex-shrink-0" style={{ color: N400 }}>
+                            {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
+                          </span>
+                        </div>
+                        <span className="leading-snug line-clamp-1 text-[11px]" style={{ color: VDK }}>
+                          {thread.title ?? "Conversation"}
                         </span>
-                        {thread.userName && (
-                          <span className="text-[10px] flex-shrink-0" style={{ color: N500 }}>{thread.userName}</span>
-                        )}
-                        <span className="text-[10px] ml-auto flex-shrink-0" style={{ color: N400 }}>
-                          {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
-                        </span>
-                      </div>
-                      <span className="leading-snug line-clamp-1 text-[11px]" style={{ color: VDK }}>
-                        {thread.title ?? "Conversation"}
-                      </span>
-                    </button>
+                      </button>
+                      <button
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          try {
+                            await fetch(`/api/member/ask/threads/${thread.id}/archive`, {
+                              method: "PATCH",
+                              credentials: "include",
+                            });
+                            refetchAskThreads();
+                          } catch { /* non-fatal */ }
+                        }}
+                        className="flex-shrink-0 flex items-center justify-center w-6 h-6 mr-1.5 rounded transition-opacity hover:opacity-70"
+                        style={{ color: "#C0392B", background: "#C0392B12" }}
+                        aria-label="Archive conversation"
+                        data-testid={`${testIdPrefix}-history-delete-${thread.id}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   );
                 })}
               </div>

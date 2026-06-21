@@ -236,12 +236,12 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isConversations}
-                  tooltip="Conversations"
+                  tooltip="My Conversations"
                   onClick={() => setLocation("/portal/conversations")}
                   data-testid="menu-item-conversations"
                 >
                   <History />
-                  <span>Conversations</span>
+                  <span>My Conversations</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

@@ -57,22 +57,22 @@ export default function ConversationsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (threadId: string) => {
-      const r = await fetch(`/api/member/ask/threads/${threadId}`, {
-        method: "DELETE",
+      const r = await fetch(`/api/member/ask/threads/${threadId}/archive`, {
+        method: "PATCH",
         credentials: "include",
       });
       if (!r.ok) {
         const body = await r.json().catch(() => ({}));
-        throw new Error((body as any).error ?? "Failed to delete");
+        throw new Error((body as any).error ?? "Failed to archive");
       }
       return threadId;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/member/ask/threads/all"] });
-      toast({ title: "Conversation deleted" });
+      toast({ title: "Conversation removed" });
     },
     onError: (err: Error) => {
-      toast({ title: "Could not delete conversation", description: err.message, variant: "destructive" });
+      toast({ title: "Could not remove conversation", description: err.message, variant: "destructive" });
     },
   });
 
@@ -201,11 +201,11 @@ export default function ConversationsPage() {
       <AlertDialog open={confirmId !== null} onOpenChange={(open) => { if (!open) setConfirmId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+            <AlertDialogTitle>Remove this conversation?</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmThread?.title
-                ? <>"{confirmThread.title}" will be permanently deleted and cannot be recovered.</>
-                : "This conversation will be permanently deleted and cannot be recovered."
+                ? <>"{confirmThread.title}" will be removed from your view. Admins can still access it if needed.</>
+                : "This conversation will be removed from your view. Admins can still access it if needed."
               }
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -221,7 +221,7 @@ export default function ConversationsPage() {
               style={{ background: CORAL }}
               data-testid="conversation-delete-confirm"
             >
-              Delete
+              Remove
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

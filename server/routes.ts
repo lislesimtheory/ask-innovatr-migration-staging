@@ -6968,6 +6968,40 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
+  // Archive an Ask thread (soft-delete — any company member can archive; stored for admin review)
+  app.patch("/api/member/ask/threads/:threadId/archive", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const sessionUser = req.user!;
+      const companyId = sessionUser.companyId ?? null;
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      if (!thread) return res.status(404).json({ error: "Not found" });
+      const sameScope = companyId !== null
+        ? thread.companyId === companyId
+        : thread.userId === sessionUser.id && thread.companyId === null;
+      if (!sameScope) return res.status(404).json({ error: "Not found" });
+      await storage.archiveRaThread(threadId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Admin-only: list archived threads for a company
+  app.get("/api/member/ask/threads/archived", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const sessionUser = req.user!;
+      const adminUser = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
+      if (!adminUser) return res.status(403).json({ error: "Admins only" });
+      const companyId = (req.query.companyId as string) ?? sessionUser.companyId ?? null;
+      if (!companyId) return res.json([]);
+      const threads = await storage.getArchivedRaThreadsForCompany(companyId);
+      res.json(threads.filter(t => t.sources.startsWith("ask_")));
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Delete an Ask thread (admin can delete any company thread; member can only delete their own)
   app.delete("/api/member/ask/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
