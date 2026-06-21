@@ -634,7 +634,7 @@ export function AskInnovatrBar({
   const pillCount = (key: PillKey): string | null => {
     if (key === "trends")  return trendReports.length > 0 ? String(trendReports.length) : null;
     if (key === "studies") return String(myStudies.length);
-    if (key === "reports") return trendDmDocs.length > 0 ? String(trendDmDocs.length) : null;
+    if (key === "reports") return String(trendDmDocs.length);
     return null;
   };
   const pillActive = (key: PillKey) =>
