@@ -6631,7 +6631,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const isAuthenticated = !!req.user;
       const isAdmin = isAdminUser(req.user?.email);
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
-        (isAuthenticated && (sources === "trends" || sources === "combined" || sources === "research"))
+        isAuthenticated
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 let docs: any[];
