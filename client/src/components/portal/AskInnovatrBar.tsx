@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Send, Info, X, BookOpen, FlaskConical, Layers,
+  Send, Info, X, BookOpen, FlaskConical, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, Trash2, ArrowUpRight, Sparkles,
 } from "lucide-react";
@@ -157,6 +157,7 @@ const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
 const PILLS = [
   { key: "trends"   as const, label: "Trend Library", Icon: BookOpen     },
   { key: "studies"  as const, label: "My Studies",    Icon: FlaskConical },
+  { key: "reports"  as const, label: "My Reports",    Icon: BookMarked   },
   { key: "deep"     as const, label: "Deep Research", Icon: Layers       },
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
@@ -165,6 +166,7 @@ type PillKey = (typeof PILLS)[number]["key"];
 const PILL_DESC: Record<PillKey, string> = {
   trends:  "IRL, Insights & Launch trend reports",
   studies: "Your past Test24 study data",
+  reports: "Your proprietary knowledge base documents",
   deep:    "Broad market knowledge beyond your library",
 };
 
@@ -292,6 +294,7 @@ export function AskInnovatrBar({
   // ── Source toggle state (smart defaults per phase) ───────────────────────
   const [trendsOn,        setTrendsOn]        = useState(phase !== "test");
   const [studiesOn,       setStudiesOn]       = useState(phase !== "explore");
+  const [reportsOn,       setReportsOn]       = useState(true);
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
@@ -409,7 +412,7 @@ export function AskInnovatrBar({
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const sources      = deriveSource(trendsOn, studiesOn);
-  const noneSelected = !trendsOn && !studiesOn && !deepOn;
+  const noneSelected = !trendsOn && !studiesOn && !reportsOn && !deepOn;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -434,6 +437,7 @@ export function AskInnovatrBar({
   const togglePill = (key: PillKey) => {
     if (key === "trends")  setTrendsOn(p => !p);
     if (key === "studies") setStudiesOn(p => !p);
+    if (key === "reports") setReportsOn(p => !p);
     if (key === "deep")    setDeepOn(p => !p);
   };
 
@@ -474,12 +478,13 @@ export function AskInnovatrBar({
           history,
           phase,
           deepResearch: deepOn,
+          ...(!reportsOn && { skipKnowledgeBase: true }),
           ...(selectedTrendIds.size > 0 && {
             reportFilter: Array.from(selectedTrendIds)
               .map(id => trendReports.find(r => String(r.id) === id)?.title)
               .filter(Boolean) as string[],
           }),
-          ...(selectedDmDocIds.size > 0 && {
+          ...(reportsOn && selectedDmDocIds.size > 0 && {
             dataManagerDocIds: Array.from(selectedDmDocIds),
           }),
         }),
@@ -629,10 +634,11 @@ export function AskInnovatrBar({
   const pillCount = (key: PillKey): string | null => {
     if (key === "trends")  return trendReports.length > 0 ? String(trendReports.length) : null;
     if (key === "studies") return String(myStudies.length);
+    if (key === "reports") return trendDmDocs.length > 0 ? String(trendDmDocs.length) : null;
     return null;
   };
   const pillActive = (key: PillKey) =>
-    key === "trends" ? trendsOn : key === "studies" ? studiesOn : deepOn;
+    key === "trends" ? trendsOn : key === "studies" ? studiesOn : key === "reports" ? reportsOn : deepOn;
 
   // ── Trend reports list ────────────────────────────────────────────────────
   function renderTrendList() {
@@ -1320,8 +1326,8 @@ export function AskInnovatrBar({
         {/* ── Trend reports list (below input when Trends Library is active) ── */}
         {trendsOn && trendReports.length > 0 && renderTrendList()}
 
-        {/* ── Knowledge Base (Data Manager docs) — visible whenever AI-ready docs exist ── */}
-        {trendDmDocs.length > 0 && renderDataManagerList()}
+        {/* ── Knowledge Base (Data Manager docs) — visible when My Reports pill is on ── */}
+        {reportsOn && trendDmDocs.length > 0 && renderDataManagerList()}
       </div>
     </TooltipProvider>
   );

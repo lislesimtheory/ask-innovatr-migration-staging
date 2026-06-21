@@ -6507,6 +6507,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     })).max(10).optional(),
     phase: z.enum(["explore", "test", "act"]).optional(),
     deepResearch: z.boolean().optional(),
+    skipKnowledgeBase: z.boolean().optional(),
   });
 
   app.post("/api/ai/query", optionalAuth, async (req: AuthenticatedRequest, res) => {
@@ -6516,7 +6517,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, dataManagerDocIds, history, phase, deepResearch } = parsed.data;
+      const { query, sources, reportFilter, dataManagerDocIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6631,7 +6632,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const isAuthenticated = !!req.user;
       const isAdmin = isAdminUser(req.user?.email);
       const dataManagerDocsPromise: Promise<CsvDataSummary[]> =
-        isAuthenticated
+        (isAuthenticated && !skipKnowledgeBase)
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 let docs: any[];
