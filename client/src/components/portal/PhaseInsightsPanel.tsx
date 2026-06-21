@@ -20,9 +20,9 @@ interface PhaseInsight {
 }
 
 const CTA_ROUTES: Record<string, string> = {
-  launch_brief: "/portal/launch",
+  launch_brief: "/portal/test",
   book_consult: "/consult",
-  view_report:  "/portal/intelligence",
+  view_report:  "/portal/explore",
   contact:      "/contact",
 };
 

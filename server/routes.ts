@@ -4151,8 +4151,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             "Uploading a client report unlocks personalised signal analysis.",
           ],
           nextActions: [
-            { action: "Browse available trend reports in the Intelligence Library", cta: "View Reports", ctaType: "view_report" },
-            { action: "Launch a Test24 Brief to commission your first study", cta: "Launch Brief", ctaType: "launch_brief" },
+            { action: "Browse available trend reports in the Intelligence Library", cta: "View reports", ctaType: "view_report" },
+            { action: "Launch a Test24 Brief to commission your first study", cta: "Launch brief", ctaType: "launch_brief" },
             { action: "Upload an existing client research report to the portal", cta: "Contact Innovatr", ctaType: "contact" },
           ],
         },
@@ -4164,8 +4164,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             "Uploaded client reports unlock benchmarking and gap analysis.",
           ],
           nextActions: [
-            { action: "Launch a Test24 Brief to commission concept research", cta: "Launch Brief", ctaType: "launch_brief" },
-            { action: "Browse the Trends Library for category benchmarks", cta: "View Reports", ctaType: "view_report" },
+            { action: "Launch a Test24 Brief to commission concept research", cta: "Launch brief", ctaType: "launch_brief" },
+            { action: "Browse the Trends Library for category benchmarks", cta: "View reports", ctaType: "view_report" },
             { action: "Contact Innovatr to upload an existing study", cta: "Contact Innovatr", ctaType: "contact" },
           ],
         },
@@ -4178,8 +4178,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ],
           nextActions: [
             { action: "Upload a completed research report to unlock gap analysis", cta: "Contact Innovatr", ctaType: "contact" },
-            { action: "Launch a Test24 Brief to start building your evidence base", cta: "Launch Brief", ctaType: "launch_brief" },
-            { action: "Browse the Trends Library for category context", cta: "View Reports", ctaType: "view_report" },
+            { action: "Launch a Test24 Brief to start building your evidence base", cta: "Launch brief", ctaType: "launch_brief" },
+            { action: "Browse the Trends Library for category context", cta: "View reports", ctaType: "view_report" },
           ],
         },
       };
@@ -4250,11 +4250,11 @@ OUTPUT: Return ONLY a valid JSON object — no markdown, no code fences, no extr
   "headline": "One sentence — the single most important thing for this phase right now (max 20 words, direct, specific)",
   "insights": ["concrete finding or signal 1", "concrete finding or signal 2", "concrete finding or signal 3"],
   "nextActions": [
-    {"action": "specific action tied to evidence", "cta": "max 4 words", "ctaType": "launch_brief|book_consult|view_report|contact"}
+    {"action": "specific action tied to evidence", "cta": "max 4 words sentence case", "ctaType": "launch_brief|book_consult|view_report|contact"}
   ]
 }
 
-Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextActions must use: view_report, launch_brief, contact.`;
+Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextActions must use: view_report, launch_brief, contact. CTA text must be sentence case (e.g. "Launch brief", "View reports", "Book consult") — never title case.`;
 
       const OpenAI = (await import("openai")).default;
       const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });

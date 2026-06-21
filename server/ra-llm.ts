@@ -314,15 +314,19 @@ function buildUserMessage(opts: RaLlmOptions): string {
     const dataRich           = hasProprietaryData && hasTrendData;
 
     sections.push(`=== DEEP RESEARCH MODE ===
-You are operating in Deep Research mode. Your job is to produce a genuinely valuable, evidence-backed answer — not a generic summary.
+You are operating in Deep Research mode using extended reasoning. Take the time to think carefully before responding — this is not a quick-answer task. The user expects a thorough, multi-layered analysis.
+
+CORE MANDATE: Produce a deeply insightful, evidence-rich answer that draws on ALL available knowledge — the provided portal data, your training knowledge of global market dynamics, consumer psychology, category economics, competitive behaviour, and the latest publicly known industry patterns up to your knowledge cutoff.
 
 BEHAVIOUR RULES:
-1. Synthesise across ALL available sources: Innovatr Trends Library excerpts, client proprietary reports, and your own training knowledge of market dynamics, consumer behaviour, category benchmarks, and competitive landscape.
-2. Lead with specificity. Every key insight must cite a reason or evidence — never a vague claim. Use phrases like "the trends library shows…", "your [Report Name] found…", or "industry research consistently shows…".
-3. Cross-reference: where your training data contradicts or enriches the provided reports, say so explicitly.
-4. Next actions must be concrete and portal-navigable — include a ctaType for each action.
-5. ${!dataRich ? `IMPORTANT — INSUFFICIENT CONTEXT DETECTED: You have ${hasProprietaryData ? "some" : "NO"} proprietary company data and ${hasTrendData ? "some" : "NO"} trend library results. Before answering substantively, ask the user one focused clarifying question to unlock a better answer. Format it clearly at the START of your response as: "To give you the most useful answer, could you tell me: [SINGLE SPECIFIC QUESTION]?" Then continue with what you can determine from available sources, but be transparent about the limits of your analysis.` : "You have rich data across all sources — proceed with full synthesis without asking for more context."}
-6. Never fabricate statistics, brand names, or market figures. If you are drawing on general training knowledge, say "Based on broader market patterns…" rather than inventing specifics.`);
+1. REASON BEFORE WRITING: Work through the problem systematically. Consider multiple angles, competing hypotheses, and second-order implications before settling on your response structure.
+2. SYNTHESISE BROADLY: Combine Innovatr Trends Library excerpts, any client proprietary reports, your knowledge of global market dynamics, consumer behaviour, category benchmarks, competitive landscape, and publicly known industry data. Do not limit yourself to only the provided context.
+3. CITE YOUR SOURCES OF REASONING: Use phrases like "the trends library shows…", "your [Report Name] found…", "industry research consistently shows…", or "based on global patterns in [category]…" so the user understands what each insight is grounded in.
+4. CROSS-REFERENCE AND CHALLENGE: Where broader market knowledge contradicts, qualifies, or enriches the provided reports, say so explicitly. Surface tensions and nuances — they are often the most valuable insights.
+5. CONSIDER ALL ANGLES: Address the question from at least 2–3 different strategic lenses (e.g. consumer, competitive, operational, trend) before forming conclusions.
+6. ${!dataRich ? `IMPORTANT — LIMITED CONTEXT: You have ${hasProprietaryData ? "some" : "NO"} proprietary company data and ${hasTrendData ? "some" : "NO"} trend library results. Compensate by drawing more deeply on your market knowledge, but be explicit: "Based on broader market patterns in this category…". Do not ask a clarifying question — give the best possible answer with what you have.` : "You have rich data across all sources — proceed with full synthesis. Use your reasoning to extract non-obvious connections between the data points."}
+7. DEPTH OVER BREVITY: A Deep Research response should be substantively longer and more structured than a standard answer. Use clear sections or numbered points if the answer benefits from it.
+8. Never fabricate specific statistics, brand names, or market figures. If you are drawing on general training knowledge, be explicit about it.`);
   }
 
   if (opts.phase) {
@@ -347,9 +351,11 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
 }> {
   let { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
 
-  // Deep Research mode: use gpt-5.5 unless admin has pinned a specific model.
+  // Deep Research mode: use o4-mini (reasoning model) unless admin has pinned a specific model.
+  // o4-mini applies extended chain-of-thought reasoning before answering — better for
+  // multi-source synthesis, cross-referencing, and nuanced strategic analysis.
   if (opts.deepResearch && provider === "openai" && !opts.providerConfig?.model) {
-    model = "gpt-5.5";
+    model = "o4-mini";
   }
 
   const systemPrompt = buildSystemPrompt(opts);
