@@ -6498,6 +6498,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     query:        z.string().min(1).max(3000),
     sources:      z.enum(["trends", "research", "studies", "client_reports", "combined"]).default("combined"),
     reportFilter: z.array(z.string()).optional(),
+    skipTrends:   z.boolean().optional(),
     // dataManagerDocIds: optional explicit list of Data Manager document IDs to include as context.
     // Used by the Admin Data Manager test chat. Only honoured for authenticated admins.
     dataManagerDocIds: z.array(z.string()).optional(),
@@ -6517,7 +6518,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, dataManagerDocIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
+      const { query, sources, reportFilter, skipTrends, dataManagerDocIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6579,7 +6580,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const { searchPDFs } = await import("./pdf-library");
 
       const pdfSearchPromise: Promise<SearchResult[]> =
-        (sources === "trends" || sources === "combined")
+        (!skipTrends && (sources === "trends" || sources === "combined"))
           ? searchPDFs(query, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
           : Promise.resolve([] as SearchResult[]);
 
@@ -6588,7 +6589,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       //   - Authenticated members (companyId set): published + non-archived + any access level except companyOnly
       //   - Unauthenticated / public: published + non-archived + access level "public" only
       const libraryExtractPromise: Promise<CsvDataSummary[]> =
-        (sources === "trends" || sources === "combined")
+        (!skipTrends && (sources === "trends" || sources === "combined"))
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 const [allReports, allExtracts] = await Promise.all([

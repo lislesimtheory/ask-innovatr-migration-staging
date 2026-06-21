@@ -450,26 +450,12 @@ export function AskInnovatrBar({
     staleTime: 60_000,
   });
 
-  // ── Auto-select reports by company industry ───────────────────────────────
+  // ── Auto-select all reports on load ──────────────────────────────────────
   useEffect(() => {
     if (autoSelected || trendReports.length === 0) return;
     setAutoSelected(true);
-    const industry = (company?.industry ?? "").toLowerCase().trim();
-    if (!industry) {
-      // Select all when industry unknown
-      setSelectedTrendIds(new Set(trendReports.map(r => String(r.id))));
-      return;
-    }
-    // Match reports whose category, industry, or title contains the industry term
-    const matched = trendReports.filter(r => {
-      const cat   = (r.category ?? "").toLowerCase();
-      const title = (r.title    ?? "").toLowerCase();
-      return cat.includes(industry) || industry.includes(cat) || title.includes(industry);
-    });
-    // Fallback: select all if nothing matched
-    const toSelect = matched.length > 0 ? matched : trendReports;
-    setSelectedTrendIds(new Set(toSelect.map(r => String(r.id))));
-  }, [trendReports, company, autoSelected]);
+    setSelectedTrendIds(new Set(trendReports.map(r => String(r.id))));
+  }, [trendReports, autoSelected]);
 
   // ── Auto-select all Knowledge Base docs on load ───────────────────────────
   useEffect(() => {
@@ -590,8 +576,11 @@ export function AskInnovatrBar({
           history,
           phase,
           deepResearch: deepOn,
+          ...(!trendsOn && { skipTrends: true }),
           ...(!reportsOn && { skipKnowledgeBase: true }),
-          ...(selectedTrendIds.size > 0 && {
+          // Only send a reportFilter when Trends is ON and the user has
+          // deselected at least one report (otherwise let the server return all).
+          ...(trendsOn && selectedTrendIds.size > 0 && selectedTrendIds.size < trendReports.length && {
             reportFilter: Array.from(selectedTrendIds)
               .map(id => trendReports.find(r => String(r.id) === id)?.title)
               .filter(Boolean) as string[],
