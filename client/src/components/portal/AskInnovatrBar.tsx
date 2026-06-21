@@ -328,6 +328,7 @@ export interface AskThread {
   id:        string;
   userId:    string;
   title:     string | null;
+  preview:   string | null;
   sources:   string;
   createdAt: string;
   updatedAt: string;
@@ -1312,9 +1313,14 @@ export function AskInnovatrBar({
                             {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
                           </span>
                         </div>
-                        <span className="leading-snug line-clamp-1 text-[11px]" style={{ color: VDK }}>
+                        <span className="leading-snug line-clamp-1 text-[11px] font-medium" style={{ color: VDK }}>
                           {thread.title ?? "Conversation"}
                         </span>
+                        {thread.preview && (
+                          <span className="leading-snug line-clamp-2 text-[10px]" style={{ color: N400 }}>
+                            {thread.preview}
+                          </span>
+                        )}
                       </button>
                       <button
                         onClick={async (e) => {

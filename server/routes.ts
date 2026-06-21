@@ -7046,6 +7046,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           await storage.createRaMessage({ threadId, role: msg.role, content: msg.content, meta: msg.meta ?? null, tokenCount: 0 });
         }
       }
+      // Populate preview from first AI message if not already set
+      if (!thread.preview) {
+        const aiMsg = messages.find(m => m.role === "ai" && m.content);
+        if (aiMsg) {
+          const stripped = aiMsg.content.replace(/[#*_`>~\-]+/g, " ").replace(/\s+/g, " ").trim();
+          await storage.updateRaThread(threadId, { preview: stripped.slice(0, 200) });
+        }
+      }
       res.json({ ok: true });
     } catch (err: any) {
       res.status(500).json({ error: err.message });

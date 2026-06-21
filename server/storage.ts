@@ -324,7 +324,7 @@ export interface IStorage {
   getRaThreadsForMember(userId: string, companyId: string | null): Promise<(RaThread & { userEmail?: string | null })[]>;
   getRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]>;
   getArchivedRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]>;
-  updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt">>): Promise<void>;
+  updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt" | "preview">>): Promise<void>;
   archiveRaThread(id: string): Promise<void>;
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
@@ -2495,6 +2495,7 @@ export class DatabaseStorage implements IStorage {
         userId: raThreads.userId,
         companyId: raThreads.companyId,
         title: raThreads.title,
+        preview: raThreads.preview,
         sources: raThreads.sources,
         archived: raThreads.archived,
         createdAt: raThreads.createdAt,
@@ -2518,6 +2519,7 @@ export class DatabaseStorage implements IStorage {
       userId: raThreads.userId,
       companyId: raThreads.companyId,
       title: raThreads.title,
+      preview: raThreads.preview,
       sources: raThreads.sources,
       archived: raThreads.archived,
       createdAt: raThreads.createdAt,
@@ -2537,6 +2539,7 @@ export class DatabaseStorage implements IStorage {
       userId: raThreads.userId,
       companyId: raThreads.companyId,
       title: raThreads.title,
+      preview: raThreads.preview,
       sources: raThreads.sources,
       archived: raThreads.archived,
       createdAt: raThreads.createdAt,

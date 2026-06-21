@@ -163,6 +163,11 @@ export default function ConversationsPage() {
                       <p className="text-[13px] font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
                         {thread.title ?? "Conversation"}
                       </p>
+                      {thread.preview && (
+                        <p className="text-[12px] leading-snug line-clamp-2" style={{ color: N500 }}>
+                          {thread.preview}
+                        </p>
+                      )}
                     </div>
 
                     {/* Actions */}
