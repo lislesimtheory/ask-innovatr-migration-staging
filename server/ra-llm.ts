@@ -351,11 +351,23 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
 }> {
   let { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
 
-  // Deep Research mode: use o4-mini (reasoning model) unless admin has pinned a specific model.
-  // o4-mini applies extended chain-of-thought reasoning before answering — better for
-  // multi-source synthesis, cross-referencing, and nuanced strategic analysis.
-  if (opts.deepResearch && provider === "openai" && !opts.providerConfig?.model) {
-    model = "o4-mini";
+  // Deep Research mode: upgrade to the most capable reasoning model for the active provider,
+  // unless the admin has explicitly pinned a specific model in the provider config.
+  if (opts.deepResearch && !opts.providerConfig?.model) {
+    switch (provider) {
+      case "openai":
+        // o4-mini applies extended chain-of-thought reasoning before answering
+        model = "o4-mini";
+        break;
+      case "anthropic":
+        // claude-opus-4-5 is the most powerful Claude model — better synthesis than sonnet
+        model = "claude-opus-4-5";
+        break;
+      case "ollama":
+        // deepseek-r1 is a local reasoning model (vs the default llama3.2)
+        model = "deepseek-r1";
+        break;
+    }
   }
 
   const systemPrompt = buildSystemPrompt(opts);

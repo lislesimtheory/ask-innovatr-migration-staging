@@ -53,6 +53,8 @@ export interface ClientReportContext {
   topIdeaLabel?: string;
   topIdeaIdeaScore?: number | null;
   topIdeaInterest?: number | null;
+  /** Direct link to the client report PDF — used to make citations hyperlinks */
+  pdfUrl?: string;
 }
 
 export interface CsvDataSummary {
@@ -66,6 +68,8 @@ export interface CsvDataSummary {
   assetNote?: string;
   /** Full extracted text from PDF or PPTX — passed directly to the LLM */
   extractedText?: string;
+  /** AI-generated summary of the document — shown in the Sources panel */
+  aiSummary?: string | null;
 }
 
 /**
@@ -610,15 +614,18 @@ export function buildCitations(
 ): AICitation[] {
   const citations: AICitation[] = [];
 
-  // Layer 1: Raw data / supporting assets (no filename, no URL — admin-internal only)
+  // Layer 1: Data Manager documents (PDFs, PPTXs, CSVs uploaded via the Data Manager)
   for (const asset of csvDataContext.slice(0, 2)) {
-    const excerpt = asset.assetNote
-      ? `Supporting material: ${asset.assetNote}`
-      : `Respondent-level study data: ${asset.rowCount} records across ${asset.columns.length} columns. Dominant patterns drawn from raw consumer responses.`;
+    // Prefer the AI-generated summary; fall back to assetNote; last resort generic text
+    const excerpt = asset.aiSummary
+      ? asset.aiSummary.slice(0, 300) + (asset.aiSummary.length > 300 ? "…" : "")
+      : asset.assetNote
+        ? `Supporting material: ${asset.assetNote}`
+        : `Document uploaded via Data Manager. ${asset.rowCount > 0 ? `Contains ${asset.rowCount} data records across ${asset.columns.length} columns.` : "Full text extracted and analysed."}`;
     citations.push({
       id: `asset-${asset.reportTitle.replace(/\s+/g, "-").toLowerCase()}`,
       title: asset.reportTitle,
-      series: "Raw Data",
+      series: "Data Manager",
       excerpt,
       url: "",
       score: 95,
@@ -635,7 +642,7 @@ export function buildCitations(
       title: cr.title,
       series: "Client Report",
       excerpt,
-      url: "",
+      url: cr.pdfUrl || "",
       score: 90,
     });
   }

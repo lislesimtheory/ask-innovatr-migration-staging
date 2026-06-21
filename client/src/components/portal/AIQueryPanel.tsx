@@ -18,7 +18,7 @@ const SERIES_COLOR: Record<string, string> = {
   Launch: "#E8503A",
   Public: "#1A8FAD",
   "My Research": "#B8911A",
-  "Raw Data": "#0E7C6A",
+  "Data Manager": "#0E7C6A",
   "Client Report": "#7C3E8F",
   "AI": "#5A6B7C",
 };
@@ -99,7 +99,7 @@ function getLibraryLabel(series: string): string {
   const s = series.toLowerCase();
   if (s === "irl" || s === "insights" || s === "launch" || s === "inside" || s === "public") return "Trends Library";
   if (s === "client report") return "Client Report";
-  if (s === "raw data" || s === "csv" || s === "raw") return "Raw Data";
+  if (s === "data manager" || s === "raw data" || s === "csv" || s === "raw") return "Data Manager";
   if (s === "my research") return "My Research";
   if (s === "web" || s === "web data") return "Web Data";
   if (s === "ai") return "AI Synthesis";

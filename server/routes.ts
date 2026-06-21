@@ -6660,6 +6660,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     numericStats: {},
                     categoricalStats: {},
                     extractedText: d.extractedText!,
+                    aiSummary: d.aiSummary ?? null,
                   } as CsvDataSummary));
               } catch {
                 return [];
@@ -7348,6 +7349,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   topIdeaLabel: cr.topIdeaLabel ?? undefined,
                   topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
                   topIdeaInterest: cr.topIdeaInterest ?? undefined,
+                  pdfUrl: cr.pdfUrl ?? undefined,
                 }));
                 const reportIdToTitle = new Map(companyReports.map((r: ClientReport) => [r.id, r.title]));
 
