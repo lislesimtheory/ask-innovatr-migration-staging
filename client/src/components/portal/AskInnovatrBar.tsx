@@ -487,7 +487,10 @@ export function AskInnovatrBar({
     const params = new URLSearchParams(window.location.search);
     const threadParam = params.get("thread");
     if (!threadParam) return;
-    window.history.replaceState({}, "", window.location.pathname);
+    // Remove only the thread param, preserve any other search params
+    params.delete("thread");
+    const remaining = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (remaining ? `?${remaining}` : ""));
     (async () => {
       try {
         const r = await fetch(`/api/member/ask/threads/${threadParam}/messages`, { credentials: "include" });
@@ -508,6 +511,19 @@ export function AskInnovatrBar({
       } catch { /* non-fatal */ }
     })();
   }, [location]); // re-run when route changes so ?thread= is caught after navigating
+
+  // ── Sync activeThreadId to URL so back-navigation preserves context ───────
+  useEffect(() => {
+    const currentParams = new URLSearchParams(window.location.search);
+    if (activeThreadId) {
+      currentParams.set("thread", activeThreadId);
+      window.history.replaceState({}, "", `${window.location.pathname}?${currentParams.toString()}`);
+    } else {
+      currentParams.delete("thread");
+      const remaining = currentParams.toString();
+      window.history.replaceState({}, "", window.location.pathname + (remaining ? `?${remaining}` : ""));
+    }
+  }, [activeThreadId]);
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
   useEffect(() => { return () => { abortRef.current?.abort(); }; }, []);
