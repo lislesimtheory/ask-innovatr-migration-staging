@@ -218,12 +218,15 @@ ABSOLUTE RULES — violating any of these is a critical failure:
 CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user message belongs exclusively to "${companyName ?? "this company"}". You must NEVER suggest, imply, or reference that this data could belong to, apply to, or be shared with any other company or organisation. Treat it as strictly confidential and proprietary to this client only.`
     : "";
 
+  const hasDmDocs = csvDataContext.length > 0;
   const sourceContext = (sources === "research" || sources === "studies")
     ? "\n\nYou are drawing ONLY on the company's proprietary research studies provided below. Do not reference external trend sources."
     : sources === "client_reports"
       ? "\n\nYou are drawing ONLY on the company's uploaded client report documents provided below. Do not reference external trend sources."
       : sources === "trends"
-        ? "\n\nYou are drawing ONLY on Innovatr's shared trend library. No company-specific proprietary data is available."
+        ? hasDmDocs
+          ? "\n\nYou are drawing on BOTH Innovatr's shared trend library AND the company's Data Manager documents provided below. Reference both sources — link trend insights to the company's own documents where relevant. Treat Data Manager documents as strictly confidential proprietary data."
+          : "\n\nYou are drawing ONLY on Innovatr's shared trend library. No company-specific proprietary data is available."
         : "\n\nYou are drawing on BOTH Innovatr's shared trend library AND the company's proprietary research data. Where both are relevant, link the market signal directly to the company's own findings — do not treat them as separate sections.";
 
   const dataState = hasPrivateData
@@ -269,8 +272,14 @@ function buildUserMessage(opts: RaLlmOptions): string {
     sections.push(`=== INNOVATR TREND INTELLIGENCE ===\nNo trend library results matched this query. Acknowledge this gap in your answer.`);
   }
 
+  // Include company data section whenever:
+  //   - source is explicitly "research" or "combined", OR
+  //   - Data Manager documents are present (csvDataContext) — these should always reach the LLM
+  //     regardless of which source selector the user chose (e.g. trends + DM docs = both go in).
   const hasPrivate = studies.length > 0 || clientReportContext.length > 0 || csvDataContext.length > 0;
-  if (sources === "research" || sources === "combined") {
+  const includeCompanyData = sources === "research" || sources === "combined" || csvDataContext.length > 0;
+
+  if (includeCompanyData) {
     if (hasPrivate) {
       const portfolioItems: string[] = [];
 
@@ -292,14 +301,16 @@ function buildUserMessage(opts: RaLlmOptions): string {
         portfolioItems.push(lines.join("\n"));
       });
 
-      const portfolioBlock = portfolioItems.join("\n\n");
-      const privateLines: string[] = [
-        `Research portfolio (${portfolioItems.length} item${portfolioItems.length !== 1 ? "s" : ""} — treat all as the company's proprietary studies):\n${portfolioBlock}`,
-      ];
+      const privateLines: string[] = [];
+
+      if (portfolioItems.length > 0) {
+        const portfolioBlock = portfolioItems.join("\n\n");
+        privateLines.push(`Research portfolio (${portfolioItems.length} item${portfolioItems.length !== 1 ? "s" : ""} — treat all as the company's proprietary studies):\n${portfolioBlock}`);
+      }
 
       if (csvDataContext.length > 0) {
         const csvStr = formatCsvSummariesForContext(csvDataContext);
-        privateLines.push(`Raw respondent data:\n${csvStr}`);
+        privateLines.push(`Data Manager documents (full extracted content — strictly confidential):\n${csvStr}`);
       }
 
       sections.push(`=== COMPANY DATA (strictly confidential — this client only) ===\n${privateLines.join("\n\n")}`);
