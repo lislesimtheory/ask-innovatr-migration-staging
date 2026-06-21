@@ -1,0 +1,27 @@
+I need to add vision-based PDF extraction to my existing Node.js/TypeScript app (Express + Drizzle ORM + PostgreSQL via Neon). The app already has a PDF upload pipeline that extracts text using text-layer methods, but designed presentation-style PDFs (market research decks) return almost no usable text because content is embedded in images and graphics.
+The goal: When a PDF is uploaded and text extraction yields fewer than 30 words per page on average, automatically fall back to a vision-based extraction path that rasterises each page and sends the images to GPT-4o via the OpenAI API for text extraction.
+Build the following, as a self-contained additive feature — no changes to existing routes or the query handler:
+
+server/pdf-vision-extractor.ts — a new module that:
+
+Accepts a file path to a PDF and an output directory
+Uses pdftoppm (system utility) to rasterise each page to PNG at 150 DPI
+Sends each page image to the OpenAI API as a base64-encoded image using the gpt-4o model with a prompt instructing faithful text extraction in reading order, plain text output only
+Uses the existing OpenAI client instance already initialised in the codebase — do not create a new one
+Concatenates the per-page results into a single string
+Caps at 30 pages maximum
+Returns the full extracted text and an extraction method label ("vision" vs "text-layer")
+
+
+A isVisualPDF(text, pageCount) utility — returns true if extracted text is below 30 words per page average, triggering the vision fallback
+Schema update in shared/schema.ts — add extractedText (text) and extractionMethod (varchar, values: "text-layer" or "vision") columns to the relevant documents/reports table, with a Drizzle migration
+Update the PDF upload handler in server/routes.ts — after saving the file and running standard text extraction, call isVisualPDF() and if true, trigger vision extraction asynchronously (do not block the upload response). Store the result in the new schema fields once complete. The upload endpoint should return immediately with a processingStatus: "extracting" field so the frontend can show a processing state.
+A simple status endpoint — GET /api/documents/:id/status returning { extractionMethod, processingStatus, wordCount } so the frontend can poll until extraction is complete.
+
+Constraints:
+
+The OpenAI client is already initialised elsewhere in the codebase — reuse it, don't create a new instance
+Preserve all existing companyId-scoped multi-tenancy — extracted text must only be accessible to the company that owns the document
+No changes to ai-query-handler.ts — it should consume extractedText from the DB the same way it currently reads document content
+Handle errors gracefully: if vision extraction fails for any page, log the error and continue with whatever pages succeeded
+Clean up temporary rasterised PNG files after extraction completes
