@@ -326,6 +326,7 @@ export function getAreaPath(sources: string): string {
 // ── Ask thread (DB-backed conversation history) ───────────────────────────────
 export interface AskThread {
   id:        string;
+  userId:    string;
   title:     string | null;
   sources:   string;
   createdAt: string;
