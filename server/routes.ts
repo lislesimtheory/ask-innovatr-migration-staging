@@ -6968,17 +6968,25 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
-  // Delete an Ask thread
+  // Delete an Ask thread (admin can delete any company thread; member can only delete their own)
   app.delete("/api/member/ask/threads/:threadId", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const userId = req.user!.id;
-      const companyId = req.user!.companyId ?? null;
+      const sessionUser = req.user!;
+      const userId    = sessionUser.id;
+      const companyId = sessionUser.companyId ?? null;
+      const adminUser = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
       const { threadId } = req.params;
       const thread = await storage.getRaThread(threadId);
-      const allowed = thread && (companyId !== null
+      if (!thread) return res.status(404).json({ error: "Not found" });
+      // Must belong to same company (or same user if no company)
+      const sameScope = companyId !== null
         ? thread.companyId === companyId
-        : thread.userId === userId && thread.companyId === null);
-      if (!allowed) return res.status(404).json({ error: "Not found" });
+        : thread.userId === userId && thread.companyId === null;
+      if (!sameScope) return res.status(404).json({ error: "Not found" });
+      // Within scope: admin can delete any thread, member can only delete their own
+      if (!adminUser && thread.userId !== userId) {
+        return res.status(403).json({ error: "You can only delete your own conversations" });
+      }
       await storage.deleteRaThread(threadId);
       res.json({ ok: true });
     } catch (err: any) {

@@ -39,7 +39,7 @@ export default function ConversationsPage() {
   const [, navigate]   = useLocation();
   const { user, activeCompany } = useAuth();
   const effectiveCompanyId = activeCompany?.id ?? user?.companyId;
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.isAdmin ?? false;
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
