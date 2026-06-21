@@ -366,6 +366,7 @@ export function AskInnovatrBar({
   const [selectedTrendIds,    setSelectedTrendIds]    = useState<Set<string>>(new Set());
   const [selectedDmDocIds,       setSelectedDmDocIds]       = useState<Set<string>>(new Set());
   const [autoSelected,           setAutoSelected]           = useState(false);
+  const [autoDmSelected,         setAutoDmSelected]         = useState(false);
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
   const [expanded,           setExpanded]           = useState(false);
@@ -467,6 +468,13 @@ export function AskInnovatrBar({
     const toSelect = matched.length > 0 ? matched : trendReports;
     setSelectedTrendIds(new Set(toSelect.map(r => String(r.id))));
   }, [trendReports, company, autoSelected]);
+
+  // ── Auto-select all Knowledge Base docs on load ───────────────────────────
+  useEffect(() => {
+    if (autoDmSelected || trendDmDocs.length === 0) return;
+    setAutoDmSelected(true);
+    setSelectedDmDocIds(new Set(trendDmDocs.map(d => d.id)));
+  }, [trendDmDocs, autoDmSelected]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const sources      = deriveSource(trendsOn, studiesOn);
