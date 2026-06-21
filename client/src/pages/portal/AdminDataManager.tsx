@@ -544,7 +544,7 @@ function DocDetailPanel({
         {canAnalyse && (
           <Button size="sm" variant="outline" onClick={handleAnalyse} disabled={analysing} data-testid="button-analyse-doc">
             {analysing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
-            {analysing ? "Analysing..." : "Re-analyse"}
+            {analysing ? "Analysing..." : "Run AI Analysis"}
           </Button>
         )}
         {canPush && (
