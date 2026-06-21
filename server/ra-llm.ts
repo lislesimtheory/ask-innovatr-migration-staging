@@ -161,7 +161,7 @@ export function checkProviderAccess(cfg?: ProviderConfig): { ok: boolean; reason
 }
 
 // ── OpenAI-compatible client (works for OpenAI + Ollama via base URL) ─────────
-function getOpenAICompatClient(apiKey: string | null, baseUrl: string | null): OpenAI {
+export function getOpenAICompatClient(apiKey: string | null, baseUrl: string | null): OpenAI {
   const resolvedKey = apiKey || process.env.OPENAI_API_KEY || "ollama";
   return new OpenAI({
     apiKey: resolvedKey,

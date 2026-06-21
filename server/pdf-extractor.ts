@@ -164,12 +164,42 @@ export async function extractAndStore(
       throw new Error(`Unsupported file type for text extraction: ${ext}`);
     }
 
-    const wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    let wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    let extractionMethod: "text-layer" | "vision" = "text-layer";
 
-    // Treat empty extraction as a failure — empty string from parser usually means
-    // a scanned/image-only PDF; storing it as "extracted" would silently serve zero context.
+    // Vision fallback: PDFs where text-layer yields < 30 words/page on average
+    // (image-heavy market research decks, scanned documents, etc.)
+    if (ext === ".pdf") {
+      const { isVisualPDF, extractVisionText } = await import("./pdf-vision-extractor");
+      if (isVisualPDF(text, pageCount)) {
+        console.log(
+          `[pdf-extractor] Visual PDF detected (${wordCount} words / ${pageCount ?? "?"} pages). ` +
+          `Triggering vision extraction for ${fileName} (${sourceType}:${sourceId})`
+        );
+        // Update status to signal vision extraction is in progress
+        await storage.upsertReportExtract({
+          sourceType, sourceId, storagePath, fileName,
+          status: "pending",
+          extractedText: null, pageCount: pageCount ?? null,
+          wordCount: 0, errorMessage: null, extractedAt: null,
+          extractionMethod: null,
+        });
+        try {
+          const result = await extractVisionText(buffer, sourceId);
+          text = result.text;
+          wordCount = text ? text.split(/\s+/).filter(Boolean).length : 0;
+          extractionMethod = "vision";
+          console.log(`[pdf-extractor] Vision extraction succeeded: ${wordCount} words from ${fileName}`);
+        } catch (visionErr: any) {
+          console.warn(`[pdf-extractor] Vision extraction failed for ${fileName}: ${visionErr?.message}`);
+          // Fall through — will mark as failed below if still empty
+        }
+      }
+    }
+
+    // If still no content after all extraction attempts, mark as failed
     if (!text || wordCount === 0) {
-      throw new Error("No text content found — file may be image-only or empty");
+      throw new Error("No text content found — file may be image-only or extraction failed");
     }
 
     await storage.upsertReportExtract({
@@ -183,9 +213,13 @@ export async function extractAndStore(
       wordCount,
       errorMessage: null,
       extractedAt: new Date(),
+      extractionMethod,
     });
 
-    console.log(`[pdf-extractor] Extracted ${wordCount} words / ${pageCount ?? "?"} pages from ${fileName} (${sourceType}:${sourceId})`);
+    console.log(
+      `[pdf-extractor] Extracted ${wordCount} words / ${pageCount ?? "?"} pages from ${fileName} ` +
+      `(${sourceType}:${sourceId}) via ${extractionMethod}`
+    );
   } catch (err: any) {
     const msg = err?.message || "Unknown extraction error";
     console.warn(`[pdf-extractor] Failed to extract ${fileName} (${sourceType}:${sourceId}): ${msg}`);

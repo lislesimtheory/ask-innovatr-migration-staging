@@ -1175,6 +1175,7 @@ export const reportExtracts = pgTable("report_extracts", {
   wordCount: integer("word_count"),
   extractedText: text("extracted_text"),
   status: varchar("status", { length: 20 }).notNull().default("pending"), // "pending" | "extracted" | "failed"
+  extractionMethod: varchar("extraction_method", { length: 20 }), // "text-layer" | "vision" | null
   errorMessage: text("error_message"),
   extractedAt: timestamp("extracted_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -3947,6 +3947,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Extraction status for any document (report or client_report) — used by UI polling
+  app.get("/api/documents/:id/status", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const user = req.user!;
+
+      // Try to find an extract record — check both source types
+      let extract = await storage.getReportExtract("client_report", id);
+      let sourceType: "report" | "client_report" = "client_report";
+
+      if (!extract) {
+        extract = await storage.getReportExtract("report", id);
+        sourceType = "report";
+      }
+
+      if (!extract) {
+        return res.status(404).json({ error: "No extraction record found for this document" });
+      }
+
+      // Ownership check: admins see everything; members only see their company's client reports
+      if (user.role !== "ADMIN") {
+        if (sourceType === "client_report") {
+          const cr = await storage.getClientReport(id);
+          if (!cr) return res.status(404).json({ error: "Document not found" });
+          const memberships = await storage.getActiveCompanyMembershipsByUserId(user.id);
+          const companyIds = memberships.map(m => m.companyId);
+          if (!companyIds.includes(cr.companyId)) {
+            return res.status(403).json({ error: "Access denied" });
+          }
+        }
+        // Public reports: members can see extraction status for any report
+      }
+
+      res.json({
+        id: extract.id,
+        sourceType: extract.sourceType,
+        sourceId: extract.sourceId,
+        status: extract.status,
+        extractionMethod: extract.extractionMethod ?? null,
+        pageCount: extract.pageCount ?? null,
+        wordCount: extract.wordCount ?? null,
+        errorMessage: extract.errorMessage ?? null,
+        extractedAt: extract.extractedAt ?? null,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Client report CSV upload
   app.post("/api/admin/client-reports/:id/csv", requireAdmin, fileUpload.single("csv"), async (req: AuthenticatedRequest, res) => {
     try {
