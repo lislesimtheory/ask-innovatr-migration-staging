@@ -7867,17 +7867,19 @@ ${snippet}`;
       } as any);
 
       // Run extraction synchronously (buffers are in memory — fast)
+      // Pass doc.id so vision extraction can create a uniquely-named temp directory
       try {
-        const result = await extractDocumentText(req.file.buffer, fileType, req.file.originalname);
+        const result = await extractDocumentText(req.file.buffer, fileType, req.file.originalname, doc.id);
         if (result.text && result.characterCount > 0) {
           const extracted = await storage.updateDataManagerDocument(doc.id, {
             extractedText: result.text,
             pageCount: result.pageCount,
             characterCount: result.characterCount,
             extractionStatus: "extracted",
+            extractionMethod: result.extractionMethod,
             extractedAt: new Date(),
             errorMessage: null,
-          });
+          } as any);
           // Respond immediately with "extracted" status so the UI can render
           res.json(extracted);
           // Auto-trigger AI analysis in background (uploaded → extracted → analysed → ai_ready)

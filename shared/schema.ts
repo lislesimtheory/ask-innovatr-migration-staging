@@ -1207,6 +1207,7 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   // Pipeline status
   extractionStatus: varchar("extraction_status", { length: 20 }).notNull().default("uploaded"),
   // "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed"
+  extractionMethod: varchar("extraction_method", { length: 20 }), // "text-layer" | "vision" | null
   // Explicit boolean flag set when status reaches "ai_ready"
   aiReady: boolean("ai_ready").notNull().default(false),
   errorMessage: text("error_message"),
