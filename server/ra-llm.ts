@@ -63,15 +63,22 @@ function isRestrictedModel(model: string): boolean {
 /**
  * Returns the model-specific call parameters for chat.completions.create.
  * Omits temperature (and related sampling params) for restricted models.
- * Add any future per-model overrides here — one place to maintain.
+ * Deep Research gets a higher token budget so reasoning models have room to think.
  */
-function getModelCallParams(model: string): Record<string, unknown> {
-  const base: Record<string, unknown> = { max_completion_tokens: 2500 };
+function getModelCallParams(model: string, deepResearch = false): Record<string, unknown> {
+  const base: Record<string, unknown> = { max_completion_tokens: deepResearch ? 7500 : 2500 };
   if (!isRestrictedModel(model)) {
     base.temperature = 0.7;
   }
   return base;
 }
+
+// Models that are already capable reasoning models — skip the DR upgrade for these.
+const REASONING_MODELS = new Set([
+  "o4-mini", "o3-mini", "o3", "o1", "o1-mini",  // OpenAI reasoning series
+  "claude-opus-4-5",                              // Anthropic top tier
+  "deepseek-r1",                                  // Ollama local reasoning
+]);
 
 // ── Provider model catalogues ─────────────────────────────────────────────────
 export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]> = {
@@ -233,7 +240,15 @@ CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user messa
     ? `\n\n${tierDescription} Name specific concepts, scores, and verbatims from the data. Do not speak in generalities.`
     : `\n\n${tierDescription} The portal has three concrete things this team can do right now to get proprietary data into the system: (1) upload a client research report or PDF, (2) launch a Test24 Brief to get new fieldwork started, or (3) browse the Trends Library for relevant market signals while their own research is in progress. Your recommendations MUST surface these three specific portal actions — do not give generic strategy advice. Be direct: tell them exactly what to do first and why.`;
 
-  const format = `
+  const format = opts.deepResearch ? `
+
+DEEP RESEARCH RESPONSE FORMAT — follow exactly:
+1. STRUCTURE FOR DEPTH: Write 4–6 paragraphs OR use 2–4 clearly labelled sections (e.g. "## Market Signal", "## Consumer Dynamics", "## Competitive Implications", "## Strategic Recommendation"). Choose whichever structure best serves the analysis. Use bullet lists where they help clarity. Every claim must cite a source: the trends library, a specific report, a verbatim, or your training knowledge of market dynamics (label it as such).
+2. LEAD WITH THE KEY INSIGHT: Open your first paragraph/section with the single most important strategic finding — then build out from there with evidence, context, and nuance.
+3. LENGTH: Aim for substantively more than a standard answer. Do not truncate. A Deep Research response that is shorter than 300 words has failed.
+4. After your analysis, on its own line write EXACTLY this string with no surrounding whitespace: ---RECOMMENDATIONS---
+5. On the very next line write a JSON array of 3–5 action objects (more than standard — use the extra depth). Each must include: "action" (specific step tied to the analysis), "motivation" (2–3 sentences explaining why, referencing specific data), "cta" (max 4 words), "ctaType" (one of: "launch_brief" | "book_consult" | "view_report" | "contact"). Format: [{"action":"...","motivation":"...","cta":"...","ctaType":"..."}]
+6. Nothing after the JSON array.` : `
 
 RESPONSE FORMAT — follow exactly:
 1. 2–3 short paragraphs maximum. No bullet lists, no headers. Open with the most important action or finding — not with context-setting. Name actual concepts, scores, or verbatims. Every sentence must earn its place.
@@ -363,8 +378,8 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
   let { provider, model, apiKey, baseUrl } = resolveProvider(opts.providerConfig);
 
   // Deep Research mode: upgrade to the most capable reasoning model for the active provider,
-  // unless the admin has explicitly pinned a specific model in the provider config.
-  if (opts.deepResearch && !opts.providerConfig?.model) {
+  // unless the resolved model is already a reasoning/top-tier model.
+  if (opts.deepResearch && !REASONING_MODELS.has(model)) {
     switch (provider) {
       case "openai":
         // o4-mini applies extended chain-of-thought reasoning before answering
@@ -393,7 +408,7 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     client = getOpenAICompatClient(apiKey, baseUrl);
   }
 
-  const modelParams = getModelCallParams(model);
+  const modelParams = getModelCallParams(model, opts.deepResearch);
 
   const stream = await client.chat.completions.create({
     model,
