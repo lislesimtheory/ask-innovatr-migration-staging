@@ -3966,28 +3966,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "No extraction record found for this document" });
       }
 
-      // Ownership check: admins see everything; members only see their company's client reports
+      // Ownership/access check — admins bypass all gates
       if (user.role !== "ADMIN") {
+        const memberships = await storage.getActiveCompanyMembershipsByUserId(user.id);
+        const companyIds = memberships.map(m => m.companyId);
+
         if (sourceType === "client_report") {
+          // Client reports are scoped to a specific company
           const cr = await storage.getClientReport(id);
           if (!cr) return res.status(404).json({ error: "Document not found" });
-          const memberships = await storage.getActiveCompanyMembershipsByUserId(user.id);
-          const companyIds = memberships.map(m => m.companyId);
           if (!companyIds.includes(cr.companyId)) {
             return res.status(403).json({ error: "Access denied" });
           }
+        } else {
+          // Shared reports: enforce access level and company gating
+          const report = await storage.getReport(id);
+          if (!report) return res.status(404).json({ error: "Document not found" });
+          const level = report.accessLevel ?? "public";
+          if (level === "companyOnly") {
+            const allowed: string[] = Array.isArray(report.clientCompanyIds)
+              ? report.clientCompanyIds
+              : [];
+            const hasAccess = companyIds.some(cid => allowed.includes(cid));
+            if (!hasAccess) return res.status(403).json({ error: "Access denied" });
+          } else if (level === "tier") {
+            const userTier = (user as any).membershipTier ?? "STARTER";
+            const allowedTiers: string[] = Array.isArray(report.allowedTiers)
+              ? report.allowedTiers
+              : [];
+            if (allowedTiers.length > 0 && !allowedTiers.includes(userTier)) {
+              return res.status(403).json({ error: "Access denied" });
+            }
+          }
+          // "public" and "member" levels: any authenticated user is fine
         }
-        // Public reports: members can see extraction status for any report
       }
 
       res.json({
         id: extract.id,
         sourceType: extract.sourceType,
         sourceId: extract.sourceId,
-        status: extract.status,
+        processingStatus: extract.status,
         extractionMethod: extract.extractionMethod ?? null,
-        pageCount: extract.pageCount ?? null,
         wordCount: extract.wordCount ?? null,
+        pageCount: extract.pageCount ?? null,
         errorMessage: extract.errorMessage ?? null,
         extractedAt: extract.extractedAt ?? null,
       });

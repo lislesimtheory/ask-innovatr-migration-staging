@@ -51,9 +51,14 @@ export async function extractVisionText(
     ]);
 
     const allFiles = await fs.readdir(tmpDir);
+    // Numeric sort so page-10 comes after page-9, not after page-1
     const pngFiles = allFiles
       .filter(f => f.endsWith(".png"))
-      .sort()
+      .sort((a, b) => {
+        const numA = parseInt(a.replace(/\D/g, ""), 10) || 0;
+        const numB = parseInt(b.replace(/\D/g, ""), 10) || 0;
+        return numA - numB;
+      })
       .slice(0, MAX_PAGES);
 
     if (pngFiles.length === 0) {
