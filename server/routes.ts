@@ -6726,6 +6726,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           phase,
           deepResearch,
           providerConfig,
+          maxTokens: raSet?.maxTokens ?? null,
         });
 
         // Flexible delimiter regex — handles LLM whitespace/newline variations
@@ -7132,7 +7133,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const rawId = req.params.companyId;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
-              aiProvider, aiModel, aiApiKey, aiBaseUrl } = req.body;
+              aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens } = req.body;
       const updated = await storage.upsertRaSettings(companyId, {
         ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
         ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
@@ -7142,6 +7143,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(aiModel !== undefined ? { aiModel: aiModel || null } : {}),
         ...(aiApiKey !== undefined ? { aiApiKey: aiApiKey || null } : {}),
         ...(aiBaseUrl !== undefined ? { aiBaseUrl: aiBaseUrl || null } : {}),
+        ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
       });
       res.json(updated);
     } catch (err: any) {
@@ -7505,6 +7507,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         systemPromptOverride: raSet?.systemPromptOverride,
         providerConfig: raProviderConfig,
         systemPromptHint: typeof systemPromptHint === "string" ? systemPromptHint : undefined,
+        maxTokens: raSet?.maxTokens ?? null,
       });
 
       // Flexible delimiter regex — handles LLM whitespace/newline variations

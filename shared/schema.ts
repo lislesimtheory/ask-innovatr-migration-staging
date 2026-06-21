@@ -1123,6 +1123,7 @@ export const raSettings = pgTable("ra_settings", {
   aiModel: varchar("ai_model"),                   // e.g. "gpt-4o", "claude-3-5-sonnet-20241022", "llama3"
   aiApiKey: text("ai_api_key"),                   // per-company key; null = use server env var
   aiBaseUrl: text("ai_base_url"),                 // for Ollama: "http://host:11434"
+  maxTokens: integer("max_tokens").notNull().default(7500), // per-response token cap (standard + deep research)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

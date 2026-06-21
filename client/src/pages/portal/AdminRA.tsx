@@ -41,6 +41,7 @@ interface RaSettings {
   aiModel?: string | null;
   aiApiKey?: string | null;
   aiBaseUrl?: string | null;
+  maxTokens?: number | null;
   updatedAt?: string;
 }
 
@@ -355,6 +356,7 @@ function EditDrawer({
 
   const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
   const [budget, setBudget] = useState<string>("");
+  const [maxTokensVal, setMaxTokensVal] = useState<string>("");
   const [promptOverride, setPromptOverride] = useState<string>("");
   const [tierVal, setTierVal] = useState<string>("");
   const [aiProvider, setAiProvider] = useState<string>("");
@@ -365,6 +367,7 @@ function EditDrawer({
 
   const effectiveEnabled = isEnabled ?? settings?.isEnabled ?? true;
   const effectiveBudget  = budget !== "" ? budget : String(settings?.monthlyTokenBudget ?? 100000);
+  const effectiveMaxTokens = maxTokensVal !== "" ? maxTokensVal : String(settings?.maxTokens ?? 7500);
   const effectivePrompt  = promptOverride !== "" ? promptOverride : (settings?.systemPromptOverride ?? "");
   const effectiveTier    = tierVal !== "" ? tierVal : (settings?.raTier ?? "");
   const effectiveProvider = aiProvider !== "" ? aiProvider : (settings?.aiProvider ?? "");
@@ -383,6 +386,7 @@ function EditDrawer({
       await apiRequest("PUT", `/api/admin/ra/settings/${companyId}`, {
         isEnabled: effectiveEnabled,
         monthlyTokenBudget: parseInt(effectiveBudget, 10),
+        maxTokens: parseInt(effectiveMaxTokens, 10) || 7500,
         systemPromptOverride: effectivePrompt || null,
         raTier: effectiveTier || null,
         aiProvider: effectiveProvider || null,
@@ -479,6 +483,30 @@ function EditDrawer({
               </div>
               <div className="text-xs mt-1" style={{ color: N400 }}>
                 Current usage: {(settings?.tokensUsed ?? 0).toLocaleString()} tokens
+              </div>
+            </div>
+
+            {/* Max tokens per response */}
+            <div>
+              <label className="block text-sm font-semibold mb-1" style={{ color: VDK }}>
+                Max tokens per response
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  value={effectiveMaxTokens}
+                  onChange={e => setMaxTokensVal(e.target.value)}
+                  className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                  style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                  min={500}
+                  max={32000}
+                  step={500}
+                  data-testid="ra-input-max-tokens"
+                />
+                <span className="text-xs" style={{ color: N500 }}>tokens / reply</span>
+              </div>
+              <div className="text-xs mt-1" style={{ color: N400 }}>
+                Applies to every response. Deep Research defaults to 7,500 when unset; standard defaults to 2,500.
               </div>
             </div>
 

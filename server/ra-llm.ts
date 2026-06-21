@@ -36,6 +36,7 @@ export interface RaLlmOptions {
   systemPromptOverride?: string | null;
   systemPromptHint?: string | null;
   providerConfig?: ProviderConfig;
+  maxTokens?: number | null;
 }
 
 // ── Model capability helpers ──────────────────────────────────────────────────
@@ -65,8 +66,11 @@ function isRestrictedModel(model: string): boolean {
  * Omits temperature (and related sampling params) for restricted models.
  * Deep Research gets a higher token budget so reasoning models have room to think.
  */
-function getModelCallParams(model: string, deepResearch = false): Record<string, unknown> {
-  const base: Record<string, unknown> = { max_completion_tokens: deepResearch ? 7500 : 2500 };
+function getModelCallParams(model: string, deepResearch = false, maxTokens?: number | null): Record<string, unknown> {
+  const deepDefault = 7500;
+  const stdDefault  = 2500;
+  const cap = maxTokens && maxTokens > 0 ? maxTokens : (deepResearch ? deepDefault : stdDefault);
+  const base: Record<string, unknown> = { max_completion_tokens: cap };
   if (!isRestrictedModel(model)) {
     base.temperature = 0.7;
   }
@@ -408,7 +412,7 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
     client = getOpenAICompatClient(apiKey, baseUrl);
   }
 
-  const modelParams = getModelCallParams(model, opts.deepResearch);
+  const modelParams = getModelCallParams(model, opts.deepResearch, opts.maxTokens);
 
   const stream = await client.chat.completions.create({
     model,
