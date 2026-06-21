@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import {
   Send, Info, X, BookOpen, FlaskConical, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
-  Clock, Trash2, ArrowUpRight, Sparkles,
+  Clock, ArrowUpRight, Sparkles, ExternalLink,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -266,13 +266,48 @@ const CTA_ROUTES: Record<string, string> = {
   deals:        "/portal/deals",
 };
 
+// ── Area label helpers (shared with ConversationsPage) ────────────────────────
+export function getAreaLabel(sources: string): string {
+  const map: Record<string, string> = {
+    ask_explore:   "Explore",
+    ask_test:      "Test",
+    ask_act:       "Act",
+    ask_dashboard: "Dashboard",
+    ask_combined:  "Ask Innovatr",
+  };
+  return map[sources] ?? sources.replace("ask_", "");
+}
+
+export function getAreaColors(sources: string): { bg: string; text: string } {
+  const map: Record<string, { bg: string; text: string }> = {
+    ask_explore:   { bg: "#EEF0FE", text: "#5566EE" },
+    ask_test:      { bg: "#E6F7EF", text: "#2A9E5C" },
+    ask_act:       { bg: "#FEF0EE", text: "#E8503A" },
+    ask_dashboard: { bg: "#F3E8FF", text: "#7C3AED" },
+    ask_combined:  { bg: "#F5F5F5", text: "#6B7280" },
+  };
+  return map[sources] ?? { bg: "#F5F5F5", text: "#6B7280" };
+}
+
+export function getAreaPath(sources: string): string {
+  const map: Record<string, string> = {
+    ask_explore:   "/portal/explore",
+    ask_test:      "/portal/test",
+    ask_act:       "/portal/act",
+    ask_dashboard: "/portal/dashboard",
+    ask_combined:  "/portal/ask",
+  };
+  return map[sources] ?? "/portal";
+}
+
 // ── Ask thread (DB-backed conversation history) ───────────────────────────────
-interface AskThread {
+export interface AskThread {
   id:        string;
   title:     string | null;
   sources:   string;
   createdAt: string;
   updatedAt: string;
+  userName?: string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -380,9 +415,9 @@ export function AskInnovatrBar({
   const trendDmDocs = dmDocs;
 
   const { data: askThreads = [], refetch: refetchAskThreads } = useQuery<AskThread[]>({
-    queryKey: ["/api/member/ask/threads", phase, effectiveCompanyId],
+    queryKey: ["/api/member/ask/threads/all", effectiveCompanyId],
     queryFn: async () => {
-      const r = await fetch(`/api/member/ask/threads?phase=${phase}`, { credentials: "include" });
+      const r = await fetch("/api/member/ask/threads/all", { credentials: "include" });
       if (!r.ok) return [];
       return r.json() as Promise<AskThread[]>;
     },
@@ -422,6 +457,33 @@ export function AskInnovatrBar({
     phase === "test"    ? "interpretation — what your results mean" :
     "action — what to do next"
   }. Toggle sources above to control which library is searched. Deep Research adds general market knowledge on top of any selected sources.`;
+
+  // ── URL param thread resumption (run once on mount) ──────────────────────
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const threadParam = params.get("thread");
+    if (!threadParam) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    (async () => {
+      try {
+        const r = await fetch(`/api/member/ask/threads/${threadParam}/messages`, { credentials: "include" });
+        if (!r.ok) return;
+        const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
+        const restored: ChatMessage[] = dbMsgs
+          .filter(m => m.role === "user" || m.role === "ai")
+          .map(m => {
+            let meta: ChatMessage["meta"];
+            if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
+            return { role: m.role as "user" | "ai", content: m.content, meta };
+          });
+        if (restored.length > 0) {
+          setMessages(restored);
+          setActiveThreadId(threadParam);
+          setExpanded(true);
+        }
+      } catch { /* non-fatal */ }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
   useEffect(() => { return () => { abortRef.current?.abort(); }; }, []);
@@ -1159,56 +1221,77 @@ export function AskInnovatrBar({
           <div style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
             <div className="px-4 pt-3 pb-2">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>Previous Conversations</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N400 }}>Recent Conversations</span>
                 <button
-                  onClick={async () => {
-                    for (const t of askThreads) {
-                      await fetch(`/api/member/ask/threads/${t.id}`, { method: "DELETE", credentials: "include" });
-                    }
-                    void refetchAskThreads();
-                    setShowHistory(false);
-                  }}
-                  className="flex items-center gap-1 text-[10px] opacity-50 hover:opacity-100 transition-opacity"
-                  style={{ color: N500 }}
-                  title="Clear history"
+                  onClick={() => navigate("/portal/conversations")}
+                  className="flex items-center gap-1 text-[10px] transition-opacity hover:opacity-70"
+                  style={{ color: accentColor }}
+                  data-testid={`${testIdPrefix}-view-all-conversations`}
                 >
-                  <Trash2 className="w-3 h-3" /> Clear all
+                  <ExternalLink className="w-3 h-3" /> View all
                 </button>
               </div>
-              <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
-                {askThreads.map((thread) => (
-                  <button
-                    key={thread.id}
-                    onClick={async () => {
-                      try {
-                        const r = await fetch(`/api/member/ask/threads/${thread.id}/messages`, { credentials: "include" });
-                        if (r.ok) {
-                          const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
-                          const restored: ChatMessage[] = dbMsgs
-                            .filter(m => m.role === "user" || m.role === "ai")
-                            .map(m => {
-                              let meta: ChatMessage["meta"];
-                              if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
-                              return { role: m.role as "user" | "ai", content: m.content, meta };
-                            });
-                          setMessages(restored);
-                          setActiveThreadId(thread.id);
-                          setExpanded(true);
-                        }
-                      } catch { /* non-fatal */ }
-                      setShowHistory(false);
-                    }}
-                    className="text-left px-2.5 py-2 rounded-lg text-[11px] transition-colors hover:opacity-80 flex flex-col gap-0.5"
-                    style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
-                    data-testid={`${testIdPrefix}-history-item-${thread.id}`}
-                  >
-                    <span className="leading-snug line-clamp-2">{thread.title ?? "Conversation"}</span>
-                    <span className="text-[10px]" style={{ color: N400 }}>
-                      {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
-                    </span>
-                  </button>
-                ))}
+              <div className="flex flex-col gap-1">
+                {askThreads.slice(0, 5).map((thread) => {
+                  const areaColors = getAreaColors(thread.sources);
+                  const areaLabel  = getAreaLabel(thread.sources);
+                  return (
+                    <button
+                      key={thread.id}
+                      onClick={async () => {
+                        try {
+                          const r = await fetch(`/api/member/ask/threads/${thread.id}/messages`, { credentials: "include" });
+                          if (r.ok) {
+                            const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
+                            const restored: ChatMessage[] = dbMsgs
+                              .filter(m => m.role === "user" || m.role === "ai")
+                              .map(m => {
+                                let meta: ChatMessage["meta"];
+                                if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
+                                return { role: m.role as "user" | "ai", content: m.content, meta };
+                              });
+                            setMessages(restored);
+                            setActiveThreadId(thread.id);
+                            setExpanded(true);
+                          }
+                        } catch { /* non-fatal */ }
+                        setShowHistory(false);
+                      }}
+                      className="text-left px-2.5 py-2 rounded-lg text-[11px] hover:opacity-80 transition-opacity flex flex-col gap-1"
+                      style={{ background: "#fff", border: `1px solid ${N200}`, color: VDK }}
+                      data-testid={`${testIdPrefix}-history-item-${thread.id}`}
+                    >
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide flex-shrink-0"
+                          style={{ background: areaColors.bg, color: areaColors.text }}
+                        >
+                          {areaLabel}
+                        </span>
+                        {thread.userName && (
+                          <span className="text-[10px] flex-shrink-0" style={{ color: N500 }}>{thread.userName}</span>
+                        )}
+                        <span className="text-[10px] ml-auto flex-shrink-0" style={{ color: N400 }}>
+                          {new Date(thread.updatedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}
+                        </span>
+                      </div>
+                      <span className="leading-snug line-clamp-1 text-[11px]" style={{ color: VDK }}>
+                        {thread.title ?? "Conversation"}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+              {askThreads.length > 5 && (
+                <button
+                  onClick={() => { navigate("/portal/conversations"); setShowHistory(false); }}
+                  className="mt-2 w-full text-center text-[10px] font-semibold py-1.5 rounded-lg transition-opacity hover:opacity-70"
+                  style={{ background: accentColor + "10", color: accentColor }}
+                  data-testid={`${testIdPrefix}-view-all-btn`}
+                >
+                  View all {askThreads.length} conversations →
+                </button>
+              )}
             </div>
           </div>
         )}

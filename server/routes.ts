@@ -6902,6 +6902,23 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   });
 
   // ── Ask Innovatr Bar — DB-backed conversation history ──
+  // List all company-scoped Ask threads (100 most recent, includes userName)
+  app.get("/api/member/ask/threads/all", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const companyId = req.user!.companyId ?? null;
+      if (!companyId) {
+        // No company: return user's own threads only
+        const userId = req.user!.id;
+        const all = await storage.getRaThreadsForMember(userId, null);
+        return res.json(all.filter(t => t.sources.startsWith("ask_")).slice(0, 100));
+      }
+      const threads = await storage.getRaThreadsForCompany(companyId);
+      res.json(threads.filter(t => t.sources.startsWith("ask_")));
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // List threads for the current user/company filtered by phase
   app.get("/api/member/ask/threads", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {

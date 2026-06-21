@@ -50,6 +50,7 @@ const ActPage = lazy(() => import("@/pages/portal/ActPage"));
 const HealthPage = lazy(() => import("@/pages/portal/HealthPage"));
 const ReportDetailPage = lazy(() => import("@/pages/portal/ReportDetailPage"));
 const AskPage = lazy(() => import("@/pages/portal/AskPage"));
+const ConversationsPage = lazy(() => import("@/pages/portal/ConversationsPage"));
 const Sitemap = lazy(() => import("@/pages/Sitemap"));
 const SchemaAndJourneys = lazy(() => import("@/pages/SchemaAndJourneys"));
 
@@ -117,6 +118,7 @@ function Router() {
           <Route path="/portal/act" component={ActPage} />
           <Route path="/portal/health" component={HealthPage} />
           <Route path="/portal/ask" component={AskPage} />
+          <Route path="/portal/conversations" component={ConversationsPage} />
           <Route path="/portal/research">{() => <Redirect to="/portal/test" />}</Route>
           <Route path="/portal/deals" component={MemberDeals} />
           <Route path="/portal/reports/:id" component={ReportDetailPage} />
