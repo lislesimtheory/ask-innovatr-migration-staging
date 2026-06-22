@@ -12,6 +12,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, MessageSquare, Send,
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
+  Clock, Plus, History,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -98,6 +99,37 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
 type DmSource = { id: string; name: string; status?: string };
 type ChatMessage = { role: "user" | "ai"; content: string; dmSources?: DmSource[] };
 
+type DmChatSession = {
+  id: string;
+  createdAt: string;
+  preview: string;
+  docIds: string[];
+  messages: ChatMessage[];
+};
+
+const DM_SESSIONS_KEY = "dm_test_chat_sessions";
+const MAX_SESSIONS = 20;
+
+function loadSessions(): DmChatSession[] {
+  try { return JSON.parse(localStorage.getItem(DM_SESSIONS_KEY) ?? "[]"); }
+  catch { return []; }
+}
+
+function persistSessions(sessions: DmChatSession[]) {
+  localStorage.setItem(DM_SESSIONS_KEY, JSON.stringify(sessions.slice(-MAX_SESSIONS)));
+}
+
+function upsertSession(session: DmChatSession) {
+  const all = loadSessions();
+  const idx = all.findIndex(s => s.id === session.id);
+  if (idx >= 0) { all[idx] = session; } else { all.push(session); }
+  persistSessions(all);
+}
+
+function newSessionId() {
+  return `dms_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
 function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (id: string) => void }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mode, setMode] = useState<"full_ai" | "raw">("full_ai");
@@ -105,6 +137,9 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [rawText, setRawText] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<DmChatSession[]>(() => loadSessions().reverse());
+  const [showHistory, setShowHistory] = useState(false);
+  const sessionIdRef = useRef<string>(newSessionId());
   const bottomRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -113,6 +148,51 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  const saveCurrentSession = useCallback((msgs: ChatMessage[], docIds: string[]) => {
+    if (msgs.length === 0) return;
+    const firstUser = msgs.find(m => m.role === "user");
+    if (!firstUser) return;
+    const session: DmChatSession = {
+      id: sessionIdRef.current,
+      createdAt: new Date().toISOString(),
+      preview: firstUser.content.slice(0, 80),
+      docIds,
+      messages: msgs,
+    };
+    upsertSession(session);
+    setSessions(loadSessions().reverse());
+  }, []);
+
+  const startNewChat = useCallback(() => {
+    saveCurrentSession(messages, selectedIds);
+    setMessages([]);
+    setQuery("");
+    setSelectedIds([]);
+    setRawText(null);
+    sessionIdRef.current = newSessionId();
+  }, [messages, selectedIds, saveCurrentSession]);
+
+  const loadSession = useCallback((session: DmChatSession) => {
+    saveCurrentSession(messages, selectedIds);
+    sessionIdRef.current = session.id;
+    setMessages(session.messages);
+    setSelectedIds(session.docIds);
+    setShowHistory(false);
+    setQuery("");
+  }, [messages, selectedIds, saveCurrentSession]);
+
+  const deleteSession = useCallback((id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const all = loadSessions().filter(s => s.id !== id);
+    persistSessions(all);
+    setSessions(all.reverse());
+    if (sessionIdRef.current === id) {
+      setMessages([]);
+      setSelectedIds([]);
+      sessionIdRef.current = newSessionId();
+    }
+  }, []);
 
   const toggleDoc = (id: string) => {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -200,18 +280,21 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
           } catch { /* skip */ }
         }
       }
-      // Attach dm_sources to the completed AI message
-      if (pendingDmSources.length > 0) {
-        setMessages(prev => {
-          const updated = [...prev];
+      // Attach dm_sources and auto-save the session
+      setMessages(prev => {
+        const updated = [...prev];
+        if (pendingDmSources.length > 0) {
           updated[updated.length - 1] = { ...updated[updated.length - 1], dmSources: pendingDmSources };
-          return updated;
-        });
-      }
+        }
+        // Save completed session to localStorage
+        saveCurrentSession(updated, selectedIds);
+        return updated;
+      });
     } catch (err: any) {
       setMessages(prev => {
         const updated = [...prev];
         updated[updated.length - 1] = { role: "ai", content: "Sorry, something went wrong. Please try again." };
+        saveCurrentSession(updated, selectedIds);
         return updated;
       });
     } finally {
@@ -221,27 +304,94 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant={mode === "full_ai" ? "default" : "outline"}
-          onClick={() => { setMode("full_ai"); setRawText(null); }}
-          data-testid="button-mode-full-ai"
-        >
-          <Sparkles className="w-3.5 h-3.5 mr-1" /> Full AI Mode
-        </Button>
-        <Button
-          size="sm"
-          variant={mode === "raw" ? "default" : "outline"}
-          onClick={() => { setMode("raw"); setRawText(null); }}
-          data-testid="button-mode-raw"
-        >
-          <Eye className="w-3.5 h-3.5 mr-1" /> Raw Extraction
-        </Button>
-        <span className="text-xs text-muted-foreground ml-1">
-          {mode === "full_ai" ? "Uses Ask Innovatr logic with selected docs as context" : "View extracted text directly"}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={mode === "full_ai" ? "default" : "outline"}
+            onClick={() => { setMode("full_ai"); setRawText(null); }}
+            data-testid="button-mode-full-ai"
+          >
+            <Sparkles className="w-3.5 h-3.5 mr-1" /> Full AI Mode
+          </Button>
+          <Button
+            size="sm"
+            variant={mode === "raw" ? "default" : "outline"}
+            onClick={() => { setMode("raw"); setRawText(null); }}
+            data-testid="button-mode-raw"
+          >
+            <Eye className="w-3.5 h-3.5 mr-1" /> Raw Extraction
+          </Button>
+          <span className="text-xs text-muted-foreground ml-1">
+            {mode === "full_ai" ? "Uses Ask Innovatr logic with selected docs as context" : "View extracted text directly"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setShowHistory(h => !h)}
+            data-testid="button-toggle-history"
+          >
+            <History className="w-3.5 h-3.5 mr-1" />
+            History {sessions.length > 0 && <span className="ml-1 text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold">{sessions.length}</span>}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={startNewChat}
+            data-testid="button-new-chat"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1" /> New Chat
+          </Button>
+        </div>
       </div>
+
+      {showHistory && (
+        <div className="border rounded-md bg-white" data-testid="panel-chat-history">
+          <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
+            <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-xs font-medium text-muted-foreground">Past chat sessions (stored locally)</span>
+          </div>
+          {sessions.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-4">No saved sessions yet. Sessions are saved automatically after each AI response.</p>
+          ) : (
+            <div className="max-h-52 overflow-y-auto divide-y">
+              {sessions.map(s => {
+                const isCurrent = s.id === sessionIdRef.current;
+                const date = new Date(s.createdAt);
+                const dateStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                const timeStr = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => loadSession(s)}
+                    data-testid={`button-load-session-${s.id}`}
+                    className={`w-full flex items-start justify-between gap-3 px-3 py-2.5 text-left hover:bg-violet-50 transition-colors ${isCurrent ? "bg-violet-50/60" : ""}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-gray-800 truncate">{s.preview || "(empty)"}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        {dateStr} · {timeStr} · {s.messages.filter(m => m.role === "user").length} message{s.messages.filter(m => m.role === "user").length !== 1 ? "s" : ""}
+                        {s.docIds.length > 0 && ` · ${s.docIds.length} doc${s.docIds.length !== 1 ? "s" : ""}`}
+                      </p>
+                    </div>
+                    {isCurrent && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold flex-shrink-0 self-center">Current</span>}
+                    <button
+                      onClick={e => deleteSession(s.id, e)}
+                      data-testid={`button-delete-session-${s.id}`}
+                      className="flex-shrink-0 self-center p-1 rounded hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors"
+                      title="Delete session"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {readyDocs.length > 0 && (
         <div>
