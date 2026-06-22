@@ -31,6 +31,10 @@ export interface RaLlmOptions {
   studies: ResearchStudy[];
   clientReportContext: ClientReportContext[];
   csvDataContext: CsvDataSummary[];
+  /** Innovatr Trends Library extracts — shared content, NOT company-proprietary.
+   *  Kept separate from csvDataContext so they appear under TREND INTELLIGENCE,
+   *  never under the COMPANY DATA section. */
+  libraryExtracts?: CsvDataSummary[];
   trendResults: SearchResult[];
   conversationHistory: Array<{ role: "user" | "assistant"; content: string }>;
   systemPromptOverride?: string | null;
@@ -277,16 +281,29 @@ function buildUserMessage(opts: RaLlmOptions): string {
     studies,
     clientReportContext,
     csvDataContext,
+    libraryExtracts,
     conversationHistory,
   } = opts;
 
   const sections: string[] = [];
 
-  if (trendResults.length > 0) {
-    const excerpts = trendResults.slice(0, 8).map((r, i) =>
-      `[${i + 1}] "${r.entry.title}" (${r.entry.series} series)\n${r.excerpt.slice(0, 400)}`
-    ).join("\n\n");
-    sections.push(`=== INNOVATR TREND INTELLIGENCE (shared — available to all clients) ===\n${excerpts}`);
+  // ── Innovatr Trends Library ────────────────────────────────────────────────
+  // Both vector-search results AND full-text library extracts go here.
+  // These are Innovatr-owned, shared documents — NEVER company-proprietary.
+  const hasLibraryExtracts = (libraryExtracts ?? []).length > 0;
+  if (trendResults.length > 0 || hasLibraryExtracts) {
+    const parts: string[] = [];
+    if (trendResults.length > 0) {
+      const excerpts = trendResults.slice(0, 8).map((r, i) =>
+        `[${i + 1}] "${r.entry.title}" (${r.entry.series} series)\n${r.excerpt.slice(0, 400)}`
+      ).join("\n\n");
+      parts.push(excerpts);
+    }
+    if (hasLibraryExtracts) {
+      const libStr = formatCsvSummariesForContext(libraryExtracts!);
+      parts.push(`Full-text library documents (Innovatr-owned, shared with all clients — NOT proprietary to this company):\n${libStr}`);
+    }
+    sections.push(`=== INNOVATR TREND INTELLIGENCE (shared — available to all clients) ===\n${parts.join("\n\n")}`);
   } else if (sources === "trends" || sources === "combined") {
     sections.push(`=== INNOVATR TREND INTELLIGENCE ===\nNo trend library results matched this query. Acknowledge this gap in your answer.`);
   }

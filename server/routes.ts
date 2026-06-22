@@ -7556,7 +7556,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         clientDataPromise,
         libraryExtractPromise2,
       ]);
-      const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...libraryExtractContext2]);
+      // Keep company DM docs separate from Innovatr library extracts.
+      // Library extracts are Innovatr-owned shared content — they must NOT be
+      // merged into csvDataContext (company data) or the LLM mislabels them as
+      // "[CompanyName]'s own document".
+      const csvDataContext = capAggregateExtractedText(clientCsvContext2);
+      const libraryExtracts = capAggregateExtractedText(libraryExtractContext2);
 
       // ── Resolve provider config from raSet ────────────────────────────────
       const raProviderConfig = raSet ? {
@@ -7585,6 +7590,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         studies,
         clientReportContext,
         csvDataContext,
+        libraryExtracts,
         trendResults,
         conversationHistory,
         systemPromptOverride: raSet?.systemPromptOverride,
