@@ -326,6 +326,7 @@ export interface IStorage {
   getArchivedRaThreadsForCompany(companyId: string): Promise<(RaThread & { userName?: string | null })[]>;
   updateRaThread(id: string, updates: Partial<Pick<RaThread, "title" | "sources" | "updatedAt" | "preview">>): Promise<void>;
   archiveRaThread(id: string): Promise<void>;
+  archiveAllRaThreadsForCompany(companyId: string): Promise<void>;
   deleteRaThread(id: string): Promise<void>;
   createRaMessage(msg: InsertRaMessage): Promise<RaMessage>;
   getRaMessagesByThread(threadId: string): Promise<RaMessage[]>;
@@ -2560,6 +2561,12 @@ export class DatabaseStorage implements IStorage {
 
   async archiveRaThread(id: string): Promise<void> {
     await db.update(raThreads).set({ archived: true, updatedAt: new Date() }).where(eq(raThreads.id, id));
+  }
+
+  async archiveAllRaThreadsForCompany(companyId: string): Promise<void> {
+    await db.update(raThreads)
+      .set({ archived: true, updatedAt: new Date() })
+      .where(and(eq(raThreads.companyId, companyId), eq(raThreads.archived, false)));
   }
 
   async deleteRaThread(id: string): Promise<void> {

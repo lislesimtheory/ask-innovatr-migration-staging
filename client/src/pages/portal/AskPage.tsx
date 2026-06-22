@@ -31,7 +31,7 @@ export default function AskPage() {
                 <MessageSquare className="w-3 h-3" />
               </span>
               <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.55)" }}>
-                AI Research Assistant
+                AI Manager
               </span>
             </div>
             <h1 className="font-serif text-2xl sm:text-3xl leading-tight text-white">Ask Innovatr</h1>

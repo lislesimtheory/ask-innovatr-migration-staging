@@ -7314,6 +7314,41 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
+  // Admin: list archived threads for a company
+  app.get("/api/admin/ra/companies/:companyId/threads/archived", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const threads = await storage.getArchivedRaThreadsForCompany(companyId);
+      res.json(threads);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Admin: archive (soft-delete) a single thread
+  app.patch("/api/admin/ra/threads/:threadId/archive", requireAdmin, async (req, res) => {
+    try {
+      const { threadId } = req.params;
+      const thread = await storage.getRaThread(threadId);
+      if (!thread) return res.status(404).json({ error: "Not found" });
+      await storage.archiveRaThread(threadId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Admin: archive all active threads for a company (clear all)
+  app.patch("/api/admin/ra/companies/:companyId/threads/archive-all", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      await storage.archiveAllRaThreadsForCompany(companyId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Admin: get messages for any thread (no company scoping needed — admin access)
   app.get("/api/admin/ra/threads/:threadId/messages", requireAdmin, async (req, res) => {
     try {

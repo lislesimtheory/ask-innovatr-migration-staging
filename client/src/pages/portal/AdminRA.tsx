@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart,
@@ -173,6 +173,10 @@ function ConversationPanel({
   onClose: () => void;
 }) {
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const qc = useQueryClient();
+  const { toast } = useToast();
 
   const { data: threads = [], isLoading: threadsLoading } = useQuery<AdminRaThread[]>({
     queryKey: ["/api/admin/ra/companies", companyId, "threads"],
@@ -181,6 +185,17 @@ function ConversationPanel({
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
+    staleTime: 30_000,
+  });
+
+  const { data: archivedThreads = [], isLoading: archivedLoading } = useQuery<AdminRaThread[]>({
+    queryKey: ["/api/admin/ra/companies", companyId, "threads", "archived"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/companies/${companyId}/threads/archived`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: showArchived,
     staleTime: 30_000,
   });
 
@@ -195,7 +210,39 @@ function ConversationPanel({
     staleTime: 30_000,
   });
 
-  const selectedThread = threads.find(t => t.id === selectedThreadId) ?? null;
+  const archiveThread = useMutation({
+    mutationFn: async (threadId: string) => {
+      await apiRequest("PATCH", `/api/admin/ra/threads/${threadId}/archive`, {});
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/companies", companyId, "threads"] });
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/companies", companyId, "threads", "archived"] });
+      toast({ title: "Conversation archived", description: "The conversation has been soft-deleted and is retrievable." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to archive conversation.", variant: "destructive" }),
+  });
+
+  const clearAll = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PATCH", `/api/admin/ra/companies/${companyId}/threads/archive-all`, {});
+    },
+    onSuccess: () => {
+      setConfirmClearAll(false);
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/companies", companyId, "threads"] });
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/companies", companyId, "threads", "archived"] });
+      toast({ title: "All conversations cleared", description: "All active conversations have been archived." });
+    },
+    onError: () => {
+      setConfirmClearAll(false);
+      toast({ title: "Error", description: "Failed to clear conversations.", variant: "destructive" });
+    },
+  });
+
+  const activeList = threads;
+  const displayList = showArchived ? archivedThreads : activeList;
+  const isListLoading = showArchived ? archivedLoading : threadsLoading;
+
+  const selectedThread = [...threads, ...archivedThreads].find(t => t.id === selectedThreadId) ?? null;
 
   return (
     <div
@@ -204,7 +251,7 @@ function ConversationPanel({
       style={{ background: "rgba(0,0,0,0.35)" }}
     >
       <div
-        className="ml-auto flex flex-col h-full w-full sm:max-w-[440px]"
+        className="ml-auto flex flex-col h-full w-full sm:max-w-[480px]"
         style={{ background: "#fff", boxShadow: "-4px 0 32px rgba(0,0,0,0.14)" }}
         onClick={e => e.stopPropagation()}
       >
@@ -234,54 +281,140 @@ function ConversationPanel({
               )}
             </div>
           </div>
-          <button onClick={onClose} data-testid="ra-conv-close" className="flex-shrink-0 ml-2">
-            <X className="w-5 h-5" style={{ color: N400 }} />
-          </button>
+          <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+            {/* Only show controls on list view, not message view */}
+            {!selectedThreadId && (
+              <>
+                {/* Archived toggle */}
+                <button
+                  onClick={() => setShowArchived(s => !s)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+                  style={{
+                    background: showArchived ? `${VIO}12` : "#F5F5F5",
+                    color: showArchived ? VIO : N500,
+                  }}
+                  data-testid="ra-conv-toggle-archived"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  {showArchived ? "Active" : "Archived"}
+                </button>
+                {/* Clear all — only when viewing active */}
+                {!showArchived && threads.length > 0 && (
+                  confirmClearAll ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => clearAll.mutate()}
+                        disabled={clearAll.isPending}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
+                        style={{ background: "#FDECEA", color: CORAL }}
+                        data-testid="ra-conv-clear-confirm"
+                      >
+                        {clearAll.isPending ? "Clearing…" : "Confirm"}
+                      </button>
+                      <button
+                        onClick={() => setConfirmClearAll(false)}
+                        className="px-2 py-1.5 rounded-lg text-[11px] font-semibold"
+                        style={{ background: "#F5F5F5", color: N500 }}
+                        data-testid="ra-conv-clear-cancel"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmClearAll(true)}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+                      style={{ background: "#F5F5F5", color: N500 }}
+                      data-testid="ra-conv-clear-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Clear all
+                    </button>
+                  )
+                )}
+              </>
+            )}
+            <button onClick={onClose} data-testid="ra-conv-close">
+              <X className="w-5 h-5" style={{ color: N400 }} />
+            </button>
+          </div>
         </div>
+
+        {/* Archived banner */}
+        {showArchived && !selectedThreadId && (
+          <div className="px-5 py-2.5 flex items-center gap-2 flex-shrink-0" style={{ background: `${VIO}08`, borderBottom: `1px solid ${N200}` }}>
+            <ArchiveRestore className="w-3.5 h-3.5 flex-shrink-0" style={{ color: VIO }} />
+            <span className="text-[11px]" style={{ color: VIO }}>
+              Archived conversations are read-only and retrievable by admins.
+            </span>
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto">
           {!selectedThreadId ? (
             /* Thread list */
-            threadsLoading ? (
+            isListLoading ? (
               <div className="p-5 space-y-3">
                 {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-14 w-full" />)}
               </div>
-            ) : threads.length === 0 ? (
+            ) : displayList.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
                 <MessageSquare className="w-8 h-8" style={{ color: N200 }} />
-                <p className="text-sm" style={{ color: N400 }}>No conversations yet for this company.</p>
+                <p className="text-sm" style={{ color: N400 }}>
+                  {showArchived ? "No archived conversations for this company." : "No conversations yet for this company."}
+                </p>
               </div>
             ) : (
               <div>
-                {threads.map((thread, i) => {
+                {displayList.map((thread, i) => {
                   const dateStr = new Date(thread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
                   return (
-                    <button
+                    <div
                       key={thread.id}
-                      className="w-full text-left px-5 py-4 flex items-start gap-3 hover-elevate"
-                      style={{ borderBottom: i < threads.length - 1 ? `1px solid ${N200}` : undefined }}
-                      onClick={() => setSelectedThreadId(thread.id)}
-                      data-testid={`ra-thread-${thread.id}`}
+                      className="flex items-start gap-3 px-5 py-4"
+                      style={{ borderBottom: i < displayList.length - 1 ? `1px solid ${N200}` : undefined }}
                     >
-                      <div className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: `${VIO}12` }}>
-                        <MessageSquare className="w-4 h-4" style={{ color: VIO }} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate" style={{ color: VDK }}>
-                          {thread.title ?? "Untitled thread"}
+                      {/* Thread info — clickable */}
+                      <button
+                        className="flex-1 min-w-0 flex items-start gap-3 text-left hover-elevate rounded-lg"
+                        onClick={() => setSelectedThreadId(thread.id)}
+                        data-testid={`ra-thread-${thread.id}`}
+                      >
+                        <div className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5"
+                          style={{ background: showArchived ? "#F5F5F5" : `${VIO}12` }}>
+                          <MessageSquare className="w-4 h-4" style={{ color: showArchived ? N400 : VIO }} />
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: VIO_LT, color: VIO }}>
-                            {SOURCE_LABELS[thread.sources] ?? thread.sources}
-                          </span>
-                          <span className="text-[10px]" style={{ color: N400 }}>
-                            {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
-                          </span>
-                          <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium truncate" style={{ color: VDK }}>
+                            {thread.title ?? "Untitled thread"}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                              style={{ background: showArchived ? "#F5F5F5" : VIO_LT, color: showArchived ? N400 : VIO }}>
+                              {SOURCE_LABELS[thread.sources] ?? thread.sources}
+                            </span>
+                            <span className="text-[10px]" style={{ color: N400 }}>
+                              {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
+                            </span>
+                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
+                          </div>
                         </div>
-                      </div>
-                    </button>
+                      </button>
+                      {/* Archive button — only for active threads */}
+                      {!showArchived && (
+                        <button
+                          onClick={e => { e.stopPropagation(); archiveThread.mutate(thread.id); }}
+                          disabled={archiveThread.isPending}
+                          className="flex-shrink-0 p-1.5 rounded-lg mt-0.5"
+                          style={{ color: N400 }}
+                          title="Archive conversation"
+                          data-testid={`ra-archive-thread-${thread.id}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -447,7 +580,7 @@ function EditDrawer({
             {/* Enable toggle */}
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-sm font-semibold" style={{ color: VDK }}>Research Assistant enabled</div>
+                <div className="text-sm font-semibold" style={{ color: VDK }}>AI Manager enabled</div>
                 <div className="text-xs" style={{ color: N500 }}>Toggle off to show "unavailable" to this company's members.</div>
               </div>
               <button
@@ -984,7 +1117,7 @@ export default function AdminRA() {
           <Brain className="w-5 h-5" style={{ color: CORAL }} />
         </div>
         <div>
-          <div className="text-lg font-semibold" style={{ color: VDK }}>Research Assistant</div>
+          <div className="text-lg font-semibold" style={{ color: VDK }}>AI Manager</div>
           <div className="text-xs" style={{ color: N500 }}>Manage per-company settings, token budgets, and system prompt templates.</div>
         </div>
       </div>
