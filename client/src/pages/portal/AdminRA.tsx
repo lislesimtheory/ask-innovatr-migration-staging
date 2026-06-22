@@ -1246,15 +1246,27 @@ export default function AdminRA() {
                     <td className="px-4 py-4">
                       <span className="text-xs" style={{ color: N500 }}>{s ? resetDate : "—"}</span>
                     </td>
-                    <td className="px-4 py-4 text-right" onClick={e => e.stopPropagation()}>
-                      <button
-                        onClick={() => setEditingCompanyId(row.key)}
-                        className="flex items-center gap-1.5 ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold"
-                        style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
-                        data-testid={`ra-edit-${row.key}`}
-                      >
-                        <Edit2 className="w-3 h-3" /> Edit
-                      </button>
+                    <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-2">
+                        {!isGlobalRow && (
+                          <button
+                            onClick={() => setViewingCompanyId(row.key)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                            style={{ background: "#EEF2FF", color: "#4F46E5", border: `1px solid #C7D2FE` }}
+                            data-testid={`ra-view-conversations-${row.key}`}
+                          >
+                            <MessageSquare className="w-3 h-3" /> Conversations
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setEditingCompanyId(row.key)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                          style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
+                          data-testid={`ra-edit-${row.key}`}
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
