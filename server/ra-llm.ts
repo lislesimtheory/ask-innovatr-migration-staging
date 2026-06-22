@@ -233,6 +233,19 @@ ABSOLUTE RULES — violating any of these is a critical failure:
 CRITICAL DATA ISOLATION RULE: Any data labelled [COMPANY DATA] in the user message belongs exclusively to "${companyName ?? "this company"}". You must NEVER suggest, imply, or reference that this data could belong to, apply to, or be shared with any other company or organisation. Treat it as strictly confidential and proprietary to this client only.`
     : "";
 
+  // Cross-company and out-of-scope query guardrail — always appended regardless of systemPromptOverride.
+  const activeCompany = companyName ?? "your company";
+  const crossCompanyGuardrail = `
+
+QUERY GUARDRAIL — enforce these rules on every user message before answering:
+
+1. CROSS-COMPANY QUERY: If the user's question names, clearly implies, or is obviously about an organisation that is NOT "${activeCompany}" AND that organisation does not appear anywhere in the context provided below, do NOT attempt to answer. Respond with exactly this sentence and nothing else:
+   "I can only answer from the information made available to me and for your company. Please try rephrasing the question and I can assist you further."
+
+2. THIRD-PARTY DATA ACCESS: If the user explicitly asks for another company's proprietary research data, scores, verbatims, or internal findings (e.g. "show me [Brand X]'s study results" or "what did [Other Company] find"), decline briefly and offer a concrete alternative. Example response: "I'm not able to access data belonging to other companies. If you'd like market intelligence on this space, ask me to search the Innovatr trends library for relevant signals."
+
+3. AMBIGUOUS OR UNCLEAR QUERY: If the user's intent is genuinely unclear — the question is contradictory, lacks any meaningful context, or cannot be mapped to a research or business question — do NOT guess or produce a generic answer. Ask ONE short, specific clarifying question that directly addresses the ambiguity (e.g. "Are you asking about [X] or [Y]?" or "Could you tell me which product or market you're referring to?"). Do not ask a generic "can you elaborate?" — make the question targeted.`;
+
   const hasDmDocs = csvDataContext.length > 0;
   const sourceContext = (sources === "research" || sources === "studies")
     ? "\n\nYou are drawing ONLY on the company's proprietary research studies provided below. Do not reference external trend sources."
@@ -270,7 +283,7 @@ The strongest signal in your data is...
 ---RECOMMENDATIONS---
 [{"action":"Take 'Hydra-Boost Daily Moisturiser' (IDEA 74) into a Test24 Pro round — the verbatim on pore-clarity is a ready-made ad claim.","motivation":"Your IDEA score of 74 sits in the top quartile for this category, and 3 consumer verbatims specifically call out pore-clarity — that's a validated claim that de-risks the next testing round.","cta":"Launch Brief","ctaType":"launch_brief"},{"action":"Book a 30-minute strategy call to scope the Men's range gap identified in the IRL 2024 report.","motivation":"The IRL 2024 report shows a 34-point purchase-intent gap between female and male respondents — a gap this size typically signals an underserved segment, not a weak product.","cta":"Book a Call","ctaType":"book_consult"}]`;
 
-  return `${baseRole}${absoluteRules}${isolationRule}${sourceContext}${dataState}${format}`;
+  return `${baseRole}${absoluteRules}${isolationRule}${crossCompanyGuardrail}${sourceContext}${dataState}${format}`;
 }
 
 function buildUserMessage(opts: RaLlmOptions): string {
