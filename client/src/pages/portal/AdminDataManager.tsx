@@ -594,10 +594,6 @@ function DocDetailPanel({
       </div>
 
       <div className="flex flex-wrap gap-2 pt-2 border-t">
-        <Button size="sm" onClick={handleSave} disabled={saving} data-testid="button-save-doc">
-          {saving ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Check className="w-3.5 h-3.5 mr-1" />}
-          Save
-        </Button>
         {canAnalyse && (
           <Button size="sm" variant="outline" onClick={handleAnalyse} disabled={analysing} data-testid="button-analyse-doc">
             {analysing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
@@ -610,6 +606,10 @@ function DocDetailPanel({
             Push to Library
           </Button>
         )}
+        <Button size="sm" onClick={handleSave} disabled={saving} data-testid="button-save-doc">
+          {saving ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Check className="w-3.5 h-3.5 mr-1" />}
+          Save
+        </Button>
         {doc.pushedToLibrary && (
           <Badge className="bg-green-50 text-green-700 border-green-200 self-center">
             <Check className="w-3 h-3 mr-1" /> In Library
@@ -906,23 +906,25 @@ export default function AdminDataManager() {
                               {doc.detectedIndustry && (
                                 <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
                               )}
+                              {canAnalyse && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-5 px-2 text-[11px] border-violet-300 text-violet-700 hover:bg-violet-50"
+                                  onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
+                                  disabled={analysingId === doc.id}
+                                  data-testid={`button-analyse-${doc.id}`}
+                                >
+                                  {analysingId === doc.id
+                                    ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    : <Sparkles className="w-3 h-3 mr-1" />}
+                                  {analysingId === doc.id ? "Running…" : "Run with AI"}
+                                </Button>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            {canAnalyse && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
-                                disabled={analysingId === doc.id}
-                                title="Run AI analysis"
-                                data-testid={`button-analyse-${doc.id}`}
-                              >
-                                {analysingId === doc.id
-                                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  : <Sparkles className="w-3.5 h-3.5 text-violet-500" />}
-                              </Button>
-                            )}
+                            {/* Run with AI moved to badge row above */}
                             <Button
                               size="icon"
                               variant="ghost"
