@@ -563,8 +563,11 @@ export function buildRecommendations(
   const recs: string[] = [];
   const q = query.toLowerCase();
 
-  if (csvSummaries.length > 0) {
-    recs.push(`The raw respondent data across ${csvSummaries.reduce((a, s) => a + s.rowCount, 0)} survey responses provides a statistically grounded baseline — prioritise hypotheses that align with the dominant patterns in your data files before exploring new research directions.`);
+  const totalSurveyRows = csvSummaries.reduce((a, s) => a + s.rowCount, 0);
+  if (csvSummaries.length > 0 && totalSurveyRows > 0) {
+    recs.push(`The raw respondent data across ${totalSurveyRows} survey responses provides a statistically grounded baseline — prioritise hypotheses that align with the dominant patterns in your data files before exploring new research directions.`);
+  } else if (studies.length === 0 && clientReports.length === 0 && totalSurveyRows === 0) {
+    recs.push("Launch a Test24 Brief to collect your first survey data — you're one study away from having real respondent insights to act on.");
   }
 
   if (clientReports.length > 0) {
