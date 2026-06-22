@@ -95,7 +95,7 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
   );
 }
 
-type DmSource = { id: string; name: string };
+type DmSource = { id: string; name: string; status?: string };
 type ChatMessage = { role: "user" | "ai"; content: string; dmSources?: DmSource[] };
 
 function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (id: string) => void }) {
@@ -310,18 +310,35 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
                 {msg.role === "ai" && msg.dmSources && msg.dmSources.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 max-w-[85%]" data-testid={`dm-sources-${i}`}>
                     <span className="text-[10px] text-muted-foreground self-center">Sources:</span>
-                    {msg.dmSources.map(src => (
-                      <button
-                        key={src.id}
-                        onClick={() => onOpenDoc?.(src.id)}
-                        data-testid={`dm-source-chip-${src.id}`}
-                        className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700 text-[11px] font-medium hover:bg-violet-100 transition-colors"
-                        title={src.name}
-                      >
-                        <FileText className="w-3 h-3 flex-shrink-0" />
-                        <span className="max-w-[140px] truncate">{src.name}</span>
-                      </button>
-                    ))}
+                    {msg.dmSources.map(src => {
+                      const statusLabel =
+                        src.status === "ai_ready" ? "AI Ready" :
+                        src.status === "extracted" ? "Extracted" :
+                        src.status === "extracting" ? "Extracting" :
+                        src.status === "pending" ? "Pending" :
+                        src.status === "failed" ? "Failed" :
+                        src.status ?? "Ready";
+                      const statusColor =
+                        src.status === "ai_ready" ? "bg-green-100 text-green-700" :
+                        src.status === "extracted" ? "bg-blue-100 text-blue-700" :
+                        src.status === "failed" ? "bg-red-100 text-red-700" :
+                        "bg-gray-100 text-gray-600";
+                      return (
+                        <button
+                          key={src.id}
+                          onClick={() => onOpenDoc?.(src.id)}
+                          data-testid={`dm-source-chip-${src.id}`}
+                          className="flex items-center gap-1.5 pl-2 pr-1.5 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700 text-[11px] font-medium hover:bg-violet-100 transition-colors"
+                          title={src.name}
+                        >
+                          <FileText className="w-3 h-3 flex-shrink-0" />
+                          <span className="max-w-[120px] truncate">{src.name}</span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${statusColor}`} data-testid={`dm-source-status-${src.id}`}>
+                            {statusLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

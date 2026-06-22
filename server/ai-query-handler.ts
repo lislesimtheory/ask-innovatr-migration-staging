@@ -74,6 +74,8 @@ export interface CsvDataSummary {
   sourceUrl?: string;
   /** Data Manager document ID — set only for DM-sourced entries, used for source attribution */
   dmDocId?: string;
+  /** Data Manager document extraction status — passed through for UI source badges */
+  dmDocStatus?: string;
 }
 
 /**

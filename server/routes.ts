@@ -6789,6 +6789,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     aiSummary: d.aiSummary ?? null,
                     sourceUrl: slug ? `/portal/insights/${slug}` : undefined,
                     dmDocId: d.id,
+                    dmDocStatus: d.extractionStatus ?? undefined,
                   } as CsvDataSummary;
                 });
               } catch {
@@ -6932,7 +6933,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // Emit which Data Manager documents were injected as context for this answer
       const dmSourcesList = dataManagerContext
         .filter(d => d.dmDocId)
-        .map(d => ({ id: d.dmDocId!, name: d.filename }));
+        .map(d => ({ id: d.dmDocId!, name: d.filename, status: d.dmDocStatus ?? "ai_ready" }));
       if (dmSourcesList.length > 0) {
         sendEvent({ type: "dm_sources", sources: dmSourcesList });
       }
