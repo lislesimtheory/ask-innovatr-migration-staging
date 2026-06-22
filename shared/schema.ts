@@ -1193,6 +1193,7 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   // File identity
   originalName: text("original_name").notNull(),
+  friendlyName: text("friendly_name"),
   fileType: varchar("file_type", { length: 10 }).notNull(), // "pdf" | "pptx" | "docx" | "csv"
   mimeType: text("mime_type").notNull(),
   fileSizeBytes: integer("file_size_bytes"),

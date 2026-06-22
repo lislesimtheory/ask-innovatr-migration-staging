@@ -431,7 +431,7 @@ export function AskInnovatrBar({
   });
 
   // AI-ready Data Manager trend docs available to this user
-  interface DmDoc { id: string; originalName: string; docType: string; reportCategory?: string | null; fileType: string; aiSummary?: string | null; aiTags?: string[] | null; aiIndustry?: string | null }
+  interface DmDoc { id: string; originalName: string; friendlyName?: string | null; docType: string; reportCategory?: string | null; fileType: string; aiSummary?: string | null; aiTags?: string[] | null; aiIndustry?: string | null }
   const { data: dmDocs = [] } = useQuery<DmDoc[]>({
     queryKey: ["/api/member/data-manager/docs", effectiveCompanyId],
     queryFn: async () => {
@@ -944,7 +944,7 @@ export function AskInnovatrBar({
                 {trendTypeDmDocs.map(doc => {
                   const isOpen = expandedDmDocId === doc.id;
                   const isSel  = selectedDmDocIds.has(doc.id);
-                  const name   = doc.originalName.replace(/\.[^.]+$/, "");
+                  const name   = (doc.friendlyName || doc.originalName).replace(/\.[^.]+$/, "");
                   const recommended = isDmRecommended(doc);
                   const DM_CHIP_BG = accentColor + "15";
 
@@ -1081,7 +1081,7 @@ export function AskInnovatrBar({
               clientDmDocs.map(doc => {
                 const isOpen = expandedDmDocId === doc.id;
                 const isSel  = selectedDmDocIds.has(doc.id);
-                const name   = doc.originalName.replace(/\.[^.]+$/, "");
+                const name   = (doc.friendlyName || doc.originalName).replace(/\.[^.]+$/, "");
                 return (
                   <div key={doc.id} style={{ borderBottom: `1px solid ${N200}` }}>
                     <div

@@ -18,6 +18,7 @@ import { apiRequest } from "@/lib/queryClient";
 interface DataManagerDoc {
   id: string;
   originalName: string;
+  friendlyName: string | null;
   fileType: string;
   mimeType: string;
   fileSizeBytes: number | null;
@@ -340,6 +341,7 @@ function DocDetailPanel({
     queryFn: () => fetch(`/api/admin/data-manager/${docId}`).then(r => r.json()),
   });
 
+  const [localFriendlyName, setLocalFriendlyName] = useState<string>("");
   const [localTags, setLocalTags] = useState<string>("");
   const [localSummary, setLocalSummary] = useState<string>("");
   const [localIndustry, setLocalIndustry] = useState<string>("");
@@ -353,6 +355,7 @@ function DocDetailPanel({
 
   useEffect(() => {
     if (doc) {
+      setLocalFriendlyName(doc.friendlyName ?? "");
       setLocalTags((doc.metaTags ?? []).join(", "));
       setLocalSummary(doc.aiSummary ?? "");
       setLocalIndustry(doc.detectedIndustry ?? "");
@@ -382,6 +385,7 @@ function DocDetailPanel({
     try {
       const tags = localTags.split(",").map(t => t.trim()).filter(Boolean);
       const body: Record<string, any> = {
+        friendlyName: localFriendlyName.trim() || null,
         metaTags: tags,
         aiSummary: localSummary || null,
         detectedIndustry: localIndustry || null,
@@ -442,7 +446,10 @@ function DocDetailPanel({
         <div className="flex items-center gap-2 min-w-0">
           <FileIcon className="w-5 h-5 text-violet-600 shrink-0" />
           <div className="min-w-0">
-            <p className="font-medium text-sm truncate">{doc.originalName}</p>
+            <p className="font-medium text-sm truncate">{doc.friendlyName || doc.originalName}</p>
+            {doc.friendlyName && (
+              <p className="text-[11px] text-muted-foreground truncate">{doc.originalName}</p>
+            )}
             <p className="text-xs text-muted-foreground">
               {doc.characterCount?.toLocaleString()} chars
               {doc.pageCount != null ? ` · ${doc.pageCount} ${doc.fileType === "csv" ? "rows" : "pages"}` : ""}
@@ -465,6 +472,17 @@ function DocDetailPanel({
       )}
 
       <div className="space-y-3">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Friendly Name</label>
+          <Input
+            className="mt-1 text-sm"
+            placeholder={doc.originalName.replace(/\.[^.]+$/, "")}
+            value={localFriendlyName}
+            onChange={e => setLocalFriendlyName(e.target.value)}
+            data-testid="input-friendly-name"
+          />
+          <p className="text-[11px] text-muted-foreground mt-1">Display name shown in the UI and RA sources. Leave blank to use the filename.</p>
+        </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Document Type</label>
           <div className="flex gap-2 mt-1">
@@ -879,7 +897,7 @@ export default function AdminDataManager() {
                         >
                           <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{doc.originalName}</p>
+                            <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
                             <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                               <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
                               <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : "border-blue-300 text-blue-700"}`}>

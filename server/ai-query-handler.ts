@@ -70,6 +70,8 @@ export interface CsvDataSummary {
   extractedText?: string;
   /** AI-generated summary of the document — shown in the Sources panel */
   aiSummary?: string | null;
+  /** Link to view this document (e.g. Insights Library URL for pushed DM docs) */
+  sourceUrl?: string;
 }
 
 /**
@@ -627,7 +629,7 @@ export function buildCitations(
       title: asset.reportTitle,
       series: "Data Manager",
       excerpt,
-      url: "",
+      url: asset.sourceUrl ?? "",
       score: 95,
     });
   }

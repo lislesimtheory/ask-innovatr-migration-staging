@@ -6721,19 +6721,33 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   // No explicit selection: auto-inject all company-scoped AI-ready docs
                   docs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
                 }
-                return docs
-                  .filter((d: any) => d.extractedText && d.extractedText.length > 0)
-                  .slice(0, 5)
-                  .map((d: any) => ({
-                    filename: d.originalName,
-                    reportTitle: d.originalName.replace(/\.[^.]+$/, ""),
+                const eligible = docs.filter((d: any) => d.extractedText && d.extractedText.length > 0).slice(0, 5);
+                // Bulk-fetch pushed report slugs so pushed DM docs can link to the Insights Library
+                const pushedIds = eligible.map((d: any) => d.pushedReportId).filter(Boolean) as string[];
+                const slugMap = new Map<string, string>();
+                if (pushedIds.length > 0) {
+                  try {
+                    const allReports = await storage.getAllReports();
+                    for (const r of allReports) {
+                      if (r.slug && pushedIds.includes(r.id)) slugMap.set(r.id, r.slug);
+                    }
+                  } catch { /* best-effort */ }
+                }
+                return eligible.map((d: any) => {
+                  const displayName = d.friendlyName || d.originalName;
+                  const slug = d.pushedReportId ? slugMap.get(d.pushedReportId) : undefined;
+                  return {
+                    filename: displayName,
+                    reportTitle: displayName.replace(/\.[^.]+$/, ""),
                     rowCount: 0,
                     columns: [],
                     numericStats: {},
                     categoricalStats: {},
                     extractedText: d.extractedText!,
                     aiSummary: d.aiSummary ?? null,
-                  } as CsvDataSummary));
+                    sourceUrl: slug ? `/portal/insights/${slug}` : undefined,
+                  } as CsvDataSummary;
+                });
               } catch {
                 return [];
               }
@@ -7143,6 +7157,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const safe = docs.map(d => ({
         id: d.id,
         originalName: d.originalName,
+        friendlyName: (d as any).friendlyName ?? null,
         docType: d.docType,
         reportCategory: d.reportCategory ?? null,
         fileType: d.fileType,
@@ -7952,7 +7967,7 @@ ${snippet}`;
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
-      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true, reportCategory: true };
+      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true, reportCategory: true, friendlyName: true };
       const updates: Record<string, any> = {};
       for (const key of Object.keys(req.body)) {
         if (allowed[key]) updates[key] = req.body[key];
