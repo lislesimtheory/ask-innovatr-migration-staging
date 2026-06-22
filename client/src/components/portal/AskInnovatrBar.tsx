@@ -1006,6 +1006,86 @@ export function AskInnovatrBar({
     );
   }
 
+  // ── Inline markdown helpers ────────────────────────────────────────────────
+  function renderInlineMd(text: string, key?: number) {
+    const parts = text.split(/\*\*(.+?)\*\*/g);
+    return (
+      <span key={key}>
+        {parts.map((part, i) =>
+          i % 2 === 1 ? <strong key={i}>{part}</strong> : part
+        )}
+      </span>
+    );
+  }
+
+  function renderMarkdownContent(content: string, streaming: boolean) {
+    const lines = content.split("\n");
+    const elements: JSX.Element[] = [];
+    const bulletBuffer: string[] = [];
+    let keyIdx = 0;
+
+    const flushBullets = () => {
+      if (bulletBuffer.length > 0) {
+        elements.push(
+          <ul key={`ul-${keyIdx++}`} className="flex flex-col gap-0.5 my-1 pl-1">
+            {bulletBuffer.map((b, i) => (
+              <li key={i} className="flex gap-1.5 items-start text-sm leading-relaxed" style={{ color: VDK }}>
+                <span className="flex-shrink-0 w-1 h-1 rounded-full mt-[0.45em]" style={{ background: accentColor }} />
+                <span>{renderInlineMd(b)}</span>
+              </li>
+            ))}
+          </ul>
+        );
+        bulletBuffer.length = 0;
+      }
+    };
+
+    for (const line of lines) {
+      if (/^## /.test(line)) {
+        flushBullets();
+        elements.push(
+          <div key={keyIdx++} className="font-semibold text-sm mt-3 mb-0.5" style={{ color: VDK }}>
+            {renderInlineMd(line.slice(3).trim())}
+          </div>
+        );
+      } else if (/^### /.test(line)) {
+        flushBullets();
+        elements.push(
+          <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: VDK }}>
+            {renderInlineMd(line.slice(4).trim())}
+          </div>
+        );
+      } else if (/^[-*] /.test(line)) {
+        bulletBuffer.push(line.slice(2).trim());
+      } else if (line.trim() === "") {
+        flushBullets();
+        if (elements.length > 0) {
+          elements.push(<div key={keyIdx++} className="h-1.5" />);
+        }
+      } else {
+        flushBullets();
+        elements.push(
+          <p key={keyIdx++} className="text-sm leading-relaxed" style={{ color: VDK }}>
+            {renderInlineMd(line)}
+          </p>
+        );
+      }
+    }
+    flushBullets();
+
+    return (
+      <div className="flex flex-col gap-0.5">
+        {elements}
+        {streaming && (
+          <span
+            className="inline-block w-0.5 h-3.5 ml-0.5 align-middle rounded-sm"
+            style={{ background: accentColor, animation: "pulse 1s cubic-bezier(0.4,0,0.6,1) infinite" }}
+          />
+        )}
+      </div>
+    );
+  }
+
   // ── AI response renderer ──────────────────────────────────────────────────
   function renderAiContent(msg: ChatMessage) {
     const isThinking = msg.streaming && !msg.content;
@@ -1023,15 +1103,7 @@ export function AskInnovatrBar({
         {isThinking ? (
           <ThinkingIndicator color={accentColor} />
         ) : (
-          <p className="text-sm leading-relaxed" style={{ color: VDK, whiteSpace: "pre-wrap" }}>
-            {msg.content || null}
-            {msg.streaming && (
-              <span
-                className="inline-block w-0.5 h-3.5 ml-0.5 align-middle rounded-sm"
-                style={{ background: accentColor, animation: "pulse 1s cubic-bezier(0.4,0,0.6,1) infinite" }}
-              />
-            )}
-          </p>
+          renderMarkdownContent(msg.content || "", msg.streaming ?? false)
         )}
 
         {!msg.streaming && msg.meta && (
