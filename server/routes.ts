@@ -7403,6 +7403,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
+  // Admin: list declined guardrail events for a company
+  app.get("/api/admin/ra/companies/:companyId/declined", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const events = await storage.getDeclinedRaEventsByCompany(companyId);
+      res.json(events);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Admin: archive all active threads for a company (clear all)
   app.patch("/api/admin/ra/companies/:companyId/threads/archive-all", requireAdmin, async (req, res) => {
     try {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart,
@@ -178,6 +178,16 @@ const SOURCE_LABELS: Record<string, string> = {
   combined: "Combined",
 };
 
+interface DeclinedRaEvent {
+  id: string;
+  userId: string;
+  userEmail: string | null;
+  query: string;
+  createdAt: string;
+}
+
+type ConvTab = "active" | "archived" | "declined";
+
 function ConversationPanel({
   companyId,
   companyName,
@@ -188,7 +198,7 @@ function ConversationPanel({
   onClose: () => void;
 }) {
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [tab, setTab] = useState<ConvTab>("active");
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -210,7 +220,18 @@ function ConversationPanel({
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
-    enabled: showArchived,
+    enabled: tab === "archived",
+    staleTime: 30_000,
+  });
+
+  const { data: declinedEvents = [], isLoading: declinedLoading } = useQuery<DeclinedRaEvent[]>({
+    queryKey: ["/api/admin/ra/companies", companyId, "declined"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/companies/${companyId}/declined`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: tab === "declined",
     staleTime: 30_000,
   });
 
@@ -253,11 +274,15 @@ function ConversationPanel({
     },
   });
 
-  const activeList = threads;
-  const displayList = showArchived ? archivedThreads : activeList;
-  const isListLoading = showArchived ? archivedLoading : threadsLoading;
-
+  const displayList = tab === "archived" ? archivedThreads : threads;
+  const isListLoading = tab === "archived" ? archivedLoading : threadsLoading;
   const selectedThread = [...threads, ...archivedThreads].find(t => t.id === selectedThreadId) ?? null;
+
+  const TAB_CONFIG: { key: ConvTab; label: string; icon: React.ReactNode; count?: number }[] = [
+    { key: "active", label: "Active", icon: <MessageSquare className="w-3 h-3" />, count: threads.length },
+    { key: "archived", label: "Archived", icon: <Archive className="w-3 h-3" /> },
+    { key: "declined", label: "Declined", icon: <ShieldOff className="w-3 h-3" />, count: declinedEvents.length || undefined },
+  ];
 
   return (
     <div
@@ -297,57 +322,38 @@ function ConversationPanel({
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-            {/* Only show controls on list view, not message view */}
-            {!selectedThreadId && (
-              <>
-                {/* Archived toggle */}
+            {!selectedThreadId && tab === "active" && threads.length > 0 && (
+              confirmClearAll ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => clearAll.mutate()}
+                    disabled={clearAll.isPending}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
+                    style={{ background: "#FDECEA", color: CORAL }}
+                    data-testid="ra-conv-clear-confirm"
+                  >
+                    {clearAll.isPending ? "Clearing…" : "Confirm"}
+                  </button>
+                  <button
+                    onClick={() => setConfirmClearAll(false)}
+                    className="px-2 py-1.5 rounded-lg text-[11px] font-semibold"
+                    style={{ background: "#F5F5F5", color: N500 }}
+                    data-testid="ra-conv-clear-cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
                 <button
-                  onClick={() => setShowArchived(s => !s)}
+                  onClick={() => setConfirmClearAll(true)}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
-                  style={{
-                    background: showArchived ? `${VIO}12` : "#F5F5F5",
-                    color: showArchived ? VIO : N500,
-                  }}
-                  data-testid="ra-conv-toggle-archived"
+                  style={{ background: "#F5F5F5", color: N500 }}
+                  data-testid="ra-conv-clear-all"
                 >
-                  <Archive className="w-3.5 h-3.5" />
-                  {showArchived ? "Active" : "Archived"}
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Clear all
                 </button>
-                {/* Clear all — only when viewing active */}
-                {!showArchived && threads.length > 0 && (
-                  confirmClearAll ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => clearAll.mutate()}
-                        disabled={clearAll.isPending}
-                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
-                        style={{ background: "#FDECEA", color: CORAL }}
-                        data-testid="ra-conv-clear-confirm"
-                      >
-                        {clearAll.isPending ? "Clearing…" : "Confirm"}
-                      </button>
-                      <button
-                        onClick={() => setConfirmClearAll(false)}
-                        className="px-2 py-1.5 rounded-lg text-[11px] font-semibold"
-                        style={{ background: "#F5F5F5", color: N500 }}
-                        data-testid="ra-conv-clear-cancel"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmClearAll(true)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
-                      style={{ background: "#F5F5F5", color: N500 }}
-                      data-testid="ra-conv-clear-all"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Clear all
-                    </button>
-                  )
-                )}
-              </>
+              )
             )}
             <button onClick={onClose} data-testid="ra-conv-close">
               <X className="w-5 h-5" style={{ color: N400 }} />
@@ -355,8 +361,42 @@ function ConversationPanel({
           </div>
         </div>
 
+        {/* Tab bar — only on list view */}
+        {!selectedThreadId && (
+          <div className="flex px-5 pt-3 pb-0 gap-1 flex-shrink-0" style={{ borderBottom: `1px solid ${N200}` }}>
+            {TAB_CONFIG.map(t => (
+              <button
+                key={t.key}
+                onClick={() => { setTab(t.key); setConfirmClearAll(false); }}
+                className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold rounded-t-lg"
+                style={{
+                  background: tab === t.key ? "#fff" : "transparent",
+                  color: tab === t.key ? (t.key === "declined" ? "#DC2626" : VIO) : N400,
+                  borderBottom: tab === t.key ? `2px solid ${t.key === "declined" ? "#DC2626" : VIO}` : "2px solid transparent",
+                  marginBottom: -1,
+                }}
+                data-testid={`ra-conv-tab-${t.key}`}
+              >
+                {t.icon}
+                {t.label}
+                {t.count != null && t.count > 0 && (
+                  <span
+                    className="text-[9px] font-bold px-1 py-0.5 rounded-full min-w-[16px] text-center"
+                    style={{
+                      background: t.key === "declined" ? "#FEE2E2" : VIO_LT,
+                      color: t.key === "declined" ? "#DC2626" : VIO,
+                    }}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Archived banner */}
-        {showArchived && !selectedThreadId && (
+        {tab === "archived" && !selectedThreadId && (
           <div className="px-5 py-2.5 flex items-center gap-2 flex-shrink-0" style={{ background: `${VIO}08`, borderBottom: `1px solid ${N200}` }}>
             <ArchiveRestore className="w-3.5 h-3.5 flex-shrink-0" style={{ color: VIO }} />
             <span className="text-[11px]" style={{ color: VIO }}>
@@ -365,10 +405,72 @@ function ConversationPanel({
           </div>
         )}
 
+        {/* Declined banner */}
+        {tab === "declined" && !selectedThreadId && declinedEvents.length > 0 && (
+          <div className="px-5 py-2.5 flex items-center gap-2 flex-shrink-0" style={{ background: "#FEF2F2", borderBottom: `1px solid #FECACA` }}>
+            <ShieldOff className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#DC2626" }} />
+            <span className="text-[11px]" style={{ color: "#DC2626" }}>
+              Queries that triggered the cross-company guardrail. Review to tune sensitivity.
+            </span>
+          </div>
+        )}
+
         {/* Body */}
         <div className="flex-1 overflow-y-auto">
-          {!selectedThreadId ? (
-            /* Thread list */
+          {tab === "declined" && !selectedThreadId ? (
+            /* Declined events list */
+            declinedLoading ? (
+              <div className="p-5 space-y-3">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+            ) : declinedEvents.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
+                <ShieldOff className="w-8 h-8" style={{ color: N200 }} />
+                <p className="text-sm text-center px-8" style={{ color: N400 }}>
+                  No guardrail declines recorded yet for this company.
+                </p>
+              </div>
+            ) : (
+              <div>
+                {declinedEvents.map((evt, i) => {
+                  const dateStr = new Date(evt.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  const timeStr = new Date(evt.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+                  const userLabel = evt.userEmail ?? evt.userId.slice(0, 8) + "…";
+                  return (
+                    <div
+                      key={evt.id}
+                      className="px-5 py-4"
+                      style={{ borderBottom: i < declinedEvents.length - 1 ? `1px solid ${N200}` : undefined }}
+                      data-testid={`ra-declined-evt-${evt.id}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5"
+                          style={{ background: "#FEE2E2" }}
+                        >
+                          <ShieldOff className="w-4 h-4" style={{ color: "#DC2626" }} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p
+                            className="text-xs leading-relaxed"
+                            style={{ color: VDK }}
+                          >
+                            {evt.query || <span style={{ color: N400 }}>Query text not captured</span>}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                            <span className="text-[10px] font-medium" style={{ color: N500 }}>{userLabel}</span>
+                            <span className="text-[10px]" style={{ color: N400 }}>·</span>
+                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr} {timeStr}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : !selectedThreadId ? (
+            /* Thread list (active or archived) */
             isListLoading ? (
               <div className="p-5 space-y-3">
                 {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-14 w-full" />)}
@@ -377,7 +479,7 @@ function ConversationPanel({
               <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
                 <MessageSquare className="w-8 h-8" style={{ color: N200 }} />
                 <p className="text-sm" style={{ color: N400 }}>
-                  {showArchived ? "No archived conversations for this company." : "No conversations yet for this company."}
+                  {tab === "archived" ? "No archived conversations for this company." : "No conversations yet for this company."}
                 </p>
               </div>
             ) : (
@@ -390,15 +492,14 @@ function ConversationPanel({
                       className="flex items-start gap-3 px-5 py-4"
                       style={{ borderBottom: i < displayList.length - 1 ? `1px solid ${N200}` : undefined }}
                     >
-                      {/* Thread info — clickable */}
                       <button
                         className="flex-1 min-w-0 flex items-start gap-3 text-left hover-elevate rounded-lg"
                         onClick={() => setSelectedThreadId(thread.id)}
                         data-testid={`ra-thread-${thread.id}`}
                       >
                         <div className="w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5"
-                          style={{ background: showArchived ? "#F5F5F5" : `${VIO}12` }}>
-                          <MessageSquare className="w-4 h-4" style={{ color: showArchived ? N400 : VIO }} />
+                          style={{ background: tab === "archived" ? "#F5F5F5" : `${VIO}12` }}>
+                          <MessageSquare className="w-4 h-4" style={{ color: tab === "archived" ? N400 : VIO }} />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium truncate" style={{ color: VDK }}>
@@ -406,7 +507,7 @@ function ConversationPanel({
                           </div>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                              style={{ background: showArchived ? "#F5F5F5" : VIO_LT, color: showArchived ? N400 : VIO }}>
+                              style={{ background: tab === "archived" ? "#F5F5F5" : VIO_LT, color: tab === "archived" ? N400 : VIO }}>
                               {SOURCE_LABELS[thread.sources] ?? thread.sources}
                             </span>
                             <span className="text-[10px]" style={{ color: N400 }}>
@@ -416,8 +517,7 @@ function ConversationPanel({
                           </div>
                         </div>
                       </button>
-                      {/* Archive button — only for active threads */}
-                      {!showArchived && (
+                      {tab === "active" && (
                         <button
                           onClick={e => { e.stopPropagation(); archiveThread.mutate(thread.id); }}
                           disabled={archiveThread.isPending}

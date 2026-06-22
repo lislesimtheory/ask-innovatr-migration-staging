@@ -344,6 +344,7 @@ export interface IStorage {
   getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; declinedCount: number }>;
   getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
   getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
+  getDeclinedRaEventsByCompany(companyId: string): Promise<Array<{ id: string; userId: string; userEmail: string | null; query: string; createdAt: Date }>>;
 
 }
 
@@ -2772,6 +2773,37 @@ export class DatabaseStorage implements IStorage {
         .groupBy(raMessages.threadId);
       const countMap = new Map(counts.map(c => [c.threadId, c.count]));
       return threads.map(t => ({ ...t, messageCount: countMap.get(t.id) ?? 0 }));
+    } catch {
+      return [];
+    }
+  }
+
+  async getDeclinedRaEventsByCompany(companyId: string): Promise<Array<{ id: string; userId: string; userEmail: string | null; query: string; createdAt: Date }>> {
+    try {
+      const rows = await db
+        .select({
+          id: activityEvents.id,
+          userId: activityEvents.userId,
+          userEmail: users.email,
+          entityName: activityEvents.entityName,
+          metadata: activityEvents.metadata,
+          createdAt: activityEvents.createdAt,
+        })
+        .from(activityEvents)
+        .leftJoin(users, eq(activityEvents.userId, users.id))
+        .where(and(
+          eq(activityEvents.companyId, companyId),
+          eq(activityEvents.actionType, "askbar_declined"),
+        ))
+        .orderBy(desc(activityEvents.createdAt))
+        .limit(200);
+      return rows.map(r => ({
+        id: r.id,
+        userId: r.userId,
+        userEmail: r.userEmail ?? null,
+        query: (r.metadata as any)?.query ?? r.entityName ?? "",
+        createdAt: r.createdAt,
+      }));
     } catch {
       return [];
     }
