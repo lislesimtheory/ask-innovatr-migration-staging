@@ -6577,7 +6577,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       role:    z.enum(["user", "ai"]),
       content: z.string().max(12000),
     })).max(10).optional(),
-    phase: z.enum(["explore", "test", "act"]).optional(),
+    phase: z.enum(["explore", "test", "act", "dashboard"]).optional(),
     deepResearch: z.boolean().optional(),
     skipKnowledgeBase: z.boolean().optional(),
   });
@@ -6808,7 +6808,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           csvDataContext,
           trendResults: filteredTrendResults,
           conversationHistory: (history ?? []).map(m => ({ role: m.role === "ai" ? "assistant" : "user" as const, content: m.content })),
-          phase,
+          phase: (phase === "dashboard" ? undefined : phase) as import("./ra-llm").PortalPhase | undefined,
           deepResearch,
           providerConfig,
           maxTokens: raSet?.maxTokens ?? null,
