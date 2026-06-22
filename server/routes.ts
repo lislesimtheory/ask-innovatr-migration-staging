@@ -6575,7 +6575,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     dataManagerDocIds: z.array(z.string()).optional(),
     history: z.array(z.object({
       role:    z.enum(["user", "ai"]),
-      content: z.string().max(2000),
+      content: z.string().max(12000),
     })).max(10).optional(),
     phase: z.enum(["explore", "test", "act"]).optional(),
     deepResearch: z.boolean().optional(),

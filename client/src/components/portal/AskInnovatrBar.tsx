@@ -571,7 +571,7 @@ export function AskInnovatrBar({
 
     const history = messages
       .filter(m => !m.streaming)
-      .map(m => ({ role: m.role, content: m.content }));
+      .map(m => ({ role: m.role, content: m.content.slice(0, 8000) }));
 
     try {
       const res = await fetch("/api/ai/query", {
