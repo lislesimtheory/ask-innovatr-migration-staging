@@ -4207,8 +4207,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const companyId = sessionUser.companyId;
     const cacheKey = `${companyId ?? "anon"}:${phase}`;
 
+    const bust = req.query.bust === "1";
     const cached = phaseInsightsCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    if (cached && cached.expiresAt > Date.now() && !bust) {
       return res.json(cached.data);
     }
 

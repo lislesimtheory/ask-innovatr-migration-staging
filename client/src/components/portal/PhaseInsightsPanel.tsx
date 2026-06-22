@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Sparkles, RefreshCw, ArrowRight } from "lucide-react";
@@ -34,12 +35,16 @@ interface Props {
 export default function PhaseInsightsPanel({ phase, accentColor = "#5566EE" }: Props) {
   const queryClient           = useQueryClient();
   const [, navigate]          = useLocation();
-  const queryKey              = [`/api/member/phase-insights/${phase}`];
+  const [refreshKey, setRefreshKey] = useState(0);
+  const queryKey              = [`/api/member/phase-insights/${phase}`, refreshKey];
 
   const { data, isLoading } = useQuery<PhaseInsight>({
     queryKey,
     queryFn: async () => {
-      const res = await fetch(`/api/member/phase-insights/${phase}`, { credentials: "include" });
+      const url = refreshKey > 0
+        ? `/api/member/phase-insights/${phase}?bust=1`
+        : `/api/member/phase-insights/${phase}`;
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch phase insights");
       return res.json();
     },
@@ -49,7 +54,7 @@ export default function PhaseInsightsPanel({ phase, accentColor = "#5566EE" }: P
   });
 
   const handleRefresh = () => {
-    void queryClient.invalidateQueries({ queryKey });
+    setRefreshKey(k => k + 1);
   };
 
   return (
