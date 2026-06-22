@@ -41,9 +41,11 @@ export async function extractVisionText(
   await fs.writeFile(tmpPdf, fileBuffer);
 
   try {
-    // Rasterise all pages (capped at MAX_PAGES) to PNG at 150 DPI
+    // Rasterise all pages (capped at MAX_PAGES) to PNG at 200 DPI.
+    // 200 DPI strikes a good balance between legibility (small chart labels,
+    // score callouts, boxed text) and file size sent to the vision API.
     await execFileAsync("pdftoppm", [
-      "-r", "150",
+      "-r", "200",
       "-png",
       "-l", String(MAX_PAGES),
       tmpPdf,
@@ -81,7 +83,7 @@ export async function extractVisionText(
 
         const response = await openai.chat.completions.create({
           model: "gpt-4o",
-          max_tokens: 2000,
+          max_completion_tokens: 4096,
           messages: [
             {
               role: "user",
@@ -95,7 +97,22 @@ export async function extractVisionText(
                 },
                 {
                   type: "text",
-                  text: "Extract all text from this page faithfully and in reading order. Output plain text only — no markdown, no bullet symbols, no commentary. Preserve headings and paragraph breaks with newlines. If there is no text on this page, output an empty string.",
+                  text: [
+                    "You are extracting all readable text from a market research slide or report page.",
+                    "Work through the page in reading order (top-left to bottom-right, then columns).",
+                    "Include ALL of the following:",
+                    "- Section headings and sub-headings",
+                    "- Body paragraphs and bullet points",
+                    "- Pull quotes and callout boxes verbatim",
+                    "- Numeric scores, percentages, and rating values shown in charts, dials, or callouts (e.g. '66.0', '83%', '7.5%')",
+                    "- Axis labels, chart titles, and legend text",
+                    "- Text inside coloured boxes, sidebars, and icon panels",
+                    "- Table cell content and column headers",
+                    "- Footnotes and source attributions",
+                    "Output plain text only — no markdown symbols, no bullet characters, no commentary, no preamble.",
+                    "Preserve structure with newlines between sections.",
+                    "If the page contains no text at all, output an empty string.",
+                  ].join("\n"),
                 },
               ],
             },
