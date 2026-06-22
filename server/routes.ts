@@ -7181,17 +7181,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const tokensUsed = settings?.tokensUsed ?? 0;
       const monthlyTokenBudget = settings?.monthlyTokenBudget ?? 100000;
       const pctUsed = monthlyTokenBudget > 0 ? Math.round((tokensUsed / monthlyTokenBudget) * 100) : 0;
-      // Compute actual spend from per-message token tracking since last budget reset.
-      // This uses the real gpt-4o pricing rates ($0.15/1M input, $0.60/1M output).
-      const since = settings?.budgetResetAt ?? null;
-      const spend = await storage.getRaMonthlySpend(companyId, since);
+      // Estimate spend from the tokensUsed counter (covers both AskBar and multi-turn RA).
+      // Uses a blended GPT-4o-mini rate: midpoint of $0.15/1M input + $0.60/1M output
+      // ≈ $0.000000375 per token. Accurate enough for a budget indicator.
+      const estimatedSpendUsd = tokensUsed * 0.000000375;
       res.json({
         isEnabled,
         tokensUsed,
         monthlyTokenBudget,
         pctUsed,
         budgetResetAt: settings?.budgetResetAt ?? null,
-        estimatedSpendUsd: spend.estimatedSpendUsd,
+        estimatedSpendUsd,
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
