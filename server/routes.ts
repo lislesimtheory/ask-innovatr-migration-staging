@@ -6788,6 +6788,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     extractedText: d.extractedText!,
                     aiSummary: d.aiSummary ?? null,
                     sourceUrl: slug ? `/portal/insights/${slug}` : undefined,
+                    dmDocId: d.id,
                   } as CsvDataSummary;
                 });
               } catch {
@@ -6927,6 +6928,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       }));
       const reportsAnalysed = trendResults.length + studies.length + csvDataContext.length;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
+
+      // Emit which Data Manager documents were injected as context for this answer
+      const dmSourcesList = dataManagerContext
+        .filter(d => d.dmDocId)
+        .map(d => ({ id: d.dmDocId!, name: d.filename }));
+      if (dmSourcesList.length > 0) {
+        sendEvent({ type: "dm_sources", sources: dmSourcesList });
+      }
 
       sendEvent({
         type: "meta",

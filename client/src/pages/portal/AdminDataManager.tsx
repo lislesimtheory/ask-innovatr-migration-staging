@@ -95,11 +95,14 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
   );
 }
 
-function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
+type DmSource = { id: string; name: string };
+type ChatMessage = { role: "user" | "ai"; content: string; dmSources?: DmSource[] };
+
+function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (id: string) => void }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mode, setMode] = useState<"full_ai" | "raw">("full_ai");
   const [query, setQuery] = useState("");
-  const [messages, setMessages] = useState<Array<{ role: "user" | "ai"; content: string }>>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [rawText, setRawText] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -149,6 +152,7 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
     setStreaming(true);
 
     let aiText = "";
+    let pendingDmSources: DmSource[] = [];
     setMessages(prev => [...prev, { role: "ai", content: "" }]);
 
     try {
@@ -183,7 +187,6 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
           if (!line.startsWith("data: ")) continue;
           try {
             const evt = JSON.parse(line.slice(6));
-            // Server emits { type: "token", text: "..." }
             if (evt.type === "token" && evt.text) {
               aiText += evt.text;
               setMessages(prev => {
@@ -191,9 +194,19 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
                 updated[updated.length - 1] = { role: "ai", content: aiText };
                 return updated;
               });
+            } else if (evt.type === "dm_sources" && Array.isArray(evt.sources)) {
+              pendingDmSources = evt.sources;
             }
           } catch { /* skip */ }
         }
+      }
+      // Attach dm_sources to the completed AI message
+      if (pendingDmSources.length > 0) {
+        setMessages(prev => {
+          const updated = [...prev];
+          updated[updated.length - 1] = { ...updated[updated.length - 1], dmSources: pendingDmSources };
+          return updated;
+        });
       }
     } catch (err: any) {
       setMessages(prev => {
@@ -285,7 +298,7 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
             {messages.map((msg, i) => (
               <div
                 key={i}
-                className={`flex gap-2 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                className={`flex flex-col gap-1 ${msg.role === "user" ? "items-end" : "items-start"}`}
               >
                 <div className={`rounded-lg px-3 py-2 max-w-[85%] text-sm whitespace-pre-wrap ${
                   msg.role === "user"
@@ -294,6 +307,23 @@ function ChatPanel({ docs }: { docs: DataManagerDoc[] }) {
                 }`}>
                   {msg.content || (streaming && msg.role === "ai" ? <Loader2 className="w-4 h-4 animate-spin" /> : "")}
                 </div>
+                {msg.role === "ai" && msg.dmSources && msg.dmSources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 max-w-[85%]" data-testid={`dm-sources-${i}`}>
+                    <span className="text-[10px] text-muted-foreground self-center">Sources:</span>
+                    {msg.dmSources.map(src => (
+                      <button
+                        key={src.id}
+                        onClick={() => onOpenDoc?.(src.id)}
+                        data-testid={`dm-source-chip-${src.id}`}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-violet-700 text-[11px] font-medium hover:bg-violet-100 transition-colors"
+                        title={src.name}
+                      >
+                        <FileText className="w-3 h-3 flex-shrink-0" />
+                        <span className="max-w-[140px] truncate">{src.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             <div ref={bottomRef} />
@@ -805,7 +835,13 @@ export default function AdminDataManager() {
             <p className="text-sm text-muted-foreground">Test how documents perform in the AI. Select AI-ready documents to include as context, then ask questions.</p>
           </CardHeader>
           <CardContent>
-            <ChatPanel docs={docs} />
+            <ChatPanel
+              docs={docs}
+              onOpenDoc={(id) => {
+                setActiveView("docs");
+                setSelectedDocId(id);
+              }}
+            />
           </CardContent>
         </Card>
       ) : (

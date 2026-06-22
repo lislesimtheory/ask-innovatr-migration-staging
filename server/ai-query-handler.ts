@@ -72,6 +72,8 @@ export interface CsvDataSummary {
   aiSummary?: string | null;
   /** Link to view this document (e.g. Insights Library URL for pushed DM docs) */
   sourceUrl?: string;
+  /** Data Manager document ID — set only for DM-sourced entries, used for source attribution */
+  dmDocId?: string;
 }
 
 /**
