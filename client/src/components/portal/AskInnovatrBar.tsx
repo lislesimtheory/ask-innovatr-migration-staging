@@ -367,6 +367,7 @@ export function AskInnovatrBar({
   const [showSuggest,         setShowSuggest]         = useState(false);
   const [showTrendList,       setShowTrendList]       = useState(false);
   const [showDataManagerList, setShowDataManagerList] = useState(false);
+  const [showStudyDmList,     setShowStudyDmList]     = useState(false);
   const [expandedReportId,    setExpandedReportId]    = useState<string | null>(null);
   const [expandedDmDocId,     setExpandedDmDocId]     = useState<string | null>(null);
   const [selectedTrendIds,    setSelectedTrendIds]    = useState<Set<string>>(new Set());
@@ -442,9 +443,11 @@ export function AskInnovatrBar({
     staleTime: 60_000,
   });
   // DM docs with docType "trend" go into the Trends Library section.
-  // DM docs with any other type (e.g. "client") stay in the Knowledge Base section.
+  // DM docs with docType "client" go into the Knowledge Base section.
+  // DM docs with docType "study" go into the My Studies section.
   const trendTypeDmDocs = dmDocs.filter(d => d.docType === "trend");
-  const clientDmDocs    = dmDocs.filter(d => d.docType !== "trend");
+  const clientDmDocs    = dmDocs.filter(d => d.docType === "client");
+  const studyDmDocs     = dmDocs.filter(d => d.docType === "study");
   // Keep legacy alias so auto-select and context-building code keeps working unchanged
   const trendDmDocs = dmDocs;
 
@@ -1157,6 +1160,133 @@ export function AskInnovatrBar({
     );
   }
 
+  // ── My Studies (Data Manager study docs) list ─────────────────────────────
+  function renderStudyDmList() {
+    const STUDY_COLOR = "#2563EB"; // blue-600 — distinct from violet (trend) and teal (client)
+    const selCount = studyDmDocs.filter(d => selectedDmDocIds.has(d.id)).length;
+    return (
+      <div style={{ borderTop: `1px solid ${N200}` }}>
+        <button
+          onClick={() => setShowStudyDmList(s => !s)}
+          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
+          style={{ background: STUDY_COLOR + "06" }}
+          data-testid={`${testIdPrefix}-study-dm-toggle`}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: STUDY_COLOR }}>
+              My Studies — {studyDmDocs.length} doc{studyDmDocs.length !== 1 ? "s" : ""}
+            </span>
+            {selCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: STUDY_COLOR, color: "#fff" }}>
+                {selCount} added
+              </span>
+            )}
+            {studyDmDocs.length > 0 && selCount < studyDmDocs.length && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedDmDocIds(prev => { const next = new Set(prev); studyDmDocs.forEach(d => next.add(d.id)); return next; }); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: STUDY_COLOR + "20", color: STUDY_COLOR }}
+                data-testid={`${testIdPrefix}-study-dm-select-all`}
+              >
+                Select all
+              </button>
+            )}
+            {selCount > 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedDmDocIds(prev => { const next = new Set(prev); studyDmDocs.forEach(d => next.delete(d.id)); return next; }); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: STUDY_COLOR + "20", color: STUDY_COLOR }}
+                data-testid={`${testIdPrefix}-study-dm-deselect-all`}
+              >
+                Deselect all
+              </button>
+            )}
+          </div>
+          {showStudyDmList
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: STUDY_COLOR }} />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: STUDY_COLOR }} />
+          }
+        </button>
+
+        {showStudyDmList && (
+          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
+            {studyDmDocs.length === 0 ? (
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No study documents available.</p>
+            ) : (
+              studyDmDocs.map(doc => {
+                const isOpen = expandedDmDocId === doc.id;
+                const isSel  = selectedDmDocIds.has(doc.id);
+                const name   = (doc.friendlyName || doc.originalName).replace(/\.[^.]+$/, "");
+                return (
+                  <div key={doc.id} style={{ borderBottom: `1px solid ${N200}` }}>
+                    <div
+                      className="flex items-center gap-2 px-4 py-2"
+                      style={{ background: isOpen ? STUDY_COLOR + "06" : isSel ? STUDY_COLOR + "04" : "transparent" }}
+                    >
+                      <button
+                        onClick={() => setExpandedDmDocId(isOpen ? null : doc.id)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        data-testid={`${testIdPrefix}-study-doc-${doc.id}`}
+                      >
+                        <span
+                          className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                          style={{ background: STUDY_COLOR + "15", color: STUDY_COLOR }}
+                        >
+                          {doc.fileType ?? "doc"}
+                        </span>
+                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                          {name}
+                        </span>
+                        {isOpen
+                          ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        }
+                      </button>
+                      <button
+                        onClick={() => setSelectedDmDocIds(prev => {
+                          const next = new Set(prev);
+                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                          return next;
+                        })}
+                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
+                        style={isSel
+                          ? { background: STUDY_COLOR, color: "#fff" }
+                          : { background: STUDY_COLOR + "15", color: STUDY_COLOR, border: `1px solid ${STUDY_COLOR}40` }
+                        }
+                        data-testid={`${testIdPrefix}-study-dm-toggle-${doc.id}`}
+                      >
+                        {isSel ? "✓ Added" : "+ Add"}
+                      </button>
+                    </div>
+                    {isOpen && (
+                      <div className="px-4 py-2.5" style={{ background: STUDY_COLOR + "04", borderTop: `1px solid ${STUDY_COLOR}15` }}>
+                        {doc.aiSummary && (
+                          <p className="text-[11px] leading-relaxed mb-1" style={{ color: N500 }}>{doc.aiSummary}</p>
+                        )}
+                        {doc.aiIndustry && (
+                          <p className="text-[11px]" style={{ color: STUDY_COLOR }}>Industry: {doc.aiIndustry}</p>
+                        )}
+                        {doc.aiTags && doc.aiTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {doc.aiTags.slice(0, 5).map(tag => (
+                              <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: STUDY_COLOR + "12", color: STUDY_COLOR }}>
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // ── Inline markdown helpers ────────────────────────────────────────────────
   function renderInlineMd(text: string, key?: number) {
     const parts = text.split(/\*\*(.+?)\*\*/g);
@@ -1716,6 +1846,9 @@ export function AskInnovatrBar({
 
         {/* ── Knowledge Base (Data Manager docs) — visible when My Reports pill is on ── */}
         {reportsOn && clientDmDocs.length > 0 && renderDataManagerList()}
+
+        {/* ── My Studies (Data Manager study docs) — visible when My Reports pill is on ── */}
+        {reportsOn && studyDmDocs.length > 0 && renderStudyDmList()}
       </div>
     </TooltipProvider>
   );

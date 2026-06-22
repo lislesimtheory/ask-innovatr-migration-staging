@@ -12,7 +12,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, MessageSquare, Send,
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
-  Clock, Plus, History,
+  Clock, Plus, History, FlaskConical,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -31,7 +31,7 @@ interface DataManagerDoc {
   metaTags: string[] | null;
   extractionStatus: "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed";
   errorMessage: string | null;
-  docType: "trend" | "client";
+  docType: "trend" | "client" | "study";
   reportCategory: string | null;
   companyId: string | null;
   pushedToLibrary: boolean;
@@ -542,7 +542,7 @@ function DocDetailPanel({
   const [localTags, setLocalTags] = useState<string>("");
   const [localSummary, setLocalSummary] = useState<string>("");
   const [localIndustry, setLocalIndustry] = useState<string>("");
-  const [localDocType, setLocalDocType] = useState<"trend" | "client">("trend");
+  const [localDocType, setLocalDocType] = useState<"trend" | "client" | "study">("trend");
   const [localReportCategory, setLocalReportCategory] = useState<string>("");
   const [localCompanyId, setLocalCompanyId] = useState<string>("");
   const [analysing, setAnalysing] = useState(false);
@@ -557,7 +557,7 @@ function DocDetailPanel({
       setLocalTags((doc.metaTags ?? []).join(", "));
       setLocalSummary(doc.aiSummary ?? "");
       setLocalIndustry(doc.detectedIndustry ?? "");
-      setLocalDocType((doc.docType as "trend" | "client") ?? "trend");
+      setLocalDocType((doc.docType as "trend" | "client" | "study") ?? "trend");
       setLocalReportCategory(doc.reportCategory ?? "");
       setLocalCompanyId(doc.companyId ?? "");
     }
@@ -590,7 +590,7 @@ function DocDetailPanel({
         docType: localDocType,
         reportCategory: localDocType === "trend" ? (localReportCategory || null) : null,
       };
-      if (localDocType === "client") body.companyId = localCompanyId || null;
+      if (localDocType === "client" || localDocType === "study") body.companyId = localCompanyId || null;
       else body.companyId = null;
 
       const res = await fetch(`/api/admin/data-manager/${docId}`, {
@@ -698,7 +698,7 @@ function DocDetailPanel({
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Document Type</label>
-          <div className="flex gap-2 mt-1">
+          <div className="flex gap-2 mt-1 flex-wrap">
             <button
               onClick={() => setLocalDocType("trend")}
               data-testid="button-type-trend"
@@ -712,6 +712,13 @@ function DocDetailPanel({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "client" ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
             >
               <Building2 className="w-3.5 h-3.5" /> Client (specific company)
+            </button>
+            <button
+              onClick={() => setLocalDocType("study")}
+              data-testid="button-type-study"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "study" ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" /> My Studies (specific company)
             </button>
           </div>
         </div>
@@ -749,7 +756,7 @@ function DocDetailPanel({
           </div>
         )}
 
-        {localDocType === "client" && (
+        {(localDocType === "client" || localDocType === "study") && (
           <div>
             <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Company</label>
             <Select value={localCompanyId} onValueChange={setLocalCompanyId}>
@@ -858,7 +865,7 @@ export default function AdminDataManager() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadDocType, setUploadDocType] = useState<"trend" | "client">("trend");
+  const [uploadDocType, setUploadDocType] = useState<"trend" | "client" | "study">("trend");
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
@@ -881,7 +888,7 @@ export default function AdminDataManager() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("docType", uploadDocType);
-      if (uploadDocType === "client" && uploadCompanyId) {
+      if ((uploadDocType === "client" || uploadDocType === "study") && uploadCompanyId) {
         formData.append("companyId", uploadCompanyId);
       }
 
@@ -962,6 +969,7 @@ export default function AdminDataManager() {
     aiReady: docs.filter(d => d.extractionStatus === "ai_ready").length,
     trend: docs.filter(d => d.docType === "trend").length,
     client: docs.filter(d => d.docType === "client").length,
+    study: docs.filter(d => d.docType === "study").length,
   };
 
   return (
@@ -990,6 +998,7 @@ export default function AdminDataManager() {
           <span><strong className="text-green-700">{stats.aiReady}</strong> AI ready</span>
           <span><strong className="text-violet-700">{stats.trend}</strong> trend</span>
           <span><strong className="text-blue-700">{stats.client}</strong> client</span>
+          <span><strong className="text-blue-600">{stats.study}</strong> studies</span>
         </div>
       </div>
 
@@ -1024,17 +1033,18 @@ export default function AdminDataManager() {
                 <div className="flex gap-2 flex-wrap">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Document type</label>
-                    <Select value={uploadDocType} onValueChange={(v: "trend" | "client") => setUploadDocType(v)}>
-                      <SelectTrigger className="mt-1 w-44" data-testid="select-upload-doc-type">
+                    <Select value={uploadDocType} onValueChange={(v: "trend" | "client" | "study") => setUploadDocType(v)}>
+                      <SelectTrigger className="mt-1 w-52" data-testid="select-upload-doc-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="trend">Trend (all companies)</SelectItem>
                         <SelectItem value="client">Client (specific company)</SelectItem>
+                        <SelectItem value="study">My Studies (specific company)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  {uploadDocType === "client" && (
+                  {(uploadDocType === "client" || uploadDocType === "study") && (
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Company</label>
                       <Select value={uploadCompanyId} onValueChange={setUploadCompanyId}>
@@ -1121,8 +1131,8 @@ export default function AdminDataManager() {
                             <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
                             <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                               <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
-                              <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : "border-blue-300 text-blue-700"}`}>
-                                {doc.docType === "trend" ? "Trend" : `Client${company ? `: ${company.name}` : ""}`}
+                              <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : doc.docType === "study" ? "border-blue-400 text-blue-700" : "border-blue-300 text-blue-700"}`}>
+                                {doc.docType === "trend" ? "Trend" : doc.docType === "study" ? `Study${company ? `: ${company.name}` : ""}` : `Client${company ? `: ${company.name}` : ""}`}
                               </Badge>
                               {doc.detectedIndustry && (
                                 <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>

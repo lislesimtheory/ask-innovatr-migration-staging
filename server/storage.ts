@@ -2911,10 +2911,11 @@ export class DatabaseStorage implements IStorage {
       .where(eq(dataManagerDocuments.aiReady, true))
       .orderBy(desc(dataManagerDocuments.createdAt));
 
-    // Trend docs are available to all authenticated users; client docs only to matching company
+    // Trend docs are available to all authenticated users; client and study docs only to matching company
     return rows.filter(doc => {
       if (doc.docType === "trend") return true;
       if (doc.docType === "client") return companyId != null && doc.companyId === companyId;
+      if (doc.docType === "study")  return companyId != null && doc.companyId === companyId;
       return false;
     });
   }

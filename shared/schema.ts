@@ -1213,7 +1213,7 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   aiReady: boolean("ai_ready").notNull().default(false),
   errorMessage: text("error_message"),
   // Classification
-  docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client"
+  docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client" | "study"
   reportCategory: varchar("report_category", { length: 20 }), // "IRL" | "INSIGHTS" | "LAUNCH" | "INSIDE" (trend docs only)
   companyId: varchar("company_id"),  // null = trend (available to all); set = client-only
   pushedToLibrary: boolean("pushed_to_library").notNull().default(false),
@@ -1235,7 +1235,7 @@ export const insertDataManagerDocumentSchema = createInsertSchema(dataManagerDoc
   originalName: z.string().min(1),
   fileType: z.string().min(1),
   mimeType: z.string().min(1),
-  docType: z.enum(["trend", "client"]).default("trend"),
+  docType: z.enum(["trend", "client", "study"]).default("trend"),
   extractionStatus: z.enum(["uploaded", "extracted", "analysed", "ai_ready", "failed"]).default("uploaded"),
 });
 

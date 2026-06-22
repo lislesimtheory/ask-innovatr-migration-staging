@@ -7996,8 +7996,8 @@ ${snippet}`;
 
       const { extractDocumentText, mimeToFileType } = await import("./data-manager-extractor");
       const fileType = mimeToFileType(req.file.mimetype, req.file.originalname);
-      const docType = (req.body.docType === "client") ? "client" : "trend";
-      const companyId = docType === "client" ? (req.body.companyId ?? null) : null;
+      const docType = (req.body.docType === "client") ? "client" : (req.body.docType === "study") ? "study" : "trend";
+      const companyId = (docType === "client" || docType === "study") ? (req.body.companyId ?? null) : null;
 
       // Create the record immediately as "uploaded"
       const doc = await storage.createDataManagerDocument({
@@ -8084,6 +8084,7 @@ ${snippet}`;
         if (allowed[key]) updates[key] = req.body[key];
       }
       if (updates.docType === "trend") updates.companyId = null;
+      if (updates.docType === "study" || updates.docType === "client") { /* keep companyId */ }
       const updated = await storage.updateDataManagerDocument(req.params.id, updates);
       res.json(updated);
     } catch (err: any) {
