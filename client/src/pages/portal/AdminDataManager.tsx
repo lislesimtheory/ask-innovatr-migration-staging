@@ -619,14 +619,14 @@ function DocDetailPanel({
         {canPush && (
           <Button size="sm" variant="outline" onClick={handlePushToLibrary} disabled={pushing} data-testid="button-push-library">
             {pushing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Library className="w-3.5 h-3.5 mr-1" />}
-            Push to Library
+            Add to Trend Library
           </Button>
         )}
         {doc.pushedToLibrary && (
           <Button size="sm" variant="outline" onClick={handleRemoveFromLibrary} disabled={removing} data-testid="button-remove-library"
             className="text-amber-700 border-amber-200 hover:bg-amber-50">
             {removing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <X className="w-3.5 h-3.5 mr-1" />}
-            Remove from Library
+            Remove from Trend Library
           </Button>
         )}
         <Button size="sm" onClick={handleSave} disabled={saving} data-testid="button-save-doc">

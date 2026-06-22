@@ -452,6 +452,7 @@ export default function TrendsInsights() {
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [loginDialogSignup, setLoginDialogSignup] = useState(false);
   const [loginDialogReturnTo, setLoginDialogReturnTo] = useState<string | undefined>(undefined);
+  const [recReasons, setRecReasons] = useState<Record<string, string>>({});
   const { user, isAdmin, hasPaidSeatAccess, isAuthenticated, isPaidMember, activeCompany } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -729,6 +730,26 @@ export default function TrendsInsights() {
 
     return selected;
   }, [reports, companyIndustry, user]);
+
+  const recommendedIds = useMemo(() => new Set(recommendedReports.map(r => String(r.id))), [recommendedReports]);
+
+  useEffect(() => {
+    if (!user) return;
+    const featuredInList = reports.filter(r => r.isFeatured || recommendedIds.has(String(r.id)));
+    if (!featuredInList.length) return;
+    const toFetch = featuredInList.filter(r => !recReasons[String(r.id)]);
+    if (!toFetch.length) return;
+    const payload = toFetch.map(r => ({ id: String(r.id), title: r.title, category: r.category, teaser: r.teaser, industry: r.industry }));
+    fetch("/api/member/reports/recommendation-reasons", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reports: payload, companyIndustry }),
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.reasons) setRecReasons(prev => ({ ...prev, ...data.reasons })); })
+      .catch(() => {});
+  }, [recommendedIds, reports, companyIndustry, user]);
 
   if (!isAuthenticated) {
     return (
@@ -1265,19 +1286,26 @@ export default function TrendsInsights() {
                         {report.isNew && (
                           <Badge className="bg-[#00D084] text-white text-xs">NEW</Badge>
                         )}
-                        {report.isFeatured && (
-                          <Badge
-                            className="text-white text-xs font-medium"
-                            style={{ backgroundColor: '#E8503A' }}
-                            data-testid={`badge-recommended-list-${report.id}`}
-                          >
-                            Recommended
-                          </Badge>
-                        )}
                       </div>
                       <h3 className="font-semibold text-foreground truncate">{report.title}</h3>
                       <p className="text-sm text-muted-foreground line-clamp-1">{report.teaser}</p>
                     </div>
+                    {(report.isFeatured || recommendedIds.has(String(report.id))) && (
+                      <div className="flex-shrink-0 flex flex-col items-end gap-1 min-w-[110px] max-w-[160px]" data-testid={`badge-recommended-list-${report.id}`}>
+                        <Badge
+                          className="text-white text-xs font-medium no-default-hover-elevate no-default-active-elevate"
+                          style={{ backgroundColor: '#E8503A' }}
+                        >
+                          <Sparkles className="w-3 h-3 mr-1" />
+                          Recommended
+                        </Badge>
+                        {recReasons[String(report.id)] && (
+                          <span className="text-[11px] text-right leading-tight" style={{ color: '#E8503A' }}>
+                            {recReasons[String(report.id)]}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {isLocked ? (
                       <Lock className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                     ) : (

@@ -2504,6 +2504,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI recommendation reasons for reports
+  app.post("/api/member/reports/recommendation-reasons", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { reports, companyIndustry } = req.body as {
+        reports: { id: string; title: string; category: string; teaser?: string; industry?: string }[];
+        companyIndustry?: string;
+      };
+      if (!reports?.length) return res.json({ reasons: {} });
+
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const reportList = reports
+        .map((r) => `ID:${r.id} | "${r.title}" | ${r.category}${r.industry ? ` | ${r.industry}` : ""}${r.teaser ? ` | ${r.teaser.substring(0, 80)}` : ""}`)
+        .join("\n");
+
+      const industryCtx = companyIndustry ? `a company in the "${companyIndustry}" sector` : "this company";
+
+      const chat = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{
+          role: "user",
+          content: `Generate a 4-6 word reason why each market research report is relevant to ${industryCtx}. Be specific and punchy (e.g. "Matches your FMCG audience", "Key rival pricing data"). Reply ONLY with valid JSON: {"<reportId>": "<reason>", ...}\n\nReports:\n${reportList}`,
+        }],
+        max_completion_tokens: 300,
+        temperature: 0.7,
+      });
+
+      const text = chat.choices[0]?.message?.content?.trim() || "{}";
+      let reasons: Record<string, string> = {};
+      try {
+        const m = text.match(/\{[\s\S]*\}/);
+        if (m) reasons = JSON.parse(m[0]);
+      } catch {}
+
+      res.json({ reasons });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
   // Member reports endpoint (authenticated, includes client-specific reports)
   app.get("/api/member/reports", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
