@@ -351,6 +351,7 @@ function DocDetailPanel({
   const [analysing, setAnalysing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pushing, setPushing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [showFullText, setShowFullText] = useState(false);
 
   useEffect(() => {
@@ -423,6 +424,21 @@ function DocDetailPanel({
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setPushing(false);
+    }
+  };
+
+  const handleRemoveFromLibrary = async () => {
+    setRemoving(true);
+    try {
+      const res = await fetch(`/api/admin/data-manager/${docId}/remove-from-library`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
+      await refetch();
+      onUpdated();
+      toast({ title: "Removed from Library", description: "You can now update the fields and push again." });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -606,15 +622,17 @@ function DocDetailPanel({
             Push to Library
           </Button>
         )}
+        {doc.pushedToLibrary && (
+          <Button size="sm" variant="outline" onClick={handleRemoveFromLibrary} disabled={removing} data-testid="button-remove-library"
+            className="text-amber-700 border-amber-200 hover:bg-amber-50">
+            {removing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <X className="w-3.5 h-3.5 mr-1" />}
+            Remove from Library
+          </Button>
+        )}
         <Button size="sm" onClick={handleSave} disabled={saving} data-testid="button-save-doc">
           {saving ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Check className="w-3.5 h-3.5 mr-1" />}
           Save
         </Button>
-        {doc.pushedToLibrary && (
-          <Badge className="bg-green-50 text-green-700 border-green-200 self-center">
-            <Check className="w-3 h-3 mr-1" /> In Library
-          </Badge>
-        )}
       </div>
 
       {doc.extractedText && (

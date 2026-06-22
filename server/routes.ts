@@ -8082,6 +8082,28 @@ ${snippet}`;
     }
   });
 
+  app.delete("/api/admin/data-manager/:id/remove-from-library", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      if (!doc.pushedToLibrary) return res.status(400).json({ error: "Document is not in the library" });
+
+      if (doc.pushedReportId) {
+        await storage.deleteReport(doc.pushedReportId).catch(() => {});
+      }
+
+      await storage.updateDataManagerDocument(doc.id, {
+        pushedToLibrary: false,
+        pushedReportId: null,
+      });
+
+      res.json({ ok: true });
+    } catch (err: any) {
+      console.error("[data-manager] Remove from library error:", err);
+      res.status(500).json({ error: err?.message ?? "Failed to remove from library" });
+    }
+  });
+
   // ─── End Data Manager API ──────────────────────────────────────────────────
 
   const httpServer = createServer(app);
