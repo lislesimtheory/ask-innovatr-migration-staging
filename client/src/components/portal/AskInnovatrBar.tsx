@@ -427,7 +427,7 @@ export function AskInnovatrBar({
   });
 
   // AI-ready Data Manager trend docs available to this user
-  interface DmDoc { id: string; originalName: string; docType: string; fileType: string; aiSummary?: string | null; aiTags?: string[] | null; aiIndustry?: string | null }
+  interface DmDoc { id: string; originalName: string; docType: string; reportCategory?: string | null; fileType: string; aiSummary?: string | null; aiTags?: string[] | null; aiIndustry?: string | null }
   const { data: dmDocs = [] } = useQuery<DmDoc[]>({
     queryKey: ["/api/member/data-manager/docs", effectiveCompanyId],
     queryFn: async () => {
@@ -943,12 +943,21 @@ export function AskInnovatrBar({
                           className="flex items-center gap-2 flex-1 min-w-0 text-left"
                           data-testid={`${testIdPrefix}-trend-dm-${doc.id}`}
                         >
-                          <span
-                            className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                            style={{ background: DM_CHIP_BG, color: accentColor }}
-                          >
-                            {doc.fileType ?? "pdf"}
-                          </span>
+                          {doc.reportCategory ? (
+                            <span
+                              className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                              style={{ background: catChip(doc.reportCategory).bg, color: catChip(doc.reportCategory).text }}
+                            >
+                              {doc.reportCategory}
+                            </span>
+                          ) : (
+                            <span
+                              className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                              style={{ background: DM_CHIP_BG, color: accentColor }}
+                            >
+                              {doc.fileType ?? "pdf"}
+                            </span>
+                          )}
                           {recommended && (
                             <span
                               className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"

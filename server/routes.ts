@@ -7144,6 +7144,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         id: d.id,
         originalName: d.originalName,
         docType: d.docType,
+        reportCategory: d.reportCategory ?? null,
         fileType: d.fileType,
         aiSummary: d.aiSummary,
         aiTags: d.aiTags,
@@ -7945,7 +7946,7 @@ ${snippet}`;
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
-      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true };
+      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true, reportCategory: true };
       const updates: Record<string, any> = {};
       for (const key of Object.keys(req.body)) {
         if (allowed[key]) updates[key] = req.body[key];
@@ -8001,7 +8002,7 @@ ${snippet}`;
       const report = await storage.createReport({
         title: doc.originalName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
         slug: `dm-${doc.id.slice(0, 8)}-${Date.now()}`,
-        category: "Insights",
+        category: doc.reportCategory ?? "Insights",
         industry: doc.detectedIndustry ?? undefined,
         teaser: doc.aiSummary?.slice(0, 300) ?? "Uploaded via Data Manager",
         body: doc.extractedText ?? "",

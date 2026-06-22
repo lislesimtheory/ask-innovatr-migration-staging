@@ -30,6 +30,7 @@ interface DataManagerDoc {
   extractionStatus: "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed";
   errorMessage: string | null;
   docType: "trend" | "client";
+  reportCategory: string | null;
   companyId: string | null;
   pushedToLibrary: boolean;
   pushedReportId: string | null;
@@ -343,6 +344,7 @@ function DocDetailPanel({
   const [localSummary, setLocalSummary] = useState<string>("");
   const [localIndustry, setLocalIndustry] = useState<string>("");
   const [localDocType, setLocalDocType] = useState<"trend" | "client">("trend");
+  const [localReportCategory, setLocalReportCategory] = useState<string>("");
   const [localCompanyId, setLocalCompanyId] = useState<string>("");
   const [analysing, setAnalysing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -355,6 +357,7 @@ function DocDetailPanel({
       setLocalSummary(doc.aiSummary ?? "");
       setLocalIndustry(doc.detectedIndustry ?? "");
       setLocalDocType((doc.docType as "trend" | "client") ?? "trend");
+      setLocalReportCategory(doc.reportCategory ?? "");
       setLocalCompanyId(doc.companyId ?? "");
     }
   }, [doc]);
@@ -383,6 +386,7 @@ function DocDetailPanel({
         aiSummary: localSummary || null,
         detectedIndustry: localIndustry || null,
         docType: localDocType,
+        reportCategory: localDocType === "trend" ? (localReportCategory || null) : null,
       };
       if (localDocType === "client") body.companyId = localCompanyId || null;
       else body.companyId = null;
@@ -480,6 +484,39 @@ function DocDetailPanel({
             </button>
           </div>
         </div>
+
+        {localDocType === "trend" && (
+          <div>
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Report Category</label>
+            <div className="flex flex-wrap gap-2 mt-1">
+              {(["IRL", "INSIGHTS", "LAUNCH", "INSIDE"] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setLocalReportCategory(localReportCategory === cat ? "" : cat)}
+                  data-testid={`button-category-${cat.toLowerCase()}`}
+                  className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${
+                    localReportCategory === cat
+                      ? "bg-violet-50 border-violet-400 text-violet-800"
+                      : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+              {localReportCategory && (
+                <button
+                  type="button"
+                  onClick={() => setLocalReportCategory("")}
+                  className="text-xs text-muted-foreground underline underline-offset-2"
+                  data-testid="button-clear-category"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {localDocType === "client" && (
           <div>

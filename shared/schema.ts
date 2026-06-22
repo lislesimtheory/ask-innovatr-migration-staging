@@ -1213,6 +1213,7 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   errorMessage: text("error_message"),
   // Classification
   docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client"
+  reportCategory: varchar("report_category", { length: 20 }), // "IRL" | "INSIGHTS" | "LAUNCH" | "INSIDE" (trend docs only)
   companyId: varchar("company_id"),  // null = trend (available to all); set = client-only
   pushedToLibrary: boolean("pushed_to_library").notNull().default(false),
   pushedReportId: varchar("pushed_report_id"), // ID of the report created in the library
