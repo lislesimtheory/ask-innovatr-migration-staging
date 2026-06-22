@@ -12,3 +12,9 @@ id = "uFaMgMNVGjkB-WFrYb7X2"
 uri = "file://exports/innovatr-research-assistant-architecture.md"
 type = "text"
 title = "Research Assistant Architecture — Innovatr"
+
+[[outputs]]
+id = "rdKAtOKCFTRrHjYYCRu1m"
+uri = "file://.local/tasks/innovatr-ask-update-brief.md"
+type = "text"
+title = "Ask Innovatr — Feature Update Brief (June 2026)"
