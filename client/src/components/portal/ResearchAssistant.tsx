@@ -754,14 +754,14 @@ export default function ResearchAssistant({
         const errorData = await res.json().catch(() => ({}));
         if (errorData.code === "RA_DISABLED") {
           setMessages(prev => prev.slice(0, -1));
-          toast({ title: "AI Manager unavailable", description: "This feature has been disabled for your account.", variant: "destructive" });
+          toast({ title: "Ask Innovatr unavailable", description: "This feature has been disabled for your account.", variant: "destructive" });
           qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
           setIsStreaming(false);
           return;
         }
         if (errorData.code === "RA_LIMIT_REACHED") {
           setMessages(prev => prev.slice(0, -1));
-          toast({ title: "Monthly limit reached", description: "Your AI Manager token budget is exhausted. Contact your account manager.", variant: "destructive" });
+          toast({ title: "Monthly limit reached", description: "Your Ask Innovatr token budget is exhausted. Contact your account manager.", variant: "destructive" });
           qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
           setIsStreaming(false);
           return;
@@ -892,10 +892,10 @@ export default function ResearchAssistant({
 
           {/* Heading */}
           <div className="text-xl font-bold mb-2 text-center" style={{ color: VDK }}>
-            AI Manager not included
+            Ask Innovatr not included
           </div>
           <p className="text-sm leading-relaxed text-center mb-6 max-w-xs" style={{ color: N500 }}>
-            Your current plan doesn't include access to the AI Manager.
+            Your current plan doesn't include access to Ask Innovatr.
             Upgrade or talk to the team to unlock real-time answers from your research data.
           </p>
 
@@ -1004,7 +1004,7 @@ export default function ResearchAssistant({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold" style={{ color: VDK }}>
-                AI Manager
+                Ask Innovatr
               </div>
               <div className="text-xs truncate" style={{ color: N500 }}>
                 {systemPromptHint === "insights_query"
@@ -1067,7 +1067,7 @@ export default function ResearchAssistant({
                   <Brain className="w-7 h-7" style={{ color: CORAL }} />
                 </div>
                 <div className="text-sm font-semibold mb-1" style={{ color: VDK }}>
-                  AI Manager
+                  Ask Innovatr
                 </div>
                 <p className="text-xs max-w-xs text-center" style={{ color: N500 }}>
                   {systemPromptHint === "insights_query"

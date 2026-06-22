@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import {
   Send, Info, X, BookOpen, FlaskConical, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
-  Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2,
+  Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2, Lock,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1353,6 +1353,34 @@ export function AskInnovatrBar({
             )}
           </div>
         )}
+      </div>
+    );
+  }
+
+  // ── Disabled gate ─────────────────────────────────────────────────────────
+  if (raStatus && !raStatus.isEnabled) {
+    return (
+      <div
+        className="rounded-xl mb-5 flex flex-col items-center justify-center gap-0 py-10 px-6"
+        style={{
+          border: `2px solid ${accentColor}25`,
+          background: "#fff",
+          minHeight: 180,
+        }}
+        data-testid={`${testIdPrefix}-bar`}
+      >
+        <div
+          className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
+          style={{ background: `${accentColor}12` }}
+        >
+          <Lock className="w-5 h-5" style={{ color: accentColor }} />
+        </div>
+        <div className="text-sm font-bold mb-1 text-center" style={{ color: VDK }}>
+          Ask Innovatr not included
+        </div>
+        <p className="text-xs leading-relaxed text-center max-w-xs" style={{ color: N500 }}>
+          Ask Innovatr is not enabled for your account. Contact the Innovatr team to unlock AI-powered research assistance.
+        </p>
       </div>
     );
   }

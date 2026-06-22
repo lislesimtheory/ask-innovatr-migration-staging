@@ -580,8 +580,8 @@ function EditDrawer({
             {/* Enable toggle */}
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-sm font-semibold" style={{ color: VDK }}>AI Manager enabled</div>
-                <div className="text-xs" style={{ color: N500 }}>Toggle off to show "unavailable" to this company's members.</div>
+                <div className="text-sm font-semibold" style={{ color: VDK }}>Ask Innovatr enabled</div>
+                <div className="text-xs" style={{ color: N500 }}>Toggle off to show "Ask Innovatr not included" to this company's members (applies to both AI Manager and Ask Bar).</div>
               </div>
               <button
                 onClick={() => setIsEnabled(!effectiveEnabled)}
@@ -1117,7 +1117,7 @@ export default function AdminRA() {
           <Brain className="w-5 h-5" style={{ color: CORAL }} />
         </div>
         <div>
-          <div className="text-lg font-semibold" style={{ color: VDK }}>AI Manager</div>
+          <div className="text-lg font-semibold" style={{ color: VDK }}>Ask Innovatr</div>
           <div className="text-xs" style={{ color: N500 }}>Manage per-company settings, token budgets, and system prompt templates.</div>
         </div>
       </div>
