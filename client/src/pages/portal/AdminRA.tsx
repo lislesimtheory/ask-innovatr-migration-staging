@@ -621,7 +621,9 @@ function EditDrawer({
   const effectiveProvider = aiProvider !== "" ? aiProvider : (settings?.aiProvider ?? "");
   const effectiveModel    = aiModel !== "" ? aiModel : (settings?.aiModel ?? "");
   const effectiveBaseUrl  = aiBaseUrl !== "" ? aiBaseUrl : (settings?.aiBaseUrl ?? "");
-  const keyIsSet          = settings?.hasApiKey ?? false;
+  // A stored key for provider A won't work for provider B — treat as unset when provider has changed
+  const providerChanged = effectiveProvider !== "" && effectiveProvider !== (settings?.aiProvider ?? "");
+  const keyIsSet        = (settings?.hasApiKey ?? false) && !providerChanged;
 
   const { data: providerModels = {} } = useQuery<Record<string, { id: string; label: string }[]>>({
     queryKey: ["/api/ra/models"],

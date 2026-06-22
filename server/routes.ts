@@ -7302,6 +7302,22 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
               aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey } = req.body;
+
+      // Auto-clear stored key when provider is changing and no new key is supplied —
+      // a key for provider A will 401 if used against provider B's endpoint
+      let resolvedApiKeyPatch: { aiApiKey?: string | null } = {};
+      if (removeApiKey === true) {
+        resolvedApiKeyPatch = { aiApiKey: null };
+      } else if (aiApiKey) {
+        resolvedApiKeyPatch = { aiApiKey };
+      } else if (aiProvider !== undefined) {
+        // Provider is being updated — check whether it's actually changing
+        const current = await storage.getRaSettings(companyId);
+        if (current?.aiApiKey && current.aiProvider !== (aiProvider || null)) {
+          resolvedApiKeyPatch = { aiApiKey: null };
+        }
+      }
+
       const updated = await storage.upsertRaSettings(companyId, {
         ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
         ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
@@ -7309,12 +7325,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(raTier !== undefined ? { raTier: raTier || null } : {}),
         ...(aiProvider !== undefined ? { aiProvider: aiProvider || null } : {}),
         ...(aiModel !== undefined ? { aiModel: aiModel || null } : {}),
-        // removeApiKey flag explicitly clears the key; a non-empty string sets a new one; omit = no change
-        ...(removeApiKey === true ? { aiApiKey: null } : (aiApiKey ? { aiApiKey } : {})),
+        ...resolvedApiKeyPatch,
         ...(aiBaseUrl !== undefined ? { aiBaseUrl: aiBaseUrl || null } : {}),
         ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
       });
-      res.json(updated);
+      const { aiApiKey: _stripped, ...safeUpdated } = updated;
+      res.json({ ...safeUpdated, hasApiKey: !!(updated as any).aiApiKey });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
