@@ -341,7 +341,7 @@ export interface IStorage {
   upsertRaPromptTemplate(key: string, body: string): Promise<RaPromptTemplate>;
   logRaNotification(data: { companyId?: string | null; companyName?: string | null; pctUsed: number; tokensUsed: number; monthlyTokenBudget: number; raTier?: string | null }): Promise<RaNotificationLog>;
   getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
-  getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
+  getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; declinedCount: number }>;
   getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
   getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
 
@@ -2694,12 +2694,21 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number }> {
+  async getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; declinedCount: number }> {
     try {
-      const threads = await db.select({ id: raThreads.id })
-        .from(raThreads)
-        .where(eq(raThreads.companyId, companyId));
-      if (threads.length === 0) return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
+      const [threads, declinedRows] = await Promise.all([
+        db.select({ id: raThreads.id })
+          .from(raThreads)
+          .where(eq(raThreads.companyId, companyId)),
+        db.select({ id: activityEvents.id })
+          .from(activityEvents)
+          .where(and(
+            eq(activityEvents.companyId, companyId),
+            eq(activityEvents.actionType, "askbar_declined"),
+          )),
+      ]);
+      const declinedCount = declinedRows.length;
+      if (threads.length === 0) return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0, declinedCount };
       const threadIds = threads.map(t => t.id);
       const msgs = await db.select({
         createdAt: raMessages.createdAt,
@@ -2712,9 +2721,9 @@ export class DatabaseStorage implements IStorage {
       const inputTokens = msgs.filter(m => m.role === "user").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
       const outputTokens = msgs.filter(m => m.role === "assistant").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
       const estimatedSpendUsd = (inputTokens * 0.00000015) + (outputTokens * 0.0000006);
-      return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null, inputTokens, outputTokens, estimatedSpendUsd };
+      return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null, inputTokens, outputTokens, estimatedSpendUsd, declinedCount };
     } catch {
-      return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
+      return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0, declinedCount: 0 };
     }
   }
 

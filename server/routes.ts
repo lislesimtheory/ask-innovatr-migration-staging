@@ -6917,6 +6917,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         finalSummary = buildSummary(query, filteredTrendResults, studies, sources, [], csvDataContext);
       }
 
+      // Detect guardrail declines and log them for admin visibility
+      const RA_DECLINE_PHRASE = "I can only answer from the information made available to me";
+      if (companyId && req.user?.id && finalSummary.includes(RA_DECLINE_PHRASE)) {
+        storage.createActivityEvent({
+          userId: req.user.id,
+          companyId,
+          actionType: "askbar_declined",
+          entityType: "query",
+          entityName: query.slice(0, 200),
+          metadata: { query: query.slice(0, 500) },
+        }).catch(() => { /* best-effort */ });
+      }
+
       const findings = extractKeyPointsFromProse(finalSummary);
       const templateRecs = buildRecommendations(query, filteredTrendResults, studies, [], csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;

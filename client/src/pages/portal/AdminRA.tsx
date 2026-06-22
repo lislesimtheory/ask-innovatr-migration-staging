@@ -94,6 +94,7 @@ interface RaMsgStats {
   inputTokens: number;
   outputTokens: number;
   estimatedSpendUsd: number;
+  declinedCount: number;
 }
 
 function useMsgStats(companyId: string) {
@@ -108,7 +109,7 @@ function useMsgStats(companyId: string) {
   });
 }
 
-function MsgStatsCell({ companyId, field }: { companyId: string; field: "messages" | "lastActive" | "spend" }) {
+function MsgStatsCell({ companyId, field }: { companyId: string; field: "messages" | "lastActive" | "spend" | "declined" }) {
   const { data, isLoading } = useMsgStats(companyId);
 
   if (isLoading) return <span className="text-xs" style={{ color: N400 }}>…</span>;
@@ -125,6 +126,20 @@ function MsgStatsCell({ companyId, field }: { companyId: string; field: "message
     return (
       <span className="text-xs font-semibold" style={{ color }}>
         ${spend.toFixed(2)}
+      </span>
+    );
+  }
+
+  if (field === "declined") {
+    const n = data?.declinedCount ?? 0;
+    if (n === 0) return <span className="text-xs" style={{ color: N400 }}>—</span>;
+    return (
+      <span
+        className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+        style={{ background: "#FEE2E2", color: "#DC2626" }}
+        title="Guardrail triggered: cross-company or out-of-scope queries declined"
+      >
+        {n}
       </span>
     );
   }
@@ -1144,6 +1159,7 @@ export default function AdminRA() {
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Status</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Messages</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Last Active</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Declined</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Est. Spend</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Usage</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Budget</th>
@@ -1209,6 +1225,13 @@ export default function AdminRA() {
                         <span className="text-xs" style={{ color: N400 }}>—</span>
                       ) : (
                         <MsgStatsCell companyId={row.key} field="lastActive" />
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      {isGlobalRow ? (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      ) : (
+                        <MsgStatsCell companyId={row.key} field="declined" />
                       )}
                     </td>
                     <td className="px-4 py-4">
