@@ -259,7 +259,11 @@ QUERY GUARDRAIL — enforce these rules on every user message before answering:
           : "\n\nYou are drawing ONLY on Innovatr's shared trend library. No company-specific proprietary data is available."
         : "\n\nYou are drawing on BOTH Innovatr's shared trend library AND the company's proprietary research data. Where both are relevant, link the market signal directly to the company's own findings — do not treat them as separate sections.";
 
-  const dataState = hasPrivateData
+  // Use actual research items (studies + client reports) — not csvDataContext which
+  // includes library PDFs — so the LLM correctly identifies when there is no real
+  // company research and gives onboarding guidance instead of fabricating insights.
+  const hasActualResearch = studies.length > 0 || clientReportContext.length > 0;
+  const dataState = hasActualResearch
     ? `\n\n${tierDescription} Name specific concepts, scores, and verbatims from the data. Do not speak in generalities.`
     : `\n\n${tierDescription} The portal has three concrete things this team can do right now to get proprietary data into the system: (1) upload a client research report or PDF, (2) launch a Test24 Brief to get new fieldwork started, or (3) browse the Trends Library for relevant market signals while their own research is in progress. Your recommendations MUST surface these three specific portal actions — do not give generic strategy advice. Be direct: tell them exactly what to do first and why.`;
 

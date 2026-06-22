@@ -478,6 +478,9 @@ export function AskInnovatrBar({
   // ── Derived ───────────────────────────────────────────────────────────────
   const sources      = deriveSource(trendsOn, studiesOn);
   const noneSelected = !trendsOn && !studiesOn && !reportsOn && !deepOn;
+  // True when My Reports is the only active source but contains no documents
+  const emptyReportSource = reportsOn && !trendsOn && !studiesOn &&
+    clientDmDocs.length === 0 && studyDmDocs.length === 0;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -553,7 +556,7 @@ export function AskInnovatrBar({
   // ── Send ──────────────────────────────────────────────────────────────────
   const handleSend = useCallback(async (overrideText?: string) => {
     const q = (overrideText ?? input).trim();
-    if (!q || isPending || noneSelected) return;
+    if (!q || isPending || noneSelected || emptyReportSource) return;
 
     setInput("");
     setShowSuggest(false);
@@ -747,7 +750,7 @@ export function AskInnovatrBar({
     const totalTrends = trendReports.length + trendTypeDmDocs.length;
     if (key === "trends")  return totalTrends > 0 ? String(totalTrends) : null;
     if (key === "studies") return String(myStudies.length);
-    if (key === "reports") return clientDmDocs.length > 0 ? String(clientDmDocs.length) : null;
+    if (key === "reports") return String(clientDmDocs.length + studyDmDocs.length);
     return null;
   };
 
@@ -1781,6 +1784,23 @@ export function AskInnovatrBar({
               Select at least one source above to send a question.
             </p>
           )}
+          {emptyReportSource && (
+            <p className="text-[11px] mb-2" style={{ color: CORAL }}>
+              No reports in your library yet.{" "}
+              <button
+                onClick={() => { setTrendsOn(true); setReportsOn(false); }}
+                className="underline font-semibold"
+                style={{ color: accentColor }}
+              >
+                Switch to Trends Library
+              </button>
+              {" "}or{" "}
+              <a href="/portal/test/brief" className="underline font-semibold" style={{ color: accentColor }}>
+                launch a brief
+              </a>
+              {" "}to build your research base.
+            </p>
+          )}
 
           <div className="flex gap-2 items-end">
             <textarea
@@ -1816,7 +1836,7 @@ export function AskInnovatrBar({
 
             <button
               onClick={() => void handleSend()}
-              disabled={!input.trim() || isPending || noneSelected}
+              disabled={!input.trim() || isPending || noneSelected || emptyReportSource}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0 mb-0.5 transition-opacity disabled:opacity-30"
               style={{ background: accentColor }}
               data-testid={`button-${testIdPrefix}-send`}
