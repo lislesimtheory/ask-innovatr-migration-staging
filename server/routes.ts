@@ -7285,7 +7285,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     try {
       const { companyId } = req.params;
       const settings = await storage.getRaSettings(companyId === "_global" ? null : companyId);
-      res.json(settings ?? { isEnabled: true, monthlyTokenBudget: 100000, tokensUsed: 0, pctUsed: 0 });
+      if (!settings) {
+        return res.json({ isEnabled: true, monthlyTokenBudget: 100000, tokensUsed: 0, pctUsed: 0, hasApiKey: false });
+      }
+      // Never expose the actual API key to the client — return a boolean presence flag only
+      const { aiApiKey, ...safeSettings } = settings;
+      return res.json({ ...safeSettings, hasApiKey: !!aiApiKey });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -7296,7 +7301,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const rawId = req.params.companyId;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
-              aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens } = req.body;
+              aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey } = req.body;
       const updated = await storage.upsertRaSettings(companyId, {
         ...(isEnabled !== undefined ? { isEnabled: Boolean(isEnabled) } : {}),
         ...(monthlyTokenBudget !== undefined ? { monthlyTokenBudget: Number(monthlyTokenBudget) } : {}),
@@ -7304,7 +7309,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(raTier !== undefined ? { raTier: raTier || null } : {}),
         ...(aiProvider !== undefined ? { aiProvider: aiProvider || null } : {}),
         ...(aiModel !== undefined ? { aiModel: aiModel || null } : {}),
-        ...(aiApiKey !== undefined ? { aiApiKey: aiApiKey || null } : {}),
+        // removeApiKey flag explicitly clears the key; a non-empty string sets a new one; omit = no change
+        ...(removeApiKey === true ? { aiApiKey: null } : (aiApiKey ? { aiApiKey } : {})),
         ...(aiBaseUrl !== undefined ? { aiBaseUrl: aiBaseUrl || null } : {}),
         ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
       });

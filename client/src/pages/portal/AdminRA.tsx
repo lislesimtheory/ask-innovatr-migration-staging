@@ -39,7 +39,7 @@ interface RaSettings {
   raTier?: string | null;
   aiProvider?: string | null;
   aiModel?: string | null;
-  aiApiKey?: string | null;
+  hasApiKey?: boolean;
   aiBaseUrl?: string | null;
   maxTokens?: number | null;
   updatedAt?: string;
@@ -609,9 +609,9 @@ function EditDrawer({
   const [tierVal, setTierVal] = useState<string>("");
   const [aiProvider, setAiProvider] = useState<string>("");
   const [aiModel, setAiModel] = useState<string>("");
-  const [aiApiKey, setAiApiKey] = useState<string>("");
-  const [aiBaseUrl, setAiBaseUrl] = useState<string>("");
+  const [newApiKey, setNewApiKey] = useState<string>("");
   const [showApiKey, setShowApiKey] = useState(false);
+  const [aiBaseUrl, setAiBaseUrl] = useState<string>("");
 
   const effectiveEnabled = isEnabled ?? settings?.isEnabled ?? true;
   const effectiveBudget  = budget !== "" ? budget : String(settings?.monthlyTokenBudget ?? 100000);
@@ -620,8 +620,8 @@ function EditDrawer({
   const effectiveTier    = tierVal !== "" ? tierVal : (settings?.raTier ?? "");
   const effectiveProvider = aiProvider !== "" ? aiProvider : (settings?.aiProvider ?? "");
   const effectiveModel    = aiModel !== "" ? aiModel : (settings?.aiModel ?? "");
-  const effectiveApiKey   = aiApiKey !== "" ? aiApiKey : (settings?.aiApiKey ?? "");
   const effectiveBaseUrl  = aiBaseUrl !== "" ? aiBaseUrl : (settings?.aiBaseUrl ?? "");
+  const keyIsSet          = settings?.hasApiKey ?? false;
 
   const { data: providerModels = {} } = useQuery<Record<string, { id: string; label: string }[]>>({
     queryKey: ["/api/ra/models"],
@@ -639,16 +639,29 @@ function EditDrawer({
         raTier: effectiveTier || null,
         aiProvider: effectiveProvider || null,
         aiModel: effectiveModel || null,
-        aiApiKey: effectiveApiKey || null,
+        // Only include aiApiKey when the admin has typed a new one — never send the old value back
+        ...(newApiKey.trim() ? { aiApiKey: newApiKey.trim() } : {}),
         aiBaseUrl: effectiveBaseUrl || null,
       });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/admin/ra/settings"] });
+      setNewApiKey("");
       toast({ title: "Saved", description: `Settings updated for ${companyName}.` });
       onClose();
     },
     onError: () => toast({ title: "Error", description: "Failed to save settings.", variant: "destructive" }),
+  });
+
+  const removeKeyMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PUT", `/api/admin/ra/settings/${companyId}`, { removeApiKey: true });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/settings"] });
+      toast({ title: "Key removed", description: "API key cleared — falling back to server default." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to remove API key.", variant: "destructive" }),
   });
 
   const resetMutation = useMutation({
@@ -831,32 +844,54 @@ function EditDrawer({
                 </div>
               )}
 
-              {/* API Key — hidden for Ollama */}
+              {/* API Key — hidden for Ollama; only shown when no key is stored */}
               {effectiveProvider && effectiveProvider !== "ollama" && (
                 <div>
                   <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
                     API Key
-                    <span className="ml-1 text-[10px] font-normal" style={{ color: N400 }}>(blank = use server env var)</span>
                   </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      type={showApiKey ? "text" : "password"}
-                      value={effectiveApiKey}
-                      onChange={e => setAiApiKey(e.target.value)}
-                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none font-mono"
-                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
-                      placeholder={effectiveProvider === "openai" ? "sk-…" : "sk-ant-…"}
-                      data-testid="ra-input-ai-api-key"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowApiKey(s => !s)}
-                      className="px-2.5 rounded-lg text-[11px] font-semibold"
-                      style={{ background: N200, color: N500 }}
-                    >
-                      {showApiKey ? "Hide" : "Show"}
-                    </button>
-                  </div>
+                  {keyIsSet ? (
+                    <div className="flex items-center gap-2 rounded-lg px-3 py-2.5" style={{ background: "#F0FDF4", border: "1.5px solid #86EFAC" }}>
+                      <span className="flex-1 text-xs font-medium" style={{ color: "#166534" }}>
+                        Key configured ●●●●●●●●●●●●
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeKeyMutation.mutate()}
+                        disabled={removeKeyMutation.isPending}
+                        className="text-[11px] font-semibold px-2 py-0.5 rounded"
+                        style={{ background: "#FDECEA", color: CORAL, border: "1px solid #FBBEBE" }}
+                        data-testid="ra-remove-api-key"
+                      >
+                        {removeKeyMutation.isPending ? "Removing…" : "Remove"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type={showApiKey ? "text" : "password"}
+                          value={newApiKey}
+                          onChange={e => setNewApiKey(e.target.value)}
+                          className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none font-mono"
+                          style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                          placeholder={effectiveProvider === "openai" ? "sk-…" : "sk-ant-…"}
+                          data-testid="ra-input-ai-api-key"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowApiKey(s => !s)}
+                          className="px-2.5 rounded-lg text-[11px] font-semibold"
+                          style={{ background: N200, color: N500 }}
+                        >
+                          {showApiKey ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-[10px]" style={{ color: N400 }}>
+                        Leave blank to use the server's default OpenAI key. Once saved, the key is stored securely and cannot be viewed again.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
