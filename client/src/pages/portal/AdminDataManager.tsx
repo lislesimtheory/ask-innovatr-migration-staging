@@ -428,7 +428,9 @@ function DocDetailPanel({
 
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const canAnalyse = doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready";
-  const canPush = doc.docType === "trend" && doc.extractionStatus === "ai_ready" && !doc.pushedToLibrary;
+  const canPush = doc.docType === "trend"
+    && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
+    && !doc.pushedToLibrary;
 
   return (
     <div className="space-y-5">

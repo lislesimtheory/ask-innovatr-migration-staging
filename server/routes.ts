@@ -7992,7 +7992,10 @@ ${snippet}`;
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
       if (doc.docType !== "trend") return res.status(400).json({ error: "Only trend documents can be pushed to the library" });
-      if (doc.extractionStatus !== "ai_ready") return res.status(400).json({ error: "Document must be AI-ready before pushing to library" });
+      const pushableStatuses = ["extracted", "analysed", "ai_ready"];
+      if (!pushableStatuses.includes(doc.extractionStatus ?? "")) {
+        return res.status(400).json({ error: "Document must be extracted before pushing to library" });
+      }
 
       // Create a report entry in the intelligence library
       const report = await storage.createReport({
