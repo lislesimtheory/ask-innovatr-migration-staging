@@ -31,11 +31,15 @@ interface TrendReport {
   description?:  string;
   category:      string;
   industry?:     string;
+  industryTag?:  string;
+  themeTags?:    string[];
+  topics?:       string[];
   slug?:         string;
   coverImageUrl?: string;
   thumbnailUrl?:  string;
   tags?:         string[];
   accessLevel?:  string;
+  isFeatured?:   boolean;
 }
 
 interface AIFinding {
@@ -745,17 +749,30 @@ export function AskInnovatrBar({
   };
 
   // ── "Recommended" fuzzy matching ────────────────────────────────────────────
+  // Returns true when a report is a good fit for the company's industry/context.
+  // Falls back to isFeatured when no company industry is set.
   function isRecommended(report: TrendReport): boolean {
+    // Fallback: if no company industry, surface featured reports
     const ci = (company?.industry ?? "").toLowerCase().trim();
-    if (!ci) return false;
-    // Split company industry into meaningful tokens (min 3 chars)
+    if (!ci) return !!report.isFeatured;
+
+    // Tokenise company industry into meaningful words (min 3 chars)
     const ciWords = ci.split(/[\s,/&]+/).filter(w => w.length >= 3);
-    // Check report industry field
-    const ri = (report.industry ?? "").toLowerCase();
-    if (ri && ciWords.some(w => ri.includes(w) || w.includes(ri.split(/[\s,/&]+/)[0] ?? ""))) return true;
-    // Check report tags
-    const tags = (report.tags ?? []).map(t => t.toLowerCase());
-    if (ciWords.some(w => tags.some(t => t.includes(w)))) return true;
+
+    // Helper: does a corpus string contain any of the company words?
+    const hits = (corpus: string) => ciWords.some(w => corpus.includes(w));
+
+    // 1. Direct industry field
+    if (hits((report.industry ?? "").toLowerCase())) return true;
+    // 2. industryTag (e.g. "FMCG", "Retail", "Finance")
+    if (hits((report.industryTag ?? "").toLowerCase())) return true;
+    // 3. themeTags array (e.g. ["consumer goods", "beauty"])
+    if ((report.themeTags ?? []).some(t => hits(t.toLowerCase()))) return true;
+    // 4. topics array (e.g. ["Gen Z", "South Africa"])
+    if ((report.topics ?? []).some(t => hits(t.toLowerCase()))) return true;
+    // 5. tags (legacy field, might be populated differently)
+    if ((report.tags ?? []).some(t => hits(t.toLowerCase()))) return true;
+
     return false;
   }
 
@@ -763,10 +780,9 @@ export function AskInnovatrBar({
     const ci = (company?.industry ?? "").toLowerCase().trim();
     if (!ci) return false;
     const ciWords = ci.split(/[\s,/&]+/).filter(w => w.length >= 3);
-    const ri = (doc.aiIndustry ?? "").toLowerCase();
-    if (ri && ciWords.some(w => ri.includes(w))) return true;
-    const tags = (doc.aiTags ?? []).map(t => t.toLowerCase());
-    if (ciWords.some(w => tags.some(t => t.includes(w)))) return true;
+    const hits = (corpus: string) => ciWords.some(w => corpus.includes(w));
+    if (hits((doc.aiIndustry ?? "").toLowerCase())) return true;
+    if ((doc.aiTags ?? []).some(t => hits(t.toLowerCase()))) return true;
     return false;
   }
   const pillActive = (key: PillKey) =>
