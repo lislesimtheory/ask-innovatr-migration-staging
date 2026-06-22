@@ -241,19 +241,21 @@ export default function ActPage() {
 
             <PhaseInsightsPanel phase="act" accentColor={CORAL} />
 
+            {activeTab !== "assistant" && (
+              <div className="px-4 sm:px-8 pt-4 pb-0" style={{ background: "#FAFAFA" }}>
+                <AskInnovatrBar
+                  phase="act"
+                  placeholder="What should I do next based on my research?"
+                  accentColor={CORAL}
+                  testIdPrefix="act-ai"
+                />
+              </div>
+            )}
+
             <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={ACT_TABS} accentColor={ACT_COLOR}>
 
             <div className="portal-body">
               <div className="portal-main-scroll">
-
-            {activeTab !== "assistant" && (
-              <AskInnovatrBar
-                phase="act"
-                placeholder="What should I do next based on my research?"
-                accentColor={CORAL}
-                testIdPrefix="act-ai"
-              />
-            )}
 
             {/* ── GAPS TAB ── */}
             {activeTab === "gaps" && (

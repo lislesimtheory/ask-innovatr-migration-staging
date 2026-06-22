@@ -108,17 +108,20 @@ export default function ExplorePage() {
 
         <PhaseInsightsPanel phase="explore" accentColor={VIO} />
 
+        <div className="px-4 sm:px-8 pt-4 pb-0" style={{ background: "#FAFAFA" }}>
+          <AskInnovatrBar
+            phase="explore"
+            placeholder="What should I explore before deciding what to test?"
+            accentColor={VIO}
+            testIdPrefix="explore-ai"
+          />
+        </div>
+
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={EXPLORE_TABS} accentColor={CORAL}>
         {/* Body */}
         <div className="portal-body">
           {/* Main content — full width, no rail */}
           <div className="portal-main-scroll">
-            <AskInnovatrBar
-              phase="explore"
-              placeholder="What should I explore before deciding what to test?"
-              accentColor={VIO}
-              testIdPrefix="explore-ai"
-            />
 
             {/* ── TRENDS COMING SOON ── */}
             {activeTab === "trends" && (

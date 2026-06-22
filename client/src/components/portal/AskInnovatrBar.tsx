@@ -22,7 +22,7 @@ const N500  = "#8A7260";
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Phase = "explore" | "test" | "act" | "dashboard";
 
-interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean }
+interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean; estimatedSpendUsd?: number }
 
 interface TrendReport {
   id:            string | number;
@@ -1233,23 +1233,19 @@ export function AskInnovatrBar({
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {askThreads.length > 0 && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={() => setShowHistory(s => !s)}
-                    className="w-6 h-6 flex items-center justify-center rounded-full transition-opacity"
-                    style={{
-                      background: showHistory ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.15)",
-                      opacity: showHistory ? 1 : 0.8,
-                    }}
-                    data-testid={`${testIdPrefix}-history-toggle`}
-                    title="Previous conversations"
-                  >
-                    <Clock className="w-3 h-3" style={{ color: "#fff" }} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="left" className="text-xs">Previous conversations</TooltipContent>
-              </Tooltip>
+              <button
+                onClick={() => setShowHistory(s => !s)}
+                className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold transition-opacity flex-shrink-0"
+                style={{
+                  background: showHistory ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.15)",
+                  color: "#fff",
+                  opacity: showHistory ? 1 : 0.85,
+                }}
+                data-testid={`${testIdPrefix}-history-toggle`}
+              >
+                <Clock className="w-3 h-3 flex-shrink-0" style={{ color: "#fff" }} />
+                My Conversations
+              </button>
             )}
             {hasMessages && (
               <button
@@ -1520,11 +1516,18 @@ export function AskInnovatrBar({
             </button>
           </div>
 
-          {(expanded || hasMessages || input.length > 0) && tokensLeft !== null && (
-            <div className="flex justify-end mt-1">
-              <span className="text-[10px]" style={{ color: tokenColor }}>
-                {tokensLeft.toLocaleString()} tokens left this month
-              </span>
+          {(expanded || hasMessages || input.length > 0) && raStatus && (
+            <div className="flex items-center justify-end gap-3 mt-1">
+              {raStatus.estimatedSpendUsd !== undefined && (
+                <span className="text-[10px]" style={{ color: N400 }}>
+                  ~${raStatus.estimatedSpendUsd.toFixed(4)} spent this month
+                </span>
+              )}
+              {tokensLeft !== null && (
+                <span className="text-[10px]" style={{ color: tokenColor }}>
+                  {tokensLeft.toLocaleString()} tokens left
+                </span>
+              )}
             </div>
           )}
         </div>

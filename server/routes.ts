@@ -7165,7 +7165,18 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const tokensUsed = settings?.tokensUsed ?? 0;
       const monthlyTokenBudget = settings?.monthlyTokenBudget ?? 100000;
       const pctUsed = monthlyTokenBudget > 0 ? Math.round((tokensUsed / monthlyTokenBudget) * 100) : 0;
-      res.json({ isEnabled, tokensUsed, monthlyTokenBudget, pctUsed, budgetResetAt: settings?.budgetResetAt ?? null });
+      // Compute actual spend from per-message token tracking since last budget reset.
+      // This uses the real gpt-4o pricing rates ($0.15/1M input, $0.60/1M output).
+      const since = settings?.budgetResetAt ?? null;
+      const spend = await storage.getRaMonthlySpend(companyId, since);
+      res.json({
+        isEnabled,
+        tokensUsed,
+        monthlyTokenBudget,
+        pctUsed,
+        budgetResetAt: settings?.budgetResetAt ?? null,
+        estimatedSpendUsd: spend.estimatedSpendUsd,
+      });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

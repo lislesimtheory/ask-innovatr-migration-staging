@@ -341,6 +341,7 @@ export interface IStorage {
   logRaNotification(data: { companyId?: string | null; companyName?: string | null; pctUsed: number; tokensUsed: number; monthlyTokenBudget: number; raTier?: string | null }): Promise<RaNotificationLog>;
   getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
   getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
+  getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
   getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
 
 }
@@ -2707,6 +2708,34 @@ export class DatabaseStorage implements IStorage {
       return { count: msgs.length, lastAt: msgs[0]?.createdAt ?? null, inputTokens, outputTokens, estimatedSpendUsd };
     } catch {
       return { count: 0, lastAt: null, inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
+    }
+  }
+
+  async getRaMonthlySpend(
+    companyId: string | null,
+    since: Date | null
+  ): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }> {
+    try {
+      const threads = await db
+        .select({ id: raThreads.id })
+        .from(raThreads)
+        .where(companyId ? eq(raThreads.companyId, companyId) : isNull(raThreads.companyId));
+      if (threads.length === 0) return { inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
+      const threadIds = threads.map(t => t.id);
+      const whereClause = since
+        ? and(inArray(raMessages.threadId, threadIds), gte(raMessages.createdAt, since))
+        : inArray(raMessages.threadId, threadIds);
+      const msgs = await db
+        .select({ role: raMessages.role, tokenCount: raMessages.tokenCount })
+        .from(raMessages)
+        .where(whereClause);
+      const inputTokens  = msgs.filter(m => m.role === "user").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+      const outputTokens = msgs.filter(m => m.role === "assistant").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+      // GPT-4o pricing: $0.15/1M input tokens, $0.60/1M output tokens
+      const estimatedSpendUsd = (inputTokens * 0.00000015) + (outputTokens * 0.0000006);
+      return { inputTokens, outputTokens, estimatedSpendUsd };
+    } catch {
+      return { inputTokens: 0, outputTokens: 0, estimatedSpendUsd: 0 };
     }
   }
 

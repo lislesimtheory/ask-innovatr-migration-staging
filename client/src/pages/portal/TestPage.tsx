@@ -352,19 +352,22 @@ export default function TestPage() {
 
         <PhaseInsightsPanel phase="test" accentColor={SUCCESS} />
 
+        {activeTab !== "assistant" && (
+          <div className="px-4 sm:px-8 pt-4 pb-0" style={{ background: "#FAFAFA" }}>
+            <AskInnovatrBar
+              phase="test"
+              placeholder="Ask about your studies or research results…"
+              accentColor={SUCCESS}
+              testIdPrefix="test-ai"
+            />
+          </div>
+        )}
+
         <PortalTabs value={activeTab} onValueChange={(tab) => void setActiveTab(tab)} tabs={TEST_TABS} accentColor={CORAL}>
         {/* Body */}
         <div className="portal-body">
           {/* Main */}
           <div className="portal-main-scroll">
-            {activeTab !== "assistant" && (
-              <AskInnovatrBar
-                phase="test"
-                placeholder="Ask about your studies or research results…"
-                accentColor={SUCCESS}
-                testIdPrefix="test-ai"
-              />
-            )}
 
             {/* ── STUDIES ── */}
             {activeTab === "studies" && (
