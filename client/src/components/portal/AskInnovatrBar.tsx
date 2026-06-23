@@ -719,7 +719,10 @@ export function AskInnovatrBar({
       void queryClient.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
     } catch (e: unknown) {
       if (e instanceof Error && e.name === "AbortError") return;
-      const msg = e instanceof Error ? e.message : "Something went wrong.";
+      const rawMsg = e instanceof Error ? e.message : "Something went wrong.";
+      // Safari says "Load failed", Chrome says "Failed to fetch" for network-level errors
+      const isNetworkError = rawMsg === "Load failed" || rawMsg === "Failed to fetch" || rawMsg.startsWith("NetworkError");
+      const msg = isNetworkError ? "Connection lost — please try again." : rawMsg;
       setMessages(prev => {
         const copy = [...prev];
         const last = copy[copy.length - 1];
@@ -1742,8 +1745,23 @@ export function AskInnovatrBar({
                 ) : (
                   <div className="flex-1 min-w-0">
                     {msg.error ? (
-                      <div className="text-xs px-3 py-2.5 rounded-lg" style={{ background: "#FDECEA", color: CORAL, border: "1px solid #FBBEBE" }}>
-                        {msg.error}
+                      <div className="text-xs px-3 py-2.5 rounded-lg flex flex-col gap-1" style={{ background: "#FDECEA", color: CORAL, border: "1px solid #FBBEBE" }}>
+                        <span>{msg.error.length > 200 ? msg.error.slice(0, 197) + "…" : msg.error}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const lastUserMsg = [...messages].reverse().find(m => m.role === "user");
+                            if (!lastUserMsg || isPending) return;
+                            // Remove the failed exchange (last user msg + this AI error), then retry
+                            setMessages(prev => prev.slice(0, -2));
+                            void handleSend(lastUserMsg.content);
+                          }}
+                          className="text-[10px] font-semibold self-start"
+                          style={{ color: CORAL, textDecoration: "underline" }}
+                          data-testid="ask-retry-button"
+                        >
+                          Try again
+                        </button>
                       </div>
                     ) : renderAiContent(msg)}
                   </div>
