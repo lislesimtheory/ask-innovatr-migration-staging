@@ -832,9 +832,9 @@ function DocDetailPanel({
 
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const canAnalyse = doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready";
-  const canPush = doc.docType === "trend"
-    && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
+  const canPush = (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
     && !doc.pushedToLibrary;
+  const pushLabel = doc.docType === "trend" ? "Add to Trend Library" : doc.docType === "study" ? "Add to Client Reports (Study)" : "Add to Client Reports";
 
   return (
     <div className="space-y-5">
@@ -1006,14 +1006,14 @@ function DocDetailPanel({
         {canPush && (
           <Button size="sm" variant="outline" onClick={handlePushToLibrary} disabled={pushing} data-testid="button-push-library">
             {pushing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Library className="w-3.5 h-3.5 mr-1" />}
-            Add to Trend Library
+            {pushing ? "Publishing…" : pushLabel}
           </Button>
         )}
         {doc.pushedToLibrary && (
           <Button size="sm" variant="outline" onClick={handleRemoveFromLibrary} disabled={removing} data-testid="button-remove-library"
-            className="text-amber-700 border-amber-200 hover:bg-amber-50">
+            className="text-amber-700 border-amber-200">
             {removing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <X className="w-3.5 h-3.5 mr-1" />}
-            Remove from Trend Library
+            Remove from Library
           </Button>
         )}
         <Button size="sm" onClick={handleSave} disabled={saving} data-testid="button-save-doc">
@@ -1083,6 +1083,7 @@ export default function AdminDataManager() {
 
   const trendLibraryReports  = libraryReports.filter(r => r.accessLevel !== "companyOnly");
   const clientLibraryReports = libraryReports.filter(r => r.accessLevel === "companyOnly");
+  const unpushedDocs         = docs.filter(d => !d.pushedToLibrary);
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/admin/companies"],
@@ -1434,7 +1435,7 @@ export default function AdminDataManager() {
               {/* Tab switcher */}
               <div className="flex items-center gap-0 px-3 pt-2 border-b">
                 {([
-                  { key: "uploaded" as const, label: "Uploaded",                    count: docs.length },
+                  { key: "uploaded" as const, label: "Uploaded",                    count: docs.filter(d => !d.pushedToLibrary).length },
                   { key: "trends"   as const, label: "Trend Library",               count: trendLibraryReports.length },
                   { key: "library"  as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length },
                 ]).map(({ key, label, count }) => (
@@ -1457,11 +1458,13 @@ export default function AdminDataManager() {
               <CardContent className="p-0">
                 {/* Uploaded docs */}
                 {docTab === "uploaded" && (
-                  docs.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No documents uploaded yet.</p>
+                  unpushedDocs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">
+                      {docs.length > 0 ? "All documents have been published to the library." : "No documents uploaded yet."}
+                    </p>
                   ) : (
                     <div className="divide-y">
-                      {docs.map(doc => {
+                      {unpushedDocs.map(doc => {
                         const FileIcon = FILE_ICONS[doc.fileType] ?? File;
                         const cfg = STATUS_CONFIG[doc.extractionStatus];
                         const isSelected = selectedDocId === doc.id;

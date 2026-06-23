@@ -8474,21 +8474,28 @@ ${snippet}`;
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
-      if (doc.docType !== "trend") return res.status(400).json({ error: "Only trend documents can be pushed to the library" });
       const pushableStatuses = ["extracted", "analysed", "ai_ready"];
       if (!pushableStatuses.includes(doc.extractionStatus ?? "")) {
         return res.status(400).json({ error: "Document must be extracted before pushing to library" });
       }
 
+      // Determine access level and category based on doc type
+      const accessLevel = doc.docType === "trend" ? "member" : "companyOnly";
+      const category = doc.docType === "trend"
+        ? (doc.reportCategory ?? "Insights")
+        : doc.docType === "study"
+          ? "Study"
+          : (doc.reportCategory ?? "Client Report");
+
       // Create a report entry in the intelligence library
       const report = await storage.createReport({
-        title: doc.originalName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+        title: (doc.friendlyName || doc.originalName.replace(/\.[^.]+$/, "")).replace(/[-_]/g, " "),
         slug: `dm-${doc.id.slice(0, 8)}-${Date.now()}`,
-        category: doc.reportCategory ?? "Insights",
+        category,
         industry: doc.detectedIndustry ?? undefined,
         teaser: doc.aiSummary?.slice(0, 300) ?? "Uploaded via Data Manager",
         body: doc.extractedText ?? "",
-        accessLevel: "member",
+        accessLevel,
         status: "published",
         topics: Array.isArray(doc.metaTags) ? doc.metaTags : [],
         industryTag: doc.detectedIndustry ?? undefined,
