@@ -55,6 +55,11 @@ interface LibraryReport {
   hasBody: boolean;
   bodyLength: number;
   topics: string[];
+  dmAvailable: boolean;
+  dmAnalysedAt: string | null;
+  dmAiSummary: string | null;
+  dmAiIndustry: string | null;
+  dmMetaTags: string[];
 }
 
 interface LibraryStudy {
@@ -67,6 +72,11 @@ interface LibraryStudy {
   description: string | null;
   tags: string[];
   createdAt: string;
+  dmAvailable: boolean;
+  dmAnalysedAt: string | null;
+  dmAiSummary: string | null;
+  dmAiIndustry: string | null;
+  dmMetaTags: string[];
 }
 
 const STATUS_CONFIG = {
@@ -505,18 +515,24 @@ function ChatPanel({
               <div className="flex flex-wrap gap-1.5">
                 {reports.map(r => {
                   const selected = selectedReportIds.includes(r.id);
+                  const unavailable = !r.dmAvailable;
                   return (
                     <button
                       key={r.id}
                       onClick={() => toggleReport(r.id)}
                       data-testid={`button-select-report-${r.id}`}
+                      title={unavailable ? "Marked unavailable — will be excluded from AI context" : r.dmAiIndustry ?? r.title}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                        selected ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                        selected ? "bg-violet-50 border-violet-400 text-violet-800" :
+                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-60" :
+                        "bg-white border-gray-200 text-gray-600 hover-elevate"
                       }`}
                     >
                       <Library className="w-3.5 h-3.5" />
                       <span className="max-w-[200px] truncate">{r.title}</span>
                       {!r.hasBody && <span className="text-[9px] text-amber-600 font-semibold">no text</span>}
+                      {unavailable && <span className="text-[9px] text-gray-400 font-semibold">off</span>}
+                      {r.dmAiIndustry && !unavailable && <span className="text-[9px] text-violet-500 truncate max-w-[60px]">{r.dmAiIndustry}</span>}
                       {selected && <Check className="w-3 h-3 text-violet-600" />}
                     </button>
                   );
@@ -532,18 +548,24 @@ function ChatPanel({
               <div className="flex flex-wrap gap-1.5">
                 {studies.map(s => {
                   const selected = selectedStudyIds.includes(s.id);
+                  const unavailable = !s.dmAvailable;
                   return (
                     <button
                       key={s.id}
                       onClick={() => toggleStudy(s.id)}
                       data-testid={`button-select-study-${s.id}`}
+                      title={unavailable ? "Marked unavailable — will be excluded from AI context" : s.dmAiIndustry ?? s.title}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                        selected ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                        selected ? "bg-blue-50 border-blue-400 text-blue-800" :
+                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-60" :
+                        "bg-white border-gray-200 text-gray-600 hover-elevate"
                       }`}
                     >
                       <FlaskConical className="w-3.5 h-3.5" />
                       <span className="max-w-[200px] truncate">{s.title}</span>
                       <span className="text-[10px] text-muted-foreground">({s.companyName})</span>
+                      {unavailable && <span className="text-[9px] text-gray-400 font-semibold">off</span>}
+                      {s.dmAiIndustry && !unavailable && <span className="text-[9px] text-blue-500 truncate max-w-[60px]">{s.dmAiIndustry}</span>}
                       {selected && <Check className="w-3 h-3 text-blue-600" />}
                     </button>
                   );
@@ -1005,6 +1027,18 @@ export default function AdminDataManager() {
   const [docTab, setDocTab] = useState<"uploaded" | "reports" | "studies">("uploaded");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [analysingReportId, setAnalysingReportId] = useState<string | null>(null);
+  const [analysingStudyId, setAnalysingStudyId] = useState<string | null>(null);
+  const [togglingReportId, setTogglingReportId] = useState<string | null>(null);
+  const [togglingStudyId, setTogglingStudyId] = useState<string | null>(null);
+  const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
+  const [expandedStudyId, setExpandedStudyId] = useState<string | null>(null);
+  const [editReportIndustry, setEditReportIndustry] = useState<string>("");
+  const [editReportTags, setEditReportTags] = useState<string>("");
+  const [editStudyIndustry, setEditStudyIndustry] = useState<string>("");
+  const [editStudyTags, setEditStudyTags] = useState<string>("");
+  const [savingReportMeta, setSavingReportMeta] = useState(false);
+  const [savingStudyMeta, setSavingStudyMeta] = useState(false);
 
   const { data: docs = [], isLoading, refetch } = useQuery<DataManagerDoc[]>({
     queryKey: ["/api/admin/data-manager"],
@@ -1103,6 +1137,106 @@ export default function AdminDataManager() {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleAnalyseReport = async (id: string) => {
+    setAnalysingReportId(id);
+    try {
+      const res = await fetch(`/api/admin/data-manager/reports/${id}/analyse`, { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Analysis failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
+      toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
+    } catch (err: any) {
+      toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
+    } finally {
+      setAnalysingReportId(null);
+    }
+  };
+
+  const handleAnalyseStudy = async (id: string) => {
+    setAnalysingStudyId(id);
+    try {
+      const res = await fetch(`/api/admin/data-manager/studies/${id}/analyse`, { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Analysis failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
+      toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
+    } catch (err: any) {
+      toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
+    } finally {
+      setAnalysingStudyId(null);
+    }
+  };
+
+  const handleToggleReportAvailable = async (r: LibraryReport) => {
+    setTogglingReportId(r.id);
+    try {
+      const res = await fetch(`/api/admin/data-manager/reports/${r.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dmAvailable: !r.dmAvailable }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Toggle failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setTogglingReportId(null);
+    }
+  };
+
+  const handleToggleStudyAvailable = async (s: LibraryStudy) => {
+    setTogglingStudyId(s.id);
+    try {
+      const res = await fetch(`/api/admin/data-manager/studies/${s.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dmAvailable: !s.dmAvailable }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Toggle failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setTogglingStudyId(null);
+    }
+  };
+
+  const handleSaveReportMeta = async (id: string) => {
+    setSavingReportMeta(true);
+    try {
+      const tags = editReportTags.split(",").map(t => t.trim()).filter(Boolean);
+      const res = await fetch(`/api/admin/data-manager/reports/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dmAiIndustry: editReportIndustry || null, dmMetaTags: tags }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Save failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
+      toast({ title: "Saved" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingReportMeta(false);
+    }
+  };
+
+  const handleSaveStudyMeta = async (id: string) => {
+    setSavingStudyMeta(true);
+    try {
+      const tags = editStudyTags.split(",").map(t => t.trim()).filter(Boolean);
+      const res = await fetch(`/api/admin/data-manager/studies/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dmAiIndustry: editStudyIndustry || null, dmMetaTags: tags }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Save failed");
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
+      toast({ title: "Saved" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingStudyMeta(false);
     }
   };
 
@@ -1352,34 +1486,133 @@ export default function AdminDataManager() {
                     <p className="text-sm text-muted-foreground text-center py-8">No reports in the library yet.</p>
                   ) : (
                     <div className="divide-y">
-                      {libraryReports.map(r => (
-                        <div
-                          key={r.id}
-                          data-testid={`row-report-${r.id}`}
-                          className="flex items-start gap-3 px-4 py-3"
-                        >
-                          <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{r.title}</p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
-                              {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
-                              <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                                {r.accessLevel}
-                              </Badge>
-                              {r.hasBody ? (
-                                <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
-                              ) : (
-                                <span className="text-[11px] text-amber-600">No body text</span>
-                              )}
+                      {libraryReports.map(r => {
+                        const isExpanded = expandedReportId === r.id;
+                        const isAnalysing = analysingReportId === r.id;
+                        const isToggling = togglingReportId === r.id;
+                        const hasAnalysis = !!r.dmAnalysedAt;
+                        return (
+                          <div key={r.id} data-testid={`row-report-${r.id}`}>
+                            <div
+                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-violet-50/40" : ""}`}
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedReportId(null);
+                                } else {
+                                  setExpandedReportId(r.id);
+                                  setEditReportIndustry(r.dmAiIndustry ?? "");
+                                  setEditReportTags((r.dmMetaTags ?? []).join(", "));
+                                }
+                              }}
+                            >
+                              <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{r.title}</p>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
+                                  {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
+                                  <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                                    {r.accessLevel}
+                                  </Badge>
+                                  {r.hasBody ? (
+                                    <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
+                                  ) : (
+                                    <span className="text-[11px] text-amber-600">No body text</span>
+                                  )}
+                                  {hasAnalysis && r.dmAiIndustry && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
+                                  )}
+                                  {hasAnalysis && (
+                                    <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                                      {r.dmAvailable ? "Available" : "Unavailable"}
+                                    </Badge>
+                                  )}
+                                  {!hasAnalysis && r.hasBody && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
+                                  )}
+                                </div>
+                                {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                {r.hasBody && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
+                                    onClick={() => handleAnalyseReport(r.id)}
+                                    disabled={isAnalysing}
+                                    data-testid={`button-analyse-report-${r.id}`}
+                                    title="Run AI analysis"
+                                  >
+                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
+                                  </Button>
+                                )}
+                                {hasAnalysis && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className={`h-6 px-2 text-[11px] ${r.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
+                                    onClick={() => handleToggleReportAvailable(r)}
+                                    disabled={isToggling}
+                                    data-testid={`button-toggle-report-${r.id}`}
+                                    title={r.dmAvailable ? "Disable for AI context" : "Enable for AI context"}
+                                  >
+                                    {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
+                                    <span className="ml-1">{r.dmAvailable ? "On" : "Off"}</span>
+                                  </Button>
+                                )}
+                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                              </div>
                             </div>
-                            {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
+                            {isExpanded && (
+                              <div className="bg-violet-50/30 border-t px-4 py-3 space-y-3">
+                                {r.dmAiSummary && (
+                                  <div>
+                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
+                                    <p className="text-xs text-gray-700">{r.dmAiSummary}</p>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-3">
+                                  <div className="flex-1 min-w-[140px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
+                                    <Input
+                                      className="mt-1 h-7 text-xs"
+                                      placeholder="e.g. FMCG"
+                                      value={editReportIndustry}
+                                      onChange={e => setEditReportIndustry(e.target.value)}
+                                      data-testid={`input-report-industry-${r.id}`}
+                                    />
+                                  </div>
+                                  <div className="flex-[2] min-w-[200px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
+                                    <Input
+                                      className="mt-1 h-7 text-xs"
+                                      placeholder="e.g. consumer, FMCG, South Africa"
+                                      value={editReportTags}
+                                      onChange={e => setEditReportTags(e.target.value)}
+                                      data-testid={`input-report-tags-${r.id}`}
+                                    />
+                                  </div>
+                                </div>
+                                {(r.dmMetaTags ?? []).length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {r.dmMetaTags.map(tag => (
+                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-violet-200 text-violet-700">{tag}</Badge>
+                                    ))}
+                                  </div>
+                                )}
+                                <div className="flex gap-2 pt-1">
+                                  <Button size="sm" onClick={() => handleSaveReportMeta(r.id)} disabled={savingReportMeta} data-testid={`button-save-report-meta-${r.id}`}>
+                                    {savingReportMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                                    Save
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
                           </div>
-                          <span className="text-[11px] text-muted-foreground shrink-0 mt-0.5">
-                            {new Date(r.date).toLocaleDateString(undefined, { month: "short", year: "numeric" })}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )
                 )}
@@ -1390,27 +1623,127 @@ export default function AdminDataManager() {
                     <p className="text-sm text-muted-foreground text-center py-8">No studies found.</p>
                   ) : (
                     <div className="divide-y">
-                      {libraryStudies.map(s => (
-                        <div
-                          key={s.id}
-                          data-testid={`row-study-${s.id}`}
-                          className="flex items-start gap-3 px-4 py-3"
-                        >
-                          <FlaskConical className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{s.title}</p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
-                              <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
+                      {libraryStudies.map(s => {
+                        const isExpanded = expandedStudyId === s.id;
+                        const isAnalysing = analysingStudyId === s.id;
+                        const isToggling = togglingStudyId === s.id;
+                        const hasAnalysis = !!s.dmAnalysedAt;
+                        const hasText = !!(s.description && s.description.length > 0);
+                        return (
+                          <div key={s.id} data-testid={`row-study-${s.id}`}>
+                            <div
+                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-blue-50/40" : ""}`}
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedStudyId(null);
+                                } else {
+                                  setExpandedStudyId(s.id);
+                                  setEditStudyIndustry(s.dmAiIndustry ?? "");
+                                  setEditStudyTags((s.dmMetaTags ?? []).join(", "));
+                                }
+                              }}
+                            >
+                              <FlaskConical className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{s.title}</p>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
+                                  <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
+                                  {hasAnalysis && s.dmAiIndustry && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
+                                  )}
+                                  {hasAnalysis && (
+                                    <Badge className={`text-[10px] px-1.5 py-0 ${s.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                                      {s.dmAvailable ? "Available" : "Unavailable"}
+                                    </Badge>
+                                  )}
+                                  {!hasAnalysis && hasText && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
+                                  )}
+                                </div>
+                                {s.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{s.description}</p>}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                {hasText && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-[11px] border-blue-300 text-blue-700"
+                                    onClick={() => handleAnalyseStudy(s.id)}
+                                    disabled={isAnalysing}
+                                    data-testid={`button-analyse-study-${s.id}`}
+                                    title="Run AI analysis"
+                                  >
+                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
+                                  </Button>
+                                )}
+                                {hasAnalysis && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className={`h-6 px-2 text-[11px] ${s.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
+                                    onClick={() => handleToggleStudyAvailable(s)}
+                                    disabled={isToggling}
+                                    data-testid={`button-toggle-study-${s.id}`}
+                                    title={s.dmAvailable ? "Disable for AI context" : "Enable for AI context"}
+                                  >
+                                    {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
+                                    <span className="ml-1">{s.dmAvailable ? "On" : "Off"}</span>
+                                  </Button>
+                                )}
+                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                              </div>
                             </div>
-                            {s.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{s.description}</p>}
+                            {isExpanded && (
+                              <div className="bg-blue-50/30 border-t px-4 py-3 space-y-3">
+                                {s.dmAiSummary && (
+                                  <div>
+                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
+                                    <p className="text-xs text-gray-700">{s.dmAiSummary}</p>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-3">
+                                  <div className="flex-1 min-w-[140px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
+                                    <Input
+                                      className="mt-1 h-7 text-xs"
+                                      placeholder="e.g. FMCG"
+                                      value={editStudyIndustry}
+                                      onChange={e => setEditStudyIndustry(e.target.value)}
+                                      data-testid={`input-study-industry-${s.id}`}
+                                    />
+                                  </div>
+                                  <div className="flex-[2] min-w-[200px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
+                                    <Input
+                                      className="mt-1 h-7 text-xs"
+                                      placeholder="e.g. consumer, FMCG, South Africa"
+                                      value={editStudyTags}
+                                      onChange={e => setEditStudyTags(e.target.value)}
+                                      data-testid={`input-study-tags-${s.id}`}
+                                    />
+                                  </div>
+                                </div>
+                                {(s.dmMetaTags ?? []).length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {s.dmMetaTags.map(tag => (
+                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-blue-200 text-blue-700">{tag}</Badge>
+                                    ))}
+                                  </div>
+                                )}
+                                <div className="flex gap-2 pt-1">
+                                  <Button size="sm" onClick={() => handleSaveStudyMeta(s.id)} disabled={savingStudyMeta} data-testid={`button-save-study-meta-${s.id}`}>
+                                    {savingStudyMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                                    Save
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
                           </div>
-                          <span className="text-[11px] text-muted-foreground shrink-0 mt-0.5">
-                            {new Date(s.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )
                 )}

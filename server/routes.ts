@@ -6811,7 +6811,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
               try {
                 if (libraryReportIds && libraryReportIds.length > 0) {
                   const allReports = await storage.getAllReports();
-                  const selected = allReports.filter(r => libraryReportIds!.includes(r.id));
+                  // Safety gate: only include reports where dmAvailable is not explicitly false
+                  const selected = allReports.filter(r => libraryReportIds!.includes(r.id) && (r as any).dmAvailable !== false);
                   for (const r of selected) {
                     const text = [r.teaser, r.body].filter(Boolean).join("\n\n");
                     if (text) results.push({
@@ -6819,12 +6820,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       reportTitle: r.title,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
                       extractedText: text.slice(0, 6000),
+                      aiSummary: (r as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
                 }
                 if (libraryStudyIds && libraryStudyIds.length > 0) {
                   const allStudies = await storage.getAllStudies();
-                  const selected = allStudies.filter(s => libraryStudyIds!.includes(s.id));
+                  // Safety gate: only include studies where dmAvailable is not explicitly false
+                  const selected = allStudies.filter(s => libraryStudyIds!.includes(s.id) && (s as any).dmAvailable !== false);
                   for (const s of selected) {
                     const text = [`Study: ${s.title}`, s.description].filter(Boolean).join("\n\n");
                     if (text) results.push({
@@ -6832,6 +6835,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       reportTitle: `${s.title} (${s.companyName})`,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
                       extractedText: text.slice(0, 4000),
+                      aiSummary: (s as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
                 }
@@ -6840,16 +6844,55 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
+      // Auto-inject industry-matched reports for members when company has an industry set.
+      // Picks top 3 dmAvailable=true reports whose dmAiIndustry matches the company's industry.
+      const industryReportContextPromise: Promise<CsvDataSummary[]> =
+        (isAuthenticated && !isAdmin && sources === "combined" && company?.industry)
+          ? (async (): Promise<CsvDataSummary[]> => {
+              try {
+                const allReports = await storage.getAllReports();
+                const companyIndustry = company!.industry!.toLowerCase();
+                const matched = allReports
+                  .filter(r =>
+                    !r.isArchived &&
+                    r.status === "published" &&
+                    (r as any).dmAvailable === true &&
+                    (r as any).dmAiIndustry &&
+                    (r as any).dmAiIndustry.toLowerCase() === companyIndustry &&
+                    ((r.teaser && r.teaser.length > 0) || (r.body && r.body.length > 0))
+                  )
+                  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                  .slice(0, 3);
+                return matched.map(r => {
+                  const text = [r.teaser, r.body].filter(Boolean).join("\n\n");
+                  return {
+                    filename: r.title,
+                    reportTitle: r.title,
+                    rowCount: 0,
+                    columns: [],
+                    numericStats: {},
+                    categoricalStats: {},
+                    extractedText: text.slice(0, 4000),
+                    aiSummary: (r as any).dmAiSummary ?? null,
+                  } as CsvDataSummary;
+                });
+              } catch {
+                return [];
+              }
+            })()
+          : Promise.resolve([] as CsvDataSummary[]);
+
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext] = await Promise.all([
+      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext, industryReportContext] = await Promise.all([
         pdfSearchPromise,
         libraryExtractPromise,
         dataManagerDocsPromise,
         explicitLibraryContextPromise,
+        industryReportContextPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext]);
+      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -8175,6 +8218,11 @@ ${snippet}`;
           hasBody: !!(r.body && r.body.length > 0),
           bodyLength: r.body?.length ?? 0,
           topics: r.topics ?? [],
+          dmAvailable: (r as any).dmAvailable ?? true,
+          dmAnalysedAt: (r as any).dmAnalysedAt ?? null,
+          dmAiSummary: (r as any).dmAiSummary ?? null,
+          dmAiIndustry: (r as any).dmAiIndustry ?? null,
+          dmMetaTags: (r as any).dmMetaTags ?? [],
         })));
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
@@ -8197,7 +8245,146 @@ ${snippet}`;
           description: s.description,
           tags: s.tags ?? [],
           createdAt: s.createdAt,
+          dmAvailable: (s as any).dmAvailable ?? true,
+          dmAnalysedAt: (s as any).dmAnalysedAt ?? null,
+          dmAiSummary: (s as any).dmAiSummary ?? null,
+          dmAiIndustry: (s as any).dmAiIndustry ?? null,
+          dmMetaTags: (s as any).dmMetaTags ?? [],
         })));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // AI analysis for a Reports Library item — must be before /:id route
+  app.post("/api/admin/data-manager/reports/:id/analyse", requireAdmin, async (req, res) => {
+    try {
+      const report = await storage.getReport(req.params.id);
+      if (!report) return res.status(404).json({ error: "Report not found" });
+      const text = [report.teaser, report.body].filter(Boolean).join("\n\n");
+      if (!text) return res.status(400).json({ error: "Report has no text content to analyse" });
+
+      const OpenAI = (await import("openai")).default;
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const snippet = text.slice(0, 8000);
+      const prompt = `Analyse the following report text and return a JSON object with these exact fields:
+- "summary": A 2–3 sentence summary of what this report contains and its key findings or purpose.
+- "industry": The primary industry this report relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
+- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this report when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
+
+Respond with only valid JSON, no markdown.
+
+Report text:
+${snippet}`;
+
+      const completion = await client.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        max_completion_tokens: 600,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try {
+        const m = raw.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(m?.[0] ?? "{}");
+      } catch { parsed = {}; }
+
+      await storage.updateReport(req.params.id, {
+        dmAiSummary: parsed.summary ?? null,
+        dmAiIndustry: parsed.industry ?? null,
+        dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        dmAnalysedAt: new Date(),
+      } as any);
+
+      const updated = await storage.getReport(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      console.error("[dm-reports] Analysis error:", err);
+      res.status(500).json({ error: err?.message ?? "Analysis failed" });
+    }
+  });
+
+  // Update DM metadata for a Reports Library item (dmAvailable, dmAiIndustry, dmMetaTags) — before /:id
+  app.patch("/api/admin/data-manager/reports/:id", requireAdmin, async (req, res) => {
+    try {
+      const report = await storage.getReport(req.params.id);
+      if (!report) return res.status(404).json({ error: "Report not found" });
+      const allowed: Record<string, true> = { dmAvailable: true, dmAiIndustry: true, dmMetaTags: true, dmAiSummary: true };
+      const updates: Record<string, any> = {};
+      for (const key of Object.keys(req.body)) {
+        if (allowed[key]) updates[key] = req.body[key];
+      }
+      await storage.updateReport(req.params.id, updates as any);
+      const updated = await storage.getReport(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // AI analysis for a Studies Library item — must be before /:id route
+  app.post("/api/admin/data-manager/studies/:id/analyse", requireAdmin, async (req, res) => {
+    try {
+      const study = await storage.getStudy(req.params.id);
+      if (!study) return res.status(404).json({ error: "Study not found" });
+      const text = [`Study: ${study.title}`, study.description].filter(Boolean).join("\n\n");
+      if (!text) return res.status(400).json({ error: "Study has no text content to analyse" });
+
+      const OpenAI = (await import("openai")).default;
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const snippet = text.slice(0, 6000);
+      const prompt = `Analyse the following research study and return a JSON object with these exact fields:
+- "summary": A 2–3 sentence summary of what this study is about and its key findings.
+- "industry": The primary industry this study relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
+- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this study when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
+
+Respond with only valid JSON, no markdown.
+
+Study text:
+${snippet}`;
+
+      const completion = await client.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        max_completion_tokens: 600,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try {
+        const m = raw.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(m?.[0] ?? "{}");
+      } catch { parsed = {}; }
+
+      await storage.updateStudy(req.params.id, {
+        dmAiSummary: parsed.summary ?? null,
+        dmAiIndustry: parsed.industry ?? null,
+        dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        dmAnalysedAt: new Date(),
+      } as any);
+
+      const updated = await storage.getStudy(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      console.error("[dm-studies] Analysis error:", err);
+      res.status(500).json({ error: err?.message ?? "Analysis failed" });
+    }
+  });
+
+  // Update DM metadata for a Studies Library item — before /:id
+  app.patch("/api/admin/data-manager/studies/:id", requireAdmin, async (req, res) => {
+    try {
+      const study = await storage.getStudy(req.params.id);
+      if (!study) return res.status(404).json({ error: "Study not found" });
+      const allowed: Record<string, true> = { dmAvailable: true, dmAiIndustry: true, dmMetaTags: true, dmAiSummary: true };
+      const updates: Record<string, any> = {};
+      for (const key of Object.keys(req.body)) {
+        if (allowed[key]) updates[key] = req.body[key];
+      }
+      await storage.updateStudy(req.params.id, updates as any);
+      const updated = await storage.getStudy(req.params.id);
+      res.json(updated);
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }

@@ -473,6 +473,12 @@ export const reports = pgTable("reports", {
   industryTag: varchar("industry_tag", { length: 50 }),
   themeTags: text("theme_tags").array().default([]),
   methodTags: text("method_tags").array().default([]),
+  // Data Manager AI enrichment fields
+  dmAvailable: boolean("dm_available").notNull().default(true),
+  dmAnalysedAt: timestamp("dm_analysed_at"),
+  dmAiSummary: text("dm_ai_summary"),
+  dmAiIndustry: text("dm_ai_industry"),
+  dmMetaTags: text("dm_meta_tags").array().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -896,6 +902,12 @@ export const studies = pgTable("studies", {
   deliveryDate: timestamp("delivery_date"),
   submittedByEmail: text("submitted_by_email").notNull(),
   submittedByName: text("submitted_by_name"),
+  // Data Manager AI enrichment fields
+  dmAvailable: boolean("dm_available").notNull().default(true),
+  dmAnalysedAt: timestamp("dm_analysed_at"),
+  dmAiSummary: text("dm_ai_summary"),
+  dmAiIndustry: text("dm_ai_industry"),
+  dmMetaTags: text("dm_meta_tags").array().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
