@@ -519,21 +519,22 @@ function ChatPanel({
                   return (
                     <button
                       key={r.id}
-                      onClick={() => toggleReport(r.id)}
+                      onClick={unavailable ? undefined : () => toggleReport(r.id)}
+                      disabled={unavailable}
                       data-testid={`button-select-report-${r.id}`}
-                      title={unavailable ? "Marked unavailable — will be excluded from AI context" : r.dmAiIndustry ?? r.title}
+                      title={unavailable ? "Marked unavailable — excluded from AI context" : r.dmAiIndustry ?? r.title}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-50 cursor-not-allowed" :
                         selected ? "bg-violet-50 border-violet-400 text-violet-800" :
-                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-60" :
                         "bg-white border-gray-200 text-gray-600 hover-elevate"
                       }`}
                     >
                       <Library className="w-3.5 h-3.5" />
                       <span className="max-w-[200px] truncate">{r.title}</span>
-                      {!r.hasBody && <span className="text-[9px] text-amber-600 font-semibold">no text</span>}
+                      {!r.hasBody && !unavailable && <span className="text-[9px] text-amber-600 font-semibold">no text</span>}
                       {unavailable && <span className="text-[9px] text-gray-400 font-semibold">off</span>}
                       {r.dmAiIndustry && !unavailable && <span className="text-[9px] text-violet-500 truncate max-w-[60px]">{r.dmAiIndustry}</span>}
-                      {selected && <Check className="w-3 h-3 text-violet-600" />}
+                      {selected && !unavailable && <Check className="w-3 h-3 text-violet-600" />}
                     </button>
                   );
                 })}
@@ -552,12 +553,13 @@ function ChatPanel({
                   return (
                     <button
                       key={s.id}
-                      onClick={() => toggleStudy(s.id)}
+                      onClick={unavailable ? undefined : () => toggleStudy(s.id)}
+                      disabled={unavailable}
                       data-testid={`button-select-study-${s.id}`}
-                      title={unavailable ? "Marked unavailable — will be excluded from AI context" : s.dmAiIndustry ?? s.title}
+                      title={unavailable ? "Marked unavailable — excluded from AI context" : s.dmAiIndustry ?? s.title}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-50 cursor-not-allowed" :
                         selected ? "bg-blue-50 border-blue-400 text-blue-800" :
-                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-60" :
                         "bg-white border-gray-200 text-gray-600 hover-elevate"
                       }`}
                     >
@@ -566,7 +568,7 @@ function ChatPanel({
                       <span className="text-[10px] text-muted-foreground">({s.companyName})</span>
                       {unavailable && <span className="text-[9px] text-gray-400 font-semibold">off</span>}
                       {s.dmAiIndustry && !unavailable && <span className="text-[9px] text-blue-500 truncate max-w-[60px]">{s.dmAiIndustry}</span>}
-                      {selected && <Check className="w-3 h-3 text-blue-600" />}
+                      {selected && !unavailable && <Check className="w-3 h-3 text-blue-600" />}
                     </button>
                   );
                 })}

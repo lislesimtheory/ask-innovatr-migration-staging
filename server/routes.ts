@@ -6811,8 +6811,13 @@ Return ONLY the JSON array, no markdown, no explanation.`;
               try {
                 if (libraryReportIds && libraryReportIds.length > 0) {
                   const allReports = await storage.getAllReports();
+                  const requested = allReports.filter(r => libraryReportIds!.includes(r.id));
                   // Safety gate: only include reports where dmAvailable is not explicitly false
-                  const selected = allReports.filter(r => libraryReportIds!.includes(r.id) && (r as any).dmAvailable !== false);
+                  const selected = requested.filter(r => (r as any).dmAvailable !== false);
+                  const excluded = requested.filter(r => (r as any).dmAvailable === false);
+                  if (excluded.length > 0) {
+                    sendEvent({ type: "warning", message: `${excluded.length} report(s) excluded from AI context (marked unavailable): ${excluded.map(r => r.title).join(", ")}` });
+                  }
                   for (const r of selected) {
                     const text = [r.teaser, r.body].filter(Boolean).join("\n\n");
                     if (text) results.push({
@@ -6826,8 +6831,13 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 }
                 if (libraryStudyIds && libraryStudyIds.length > 0) {
                   const allStudies = await storage.getAllStudies();
+                  const requested = allStudies.filter(s => libraryStudyIds!.includes(s.id));
                   // Safety gate: only include studies where dmAvailable is not explicitly false
-                  const selected = allStudies.filter(s => libraryStudyIds!.includes(s.id) && (s as any).dmAvailable !== false);
+                  const selected = requested.filter(s => (s as any).dmAvailable !== false);
+                  const excluded = requested.filter(s => (s as any).dmAvailable === false);
+                  if (excluded.length > 0) {
+                    sendEvent({ type: "warning", message: `${excluded.length} study/studies excluded from AI context (marked unavailable): ${excluded.map(s => s.title).join(", ")}` });
+                  }
                   for (const s of selected) {
                     const text = [`Study: ${s.title}`, s.description].filter(Boolean).join("\n\n");
                     if (text) results.push({
@@ -6845,9 +6855,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve([] as CsvDataSummary[]);
 
       // Auto-inject industry-matched reports for members when company has an industry set.
-      // Picks top 3 dmAvailable=true reports whose dmAiIndustry matches the company's industry.
+      // Feature flag: off by default. Enable by setting DM_INDUSTRY_INJECT_ENABLED = true.
+      const DM_INDUSTRY_INJECT_ENABLED = false;
       const industryReportContextPromise: Promise<CsvDataSummary[]> =
-        (isAuthenticated && !isAdmin && sources === "combined" && company?.industry)
+        (DM_INDUSTRY_INJECT_ENABLED && isAuthenticated && !isAdmin && sources === "combined" && company?.industry)
           ? (async (): Promise<CsvDataSummary[]> => {
               try {
                 const allReports = await storage.getAllReports();
@@ -6861,7 +6872,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     (r as any).dmAiIndustry.toLowerCase() === companyIndustry &&
                     ((r.teaser && r.teaser.length > 0) || (r.body && r.body.length > 0))
                   )
-                  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                  .sort((a, b) => {
+                    const aDate = (a as any).dmAnalysedAt ? new Date((a as any).dmAnalysedAt).getTime() : 0;
+                    const bDate = (b as any).dmAnalysedAt ? new Date((b as any).dmAnalysedAt).getTime() : 0;
+                    return bDate - aDate;
+                  })
                   .slice(0, 3);
                 return matched.map(r => {
                   const text = [r.teaser, r.body].filter(Boolean).join("\n\n");
@@ -8261,8 +8276,8 @@ ${snippet}`;
     try {
       const report = await storage.getReport(req.params.id);
       if (!report) return res.status(404).json({ error: "Report not found" });
-      const text = [report.teaser, report.body].filter(Boolean).join("\n\n");
-      if (!text) return res.status(400).json({ error: "Report has no text content to analyse" });
+      const text = [report.title, report.teaser, report.body].filter(Boolean).join("\n\n");
+      if (!text || text.trim().length < 10) return res.status(422).json({ error: "Report has no usable text content to analyse" });
 
       const OpenAI = (await import("openai")).default;
       const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -8306,16 +8321,19 @@ ${snippet}`;
   });
 
   // Update DM metadata for a Reports Library item (dmAvailable, dmAiIndustry, dmMetaTags) — before /:id
+  const dmReportPatchSchema = z.object({
+    dmAvailable: z.boolean().optional(),
+    dmAiIndustry: z.string().max(200).nullable().optional(),
+    dmMetaTags: z.array(z.string().max(100)).optional(),
+    dmAiSummary: z.string().max(2000).nullable().optional(),
+  });
   app.patch("/api/admin/data-manager/reports/:id", requireAdmin, async (req, res) => {
     try {
       const report = await storage.getReport(req.params.id);
       if (!report) return res.status(404).json({ error: "Report not found" });
-      const allowed: Record<string, true> = { dmAvailable: true, dmAiIndustry: true, dmMetaTags: true, dmAiSummary: true };
-      const updates: Record<string, any> = {};
-      for (const key of Object.keys(req.body)) {
-        if (allowed[key]) updates[key] = req.body[key];
-      }
-      await storage.updateReport(req.params.id, updates as any);
+      const parsed = dmReportPatchSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(422).json({ error: "Invalid payload", details: parsed.error.flatten() });
+      await storage.updateReport(req.params.id, parsed.data as any);
       const updated = await storage.getReport(req.params.id);
       res.json(updated);
     } catch (err: any) {
@@ -8328,8 +8346,8 @@ ${snippet}`;
     try {
       const study = await storage.getStudy(req.params.id);
       if (!study) return res.status(404).json({ error: "Study not found" });
-      const text = [`Study: ${study.title}`, study.description].filter(Boolean).join("\n\n");
-      if (!text) return res.status(400).json({ error: "Study has no text content to analyse" });
+      const text = [study.title, study.description].filter(Boolean).join("\n\n");
+      if (!text || text.trim().length < 10) return res.status(422).json({ error: "Study has no usable text content to analyse" });
 
       const OpenAI = (await import("openai")).default;
       const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -8373,16 +8391,19 @@ ${snippet}`;
   });
 
   // Update DM metadata for a Studies Library item — before /:id
+  const dmStudyPatchSchema = z.object({
+    dmAvailable: z.boolean().optional(),
+    dmAiIndustry: z.string().max(200).nullable().optional(),
+    dmMetaTags: z.array(z.string().max(100)).optional(),
+    dmAiSummary: z.string().max(2000).nullable().optional(),
+  });
   app.patch("/api/admin/data-manager/studies/:id", requireAdmin, async (req, res) => {
     try {
       const study = await storage.getStudy(req.params.id);
       if (!study) return res.status(404).json({ error: "Study not found" });
-      const allowed: Record<string, true> = { dmAvailable: true, dmAiIndustry: true, dmMetaTags: true, dmAiSummary: true };
-      const updates: Record<string, any> = {};
-      for (const key of Object.keys(req.body)) {
-        if (allowed[key]) updates[key] = req.body[key];
-      }
-      await storage.updateStudy(req.params.id, updates as any);
+      const parsed = dmStudyPatchSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(422).json({ error: "Invalid payload", details: parsed.error.flatten() });
+      await storage.updateStudy(req.params.id, parsed.data as any);
       const updated = await storage.getStudy(req.params.id);
       res.json(updated);
     } catch (err: any) {
