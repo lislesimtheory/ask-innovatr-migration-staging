@@ -292,7 +292,20 @@ The strongest signal in your data is...
   return `${baseRole}${absoluteRules}${isolationRule}${crossCompanyGuardrail}${sourceContext}${dataState}${format}`;
 }
 
-function buildUserMessage(opts: RaLlmOptions): string {
+/**
+ * Builds the user-turn content for the LLM call.
+ *
+ * First turn  — injects the full context block (trend excerpts, company data,
+ *               phase context) so the model has everything it needs.
+ * Follow-up   — returns only the bare question text.  The model already has
+ *               all context from the first turn's message which lives in the
+ *               native multi-turn messages array; re-injecting it wastes
+ *               ~3,000 tokens per follow-up (≈70 % of prompt cost).
+ *
+ * Conversation history depth is controlled exclusively by the caller
+ * (routes.ts uses .slice(-10) = 5 exchanges max).  No second slice here.
+ */
+function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
   const {
     query,
     sources,
@@ -301,9 +314,14 @@ function buildUserMessage(opts: RaLlmOptions): string {
     clientReportContext,
     csvDataContext,
     libraryExtracts,
-    conversationHistory,
   } = opts;
 
+  // Follow-up turns: pass only the new question — history is in the messages array.
+  if (!isFirstTurn) {
+    return query;
+  }
+
+  // First turn: build the full context block.
   const sections: string[] = [];
 
   // ── Innovatr Trends Library ────────────────────────────────────────────────
@@ -399,13 +417,6 @@ BEHAVIOUR RULES:
     sections.push(`=== PORTAL PHASE CONTEXT ===\n${PHASE_CONTEXT[opts.phase]}`);
   }
 
-  if (conversationHistory.length > 0) {
-    const historyStr = conversationHistory.slice(-8).map(m =>
-      `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 300)}`
-    ).join("\n");
-    sections.push(`=== CONVERSATION HISTORY ===\n${historyStr}`);
-  }
-
   sections.push(`=== CURRENT QUESTION ===\n${query}`);
 
   return sections.join("\n\n");
@@ -437,7 +448,22 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
   }
 
   const systemPrompt = buildSystemPrompt(opts);
-  const userMessage = buildUserMessage(opts);
+
+  // First turn = no prior assistant message exists in the thread yet.
+  // On the first turn we inject the full context block (trend excerpts, company
+  // data, phase context).  On follow-up turns the context is already present in
+  // the native history array so we pass only the bare question — ~70 % cheaper.
+  const isFirstTurn = !opts.conversationHistory.some(m => m.role === "assistant");
+  const userMessage = buildUserMessage(opts, isFirstTurn);
+
+  // Native multi-turn messages array.
+  // History depth is capped at 10 messages (5 exchanges) by the caller; we do
+  // not slice again here so the caller's limit is the single source of truth.
+  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: systemPrompt },
+    ...opts.conversationHistory,
+    { role: "user", content: userMessage },
+  ];
 
   let usage: { promptTokens: number; completionTokens: number; totalTokens: number } | null = null;
 
@@ -452,10 +478,7 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
 
   const stream = await client.chat.completions.create({
     model,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage },
-    ],
+    messages,
     stream: true,
     ...(provider !== "ollama" ? { stream_options: { include_usage: true } } : {}),
     ...modelParams,
