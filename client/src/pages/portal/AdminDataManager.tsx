@@ -182,7 +182,7 @@ function ChatPanel({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
   const [selectedStudyIds, setSelectedStudyIds] = useState<string[]>([]);
-  const [contextTab, setContextTab] = useState<"uploaded" | "reports" | "studies">("uploaded");
+  const [contextTab, setContextTab] = useState<"uploaded" | "library">("uploaded");
   const [mode, setMode] = useState<"full_ai" | "raw">("full_ai");
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -452,10 +452,10 @@ function ChatPanel({
       {/* Context selector — tabs for Uploaded / Reports / Studies */}
       <div className="border rounded-md bg-white">
         <div className="flex items-center gap-0 border-b px-1 pt-1">
-          {(["uploaded", "reports", "studies"] as const).map(tab => {
-            const count = tab === "uploaded" ? selectedIds.length : tab === "reports" ? selectedReportIds.length : selectedStudyIds.length;
-            const label = tab === "uploaded" ? "Uploaded Docs" : tab === "reports" ? "Reports Library" : "Studies";
-            const totalInTab = tab === "uploaded" ? readyDocs.length : tab === "reports" ? reports.length : studies.length;
+          {(["uploaded", "library"] as const).map(tab => {
+            const count = tab === "uploaded" ? selectedIds.length : selectedReportIds.length + selectedStudyIds.length;
+            const label = tab === "uploaded" ? "Uploaded Docs" : "Reports & Studies";
+            const totalInTab = tab === "uploaded" ? readyDocs.length : reports.length + studies.length;
             return (
               <button
                 key={tab}
@@ -508,9 +508,9 @@ function ChatPanel({
             )
           )}
 
-          {contextTab === "reports" && (
-            reports.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">No reports found in the library.</p>
+          {contextTab === "library" && (
+            reports.length === 0 && studies.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No reports or studies found.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {reports.map(r => {
@@ -538,15 +538,6 @@ function ChatPanel({
                     </button>
                   );
                 })}
-              </div>
-            )
-          )}
-
-          {contextTab === "studies" && (
-            studies.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">No studies found.</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
                 {studies.map(s => {
                   const selected = selectedStudyIds.includes(s.id);
                   const unavailable = !s.dmAvailable;
@@ -1026,7 +1017,7 @@ export default function AdminDataManager() {
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
-  const [docTab, setDocTab] = useState<"uploaded" | "reports" | "studies">("uploaded");
+  const [docTab, setDocTab] = useState<"uploaded" | "library">("uploaded");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [analysingReportId, setAnalysingReportId] = useState<string | null>(null);
@@ -1146,8 +1137,15 @@ export default function AdminDataManager() {
     setAnalysingReportId(id);
     try {
       const res = await fetch(`/api/admin/data-manager/reports/${id}/analyse`, { method: "POST" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Analysis failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error ?? "Analysis failed");
+      }
+      const updated = await res.json() as { dmAiIndustry?: string | null; dmMetaTags?: string[] | null };
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
+      setExpandedReportId(id);
+      setEditReportIndustry(updated.dmAiIndustry ?? "");
+      setEditReportTags((updated.dmMetaTags ?? []).join(", "));
       toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
     } catch (err: any) {
       toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
@@ -1160,8 +1158,15 @@ export default function AdminDataManager() {
     setAnalysingStudyId(id);
     try {
       const res = await fetch(`/api/admin/data-manager/studies/${id}/analyse`, { method: "POST" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Analysis failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error ?? "Analysis failed");
+      }
+      const updated = await res.json() as { dmAiIndustry?: string | null; dmMetaTags?: string[] | null };
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
+      setExpandedStudyId(id);
+      setEditStudyIndustry(updated.dmAiIndustry ?? "");
+      setEditStudyTags((updated.dmMetaTags ?? []).join(", "));
       toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
     } catch (err: any) {
       toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
@@ -1390,9 +1395,9 @@ export default function AdminDataManager() {
 
               {/* Tab switcher */}
               <div className="flex items-center gap-0 px-3 pt-2 border-b">
-                {(["uploaded", "reports", "studies"] as const).map(tab => {
-                  const count = tab === "uploaded" ? docs.length : tab === "reports" ? libraryReports.length : libraryStudies.length;
-                  const label = tab === "uploaded" ? "Uploaded" : tab === "reports" ? "Reports Library" : "Studies";
+                {(["uploaded", "library"] as const).map(tab => {
+                  const count = tab === "uploaded" ? docs.length : libraryReports.length + libraryStudies.length;
+                  const label = tab === "uploaded" ? "Uploaded" : "Reports & Studies";
                   return (
                     <button
                       key={tab}
@@ -1482,10 +1487,10 @@ export default function AdminDataManager() {
                   )
                 )}
 
-                {/* Reports Library */}
-                {docTab === "reports" && (
-                  libraryReports.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No reports in the library yet.</p>
+                {/* Reports & Studies */}
+                {docTab === "library" && (
+                  libraryReports.length === 0 && libraryStudies.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No reports or studies found.</p>
                   ) : (
                     <div className="divide-y">
                       {libraryReports.map(r => {
@@ -1550,8 +1555,7 @@ export default function AdminDataManager() {
                                     <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
                                   </Button>
                                 )}
-                                {hasAnalysis && (
-                                  <Button
+                                <Button
                                     size="sm"
                                     variant="outline"
                                     className={`h-6 px-2 text-[11px] ${r.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
@@ -1563,7 +1567,6 @@ export default function AdminDataManager() {
                                     {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
                                     <span className="ml-1">{r.dmAvailable ? "On" : "Off"}</span>
                                   </Button>
-                                )}
                                 <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                               </div>
                             </div>
@@ -1615,16 +1618,6 @@ export default function AdminDataManager() {
                           </div>
                         );
                       })}
-                    </div>
-                  )
-                )}
-
-                {/* Studies */}
-                {docTab === "studies" && (
-                  libraryStudies.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No studies found.</p>
-                  ) : (
-                    <div className="divide-y">
                       {libraryStudies.map(s => {
                         const isExpanded = expandedStudyId === s.id;
                         const isAnalysing = analysingStudyId === s.id;
@@ -1681,8 +1674,7 @@ export default function AdminDataManager() {
                                     <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
                                   </Button>
                                 )}
-                                {hasAnalysis && (
-                                  <Button
+                                <Button
                                     size="sm"
                                     variant="outline"
                                     className={`h-6 px-2 text-[11px] ${s.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
@@ -1694,7 +1686,6 @@ export default function AdminDataManager() {
                                     {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
                                     <span className="ml-1">{s.dmAvailable ? "On" : "Off"}</span>
                                   </Button>
-                                )}
                                 <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                               </div>
                             </div>

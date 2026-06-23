@@ -6812,9 +6812,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 if (libraryReportIds && libraryReportIds.length > 0) {
                   const allReports = await storage.getAllReports();
                   const requested = allReports.filter(r => libraryReportIds!.includes(r.id));
-                  // Safety gate: only include reports where dmAvailable is not explicitly false
-                  const selected = requested.filter(r => (r as any).dmAvailable !== false);
-                  const excluded = requested.filter(r => (r as any).dmAvailable === false);
+                  // Safety gate: only include reports explicitly marked available
+                  const selected = requested.filter(r => (r as any).dmAvailable === true);
+                  const excluded = requested.filter(r => (r as any).dmAvailable !== true);
                   if (excluded.length > 0) {
                     sendEvent({ type: "warning", message: `${excluded.length} report(s) excluded from AI context (marked unavailable): ${excluded.map(r => r.title).join(", ")}` });
                   }
@@ -6832,9 +6832,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 if (libraryStudyIds && libraryStudyIds.length > 0) {
                   const allStudies = await storage.getAllStudies();
                   const requested = allStudies.filter(s => libraryStudyIds!.includes(s.id));
-                  // Safety gate: only include studies where dmAvailable is not explicitly false
-                  const selected = requested.filter(s => (s as any).dmAvailable !== false);
-                  const excluded = requested.filter(s => (s as any).dmAvailable === false);
+                  // Safety gate: only include studies explicitly marked available
+                  const selected = requested.filter(s => (s as any).dmAvailable === true);
+                  const excluded = requested.filter(s => (s as any).dmAvailable !== true);
                   if (excluded.length > 0) {
                     sendEvent({ type: "warning", message: `${excluded.length} study/studies excluded from AI context (marked unavailable): ${excluded.map(s => s.title).join(", ")}` });
                   }
@@ -6855,8 +6855,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve([] as CsvDataSummary[]);
 
       // Auto-inject industry-matched reports for members when company has an industry set.
-      // Feature flag: off by default. Enable by setting DM_INDUSTRY_INJECT_ENABLED = true.
-      const DM_INDUSTRY_INJECT_ENABLED = false;
+      // Feature flag: off by default. Enable via env var DM_INDUSTRY_INJECT_ENABLED=true.
+      const DM_INDUSTRY_INJECT_ENABLED = process.env.DM_INDUSTRY_INJECT_ENABLED === "true";
       const industryReportContextPromise: Promise<CsvDataSummary[]> =
         (DM_INDUSTRY_INJECT_ENABLED && isAuthenticated && !isAdmin && sources === "combined" && company?.industry)
           ? (async (): Promise<CsvDataSummary[]> => {
