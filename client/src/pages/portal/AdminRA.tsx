@@ -791,7 +791,7 @@ function EditDrawer({
             <Skeleton className="h-20 w-full" />
           </div>
         ) : (
-          <div className="p-6 space-y-5">
+          <div className="p-6 space-y-5 overflow-y-auto" style={{ maxHeight: "calc(90vh - 80px)" }}>
             {/* Enable toggle */}
             <div className="flex items-center justify-between">
               <div>
