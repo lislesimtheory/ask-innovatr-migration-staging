@@ -474,6 +474,7 @@ export function AskInnovatrBar({
   }, [trendDmDocs, autoDmSelected]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
+  const researchOn   = studiesOn || reportsOn;
   const sources      = deriveSource(trendsOn, studiesOn);
   const noneSelected = !trendsOn && !researchOn && !deepOn;
   // True when My Research is the only active source but contains no documents
@@ -797,7 +798,6 @@ export function AskInnovatrBar({
     if ((doc.aiTags ?? []).some(t => hits(t.toLowerCase()))) return true;
     return false;
   }
-  const researchOn = studiesOn || reportsOn;
   const pillActive = (key: PillKey) =>
     key === "trends" ? trendsOn : key === "research" ? researchOn : deepOn;
 
