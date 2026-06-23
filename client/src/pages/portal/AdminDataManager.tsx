@@ -43,6 +43,32 @@ interface DataManagerDoc {
 
 interface Company { id: string; name: string; }
 
+interface LibraryReport {
+  id: string;
+  title: string;
+  category: string;
+  industry: string | null;
+  accessLevel: string;
+  status: string;
+  date: string;
+  teaser: string | null;
+  hasBody: boolean;
+  bodyLength: number;
+  topics: string[];
+}
+
+interface LibraryStudy {
+  id: string;
+  title: string;
+  companyId: string | null;
+  companyName: string;
+  studyType: string;
+  status: string;
+  description: string | null;
+  tags: string[];
+  createdAt: string;
+}
+
 const STATUS_CONFIG = {
   uploaded:  { label: "Uploaded",  color: "bg-gray-100 text-gray-700",   step: 1 },
   extracted: { label: "Extracted", color: "bg-blue-100 text-blue-700",   step: 2 },
@@ -104,6 +130,8 @@ type DmChatSession = {
   createdAt: string;
   preview: string;
   docIds: string[];
+  reportIds: string[];
+  studyIds: string[];
   messages: ChatMessage[];
 };
 
@@ -130,8 +158,21 @@ function newSessionId() {
   return `dms_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (id: string) => void }) {
+function ChatPanel({
+  docs,
+  reports,
+  studies,
+  onOpenDoc,
+}: {
+  docs: DataManagerDoc[];
+  reports: LibraryReport[];
+  studies: LibraryStudy[];
+  onOpenDoc?: (id: string) => void;
+}) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
+  const [selectedStudyIds, setSelectedStudyIds] = useState<string[]>([]);
+  const [contextTab, setContextTab] = useState<"uploaded" | "reports" | "studies">("uploaded");
   const [mode, setMode] = useState<"full_ai" | "raw">("full_ai");
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -144,12 +185,13 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
   const { toast } = useToast();
 
   const readyDocs = docs.filter(d => d.extractionStatus === "ai_ready");
+  const totalSelected = selectedIds.length + selectedReportIds.length + selectedStudyIds.length;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const saveCurrentSession = useCallback((msgs: ChatMessage[], docIds: string[]) => {
+  const saveCurrentSession = useCallback((msgs: ChatMessage[], docIds: string[], reportIds: string[], studyIds: string[]) => {
     if (msgs.length === 0) return;
     const firstUser = msgs.find(m => m.role === "user");
     if (!firstUser) return;
@@ -158,6 +200,8 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
       createdAt: new Date().toISOString(),
       preview: firstUser.content.slice(0, 80),
       docIds,
+      reportIds,
+      studyIds,
       messages: msgs,
     };
     upsertSession(session);
@@ -165,22 +209,26 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
   }, []);
 
   const startNewChat = useCallback(() => {
-    saveCurrentSession(messages, selectedIds);
+    saveCurrentSession(messages, selectedIds, selectedReportIds, selectedStudyIds);
     setMessages([]);
     setQuery("");
     setSelectedIds([]);
+    setSelectedReportIds([]);
+    setSelectedStudyIds([]);
     setRawText(null);
     sessionIdRef.current = newSessionId();
-  }, [messages, selectedIds, saveCurrentSession]);
+  }, [messages, selectedIds, selectedReportIds, selectedStudyIds, saveCurrentSession]);
 
   const loadSession = useCallback((session: DmChatSession) => {
-    saveCurrentSession(messages, selectedIds);
+    saveCurrentSession(messages, selectedIds, selectedReportIds, selectedStudyIds);
     sessionIdRef.current = session.id;
     setMessages(session.messages);
-    setSelectedIds(session.docIds);
+    setSelectedIds(session.docIds ?? []);
+    setSelectedReportIds(session.reportIds ?? []);
+    setSelectedStudyIds(session.studyIds ?? []);
     setShowHistory(false);
     setQuery("");
-  }, [messages, selectedIds, saveCurrentSession]);
+  }, [messages, selectedIds, selectedReportIds, selectedStudyIds, saveCurrentSession]);
 
   const deleteSession = useCallback((id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -190,17 +238,19 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
     if (sessionIdRef.current === id) {
       setMessages([]);
       setSelectedIds([]);
+      setSelectedReportIds([]);
+      setSelectedStudyIds([]);
       sessionIdRef.current = newSessionId();
     }
   }, []);
 
-  const toggleDoc = (id: string) => {
-    setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-  };
+  const toggleDoc = (id: string) => setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const toggleReport = (id: string) => setSelectedReportIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const toggleStudy = (id: string) => setSelectedStudyIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   const handleRawMode = async () => {
     if (selectedIds.length === 0) {
-      toast({ title: "Select documents", description: "Choose at least one document to view raw text." });
+      toast({ title: "Select uploaded documents", description: "Raw extraction is only available for uploaded docs." });
       return;
     }
     try {
@@ -241,10 +291,9 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
         sources: "combined",
         history: messages.slice(-6).map(m => ({ role: m.role, content: m.content })),
       };
-      // dataManagerDocIds: send selected doc IDs so the AI query uses only those as context
-      if (selectedIds.length > 0) {
-        body.dataManagerDocIds = selectedIds;
-      }
+      if (selectedIds.length > 0) body.dataManagerDocIds = selectedIds;
+      if (selectedReportIds.length > 0) body.libraryReportIds = selectedReportIds;
+      if (selectedStudyIds.length > 0) body.libraryStudyIds = selectedStudyIds;
 
       const res = await fetch("/api/ai/query", {
         method: "POST",
@@ -252,9 +301,7 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
         body: JSON.stringify(body),
       });
 
-      if (!res.ok || !res.body) {
-        throw new Error("Query failed");
-      }
+      if (!res.ok || !res.body) throw new Error("Query failed");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -280,21 +327,19 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
           } catch { /* skip */ }
         }
       }
-      // Attach dm_sources and auto-save the session
       setMessages(prev => {
         const updated = [...prev];
         if (pendingDmSources.length > 0) {
           updated[updated.length - 1] = { ...updated[updated.length - 1], dmSources: pendingDmSources };
         }
-        // Save completed session to localStorage
-        saveCurrentSession(updated, selectedIds);
+        saveCurrentSession(updated, selectedIds, selectedReportIds, selectedStudyIds);
         return updated;
       });
-    } catch (err: any) {
+    } catch {
       setMessages(prev => {
         const updated = [...prev];
         updated[updated.length - 1] = { role: "ai", content: "Sorry, something went wrong. Please try again." };
-        saveCurrentSession(updated, selectedIds);
+        saveCurrentSession(updated, selectedIds, selectedReportIds, selectedStudyIds);
         return updated;
       });
     } finally {
@@ -362,6 +407,7 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
                 const date = new Date(s.createdAt);
                 const dateStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
                 const timeStr = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+                const allIds = [...(s.docIds ?? []), ...(s.reportIds ?? []), ...(s.studyIds ?? [])];
                 return (
                   <button
                     key={s.id}
@@ -373,7 +419,7 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
                       <p className="text-xs font-medium text-gray-800 truncate">{s.preview || "(empty)"}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
                         {dateStr} · {timeStr} · {s.messages.filter(m => m.role === "user").length} message{s.messages.filter(m => m.role === "user").length !== 1 ? "s" : ""}
-                        {s.docIds.length > 0 && ` · ${s.docIds.length} doc${s.docIds.length !== 1 ? "s" : ""}`}
+                        {allIds.length > 0 && ` · ${allIds.length} item${allIds.length !== 1 ? "s" : ""}`}
                       </p>
                     </div>
                     {isCurrent && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold flex-shrink-0 self-center">Current</span>}
@@ -393,33 +439,120 @@ function ChatPanel({ docs, onOpenDoc }: { docs: DataManagerDoc[]; onOpenDoc?: (i
         </div>
       )}
 
-      {readyDocs.length > 0 && (
-        <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Select documents to include as context:</p>
-          <div className="flex flex-wrap gap-2">
-            {readyDocs.map(doc => {
-              const FileIcon = FILE_ICONS[doc.fileType] ?? File;
-              const selected = selectedIds.includes(doc.id);
-              return (
-                <button
-                  key={doc.id}
-                  onClick={() => toggleDoc(doc.id)}
-                  data-testid={`button-select-doc-${doc.id}`}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                    selected
-                      ? "bg-violet-50 border-violet-400 text-violet-800"
-                      : "bg-white border-gray-200 text-gray-600 hover-elevate"
-                  }`}
-                >
-                  <FileIcon className="w-3.5 h-3.5" />
-                  <span className="max-w-[140px] truncate">{doc.originalName}</span>
-                  {selected && <Check className="w-3 h-3 text-violet-600" />}
-                </button>
-              );
-            })}
-          </div>
+      {/* Context selector — tabs for Uploaded / Reports / Studies */}
+      <div className="border rounded-md bg-white">
+        <div className="flex items-center gap-0 border-b px-1 pt-1">
+          {(["uploaded", "reports", "studies"] as const).map(tab => {
+            const count = tab === "uploaded" ? selectedIds.length : tab === "reports" ? selectedReportIds.length : selectedStudyIds.length;
+            const label = tab === "uploaded" ? "Uploaded Docs" : tab === "reports" ? "Reports Library" : "Studies";
+            const totalInTab = tab === "uploaded" ? readyDocs.length : tab === "reports" ? reports.length : studies.length;
+            return (
+              <button
+                key={tab}
+                onClick={() => setContextTab(tab)}
+                data-testid={`button-context-tab-${tab}`}
+                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors ${
+                  contextTab === tab
+                    ? "border-violet-500 text-violet-700 bg-violet-50/50"
+                    : "border-transparent text-muted-foreground hover:text-gray-700"
+                }`}
+              >
+                {label}
+                <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{totalInTab}</span>
+                {count > 0 && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold">{count}</span>}
+              </button>
+            );
+          })}
+          {totalSelected > 0 && (
+            <span className="ml-auto mr-2 text-[10px] text-muted-foreground self-center">
+              {totalSelected} item{totalSelected !== 1 ? "s" : ""} selected
+            </span>
+          )}
         </div>
-      )}
+
+        <div className="p-2 max-h-48 overflow-y-auto">
+          {contextTab === "uploaded" && (
+            readyDocs.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No AI-ready uploaded documents yet. Upload and analyse docs in the Documents tab.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {readyDocs.map(doc => {
+                  const FileIcon = FILE_ICONS[doc.fileType] ?? File;
+                  const selected = selectedIds.includes(doc.id);
+                  return (
+                    <button
+                      key={doc.id}
+                      onClick={() => toggleDoc(doc.id)}
+                      data-testid={`button-select-doc-${doc.id}`}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        selected ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                      }`}
+                    >
+                      <FileIcon className="w-3.5 h-3.5" />
+                      <span className="max-w-[160px] truncate">{doc.friendlyName || doc.originalName}</span>
+                      {selected && <Check className="w-3 h-3 text-violet-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+
+          {contextTab === "reports" && (
+            reports.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No reports found in the library.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {reports.map(r => {
+                  const selected = selectedReportIds.includes(r.id);
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => toggleReport(r.id)}
+                      data-testid={`button-select-report-${r.id}`}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        selected ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                      }`}
+                    >
+                      <Library className="w-3.5 h-3.5" />
+                      <span className="max-w-[200px] truncate">{r.title}</span>
+                      {!r.hasBody && <span className="text-[9px] text-amber-600 font-semibold">no text</span>}
+                      {selected && <Check className="w-3 h-3 text-violet-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+
+          {contextTab === "studies" && (
+            studies.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No studies found.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {studies.map(s => {
+                  const selected = selectedStudyIds.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => toggleStudy(s.id)}
+                      data-testid={`button-select-study-${s.id}`}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        selected ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                      }`}
+                    >
+                      <FlaskConical className="w-3.5 h-3.5" />
+                      <span className="max-w-[200px] truncate">{s.title}</span>
+                      <span className="text-[10px] text-muted-foreground">({s.companyName})</span>
+                      {selected && <Check className="w-3 h-3 text-blue-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+        </div>
+      </div>
 
       {mode === "raw" ? (
         <div className="space-y-3">
@@ -869,12 +1002,21 @@ export default function AdminDataManager() {
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
+  const [docTab, setDocTab] = useState<"uploaded" | "reports" | "studies">("uploaded");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: docs = [], isLoading, refetch } = useQuery<DataManagerDoc[]>({
     queryKey: ["/api/admin/data-manager"],
     refetchInterval: 5000,
+  });
+
+  const { data: libraryReports = [] } = useQuery<LibraryReport[]>({
+    queryKey: ["/api/admin/data-manager/reports"],
+  });
+
+  const { data: libraryStudies = [] } = useQuery<LibraryStudy[]>({
+    queryKey: ["/api/admin/data-manager/studies"],
   });
 
   const { data: companies = [] } = useQuery<Company[]>({
@@ -1013,6 +1155,8 @@ export default function AdminDataManager() {
           <CardContent>
             <ChatPanel
               docs={docs}
+              reports={libraryReports}
+              studies={libraryStudies}
               onOpenDoc={(id) => {
                 setActiveView("docs");
                 setSelectedDocId(id);
@@ -1098,82 +1242,177 @@ export default function AdminDataManager() {
             </Card>
 
             <Card>
-              <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+              <CardHeader className="pb-0 flex flex-row items-center justify-between gap-2">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-violet-600" /> Documents
+                  <BarChart3 className="w-4 h-4 text-violet-600" /> Knowledge Assets
                   {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
                 </CardTitle>
                 <Button size="icon" variant="ghost" onClick={() => refetch()} data-testid="button-refresh-docs">
                   <RefreshCw className="w-3.5 h-3.5" />
                 </Button>
               </CardHeader>
-              <CardContent className="p-0">
-                {docs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">No documents uploaded yet.</p>
-                ) : (
-                  <div className="divide-y">
-                    {docs.map(doc => {
-                      const FileIcon = FILE_ICONS[doc.fileType] ?? File;
-                      const cfg = STATUS_CONFIG[doc.extractionStatus];
-                      const isSelected = selectedDocId === doc.id;
-                      const canAnalyse = doc.extractionStatus === "extracted";
-                      const company = companies.find(c => c.id === doc.companyId);
 
-                      return (
-                        <div
-                          key={doc.id}
-                          data-testid={`row-doc-${doc.id}`}
-                          className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
-                          onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
-                        >
-                          <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
-                              <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : doc.docType === "study" ? "border-blue-400 text-blue-700" : "border-blue-300 text-blue-700"}`}>
-                                {doc.docType === "trend" ? "Trend" : doc.docType === "study" ? `Study${company ? `: ${company.name}` : ""}` : `Client${company ? `: ${company.name}` : ""}`}
-                              </Badge>
-                              {doc.detectedIndustry && (
-                                <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
-                              )}
-                              {canAnalyse && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-5 px-2 text-[11px] border-violet-300 text-violet-700 hover:bg-violet-50"
-                                  onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
-                                  disabled={analysingId === doc.id}
-                                  data-testid={`button-analyse-${doc.id}`}
-                                >
-                                  {analysingId === doc.id
-                                    ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                    : <Sparkles className="w-3 h-3 mr-1" />}
-                                  {analysingId === doc.id ? "Running…" : "Run with AI"}
-                                </Button>
-                              )}
+              {/* Tab switcher */}
+              <div className="flex items-center gap-0 px-3 pt-2 border-b">
+                {(["uploaded", "reports", "studies"] as const).map(tab => {
+                  const count = tab === "uploaded" ? docs.length : tab === "reports" ? libraryReports.length : libraryStudies.length;
+                  const label = tab === "uploaded" ? "Uploaded" : tab === "reports" ? "Reports Library" : "Studies";
+                  return (
+                    <button
+                      key={tab}
+                      onClick={() => { setDocTab(tab); setSelectedDocId(null); }}
+                      data-testid={`button-doc-tab-${tab}`}
+                      className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
+                        docTab === tab
+                          ? "border-violet-500 text-violet-700"
+                          : "border-transparent text-muted-foreground hover:text-gray-700"
+                      }`}
+                    >
+                      {label}
+                      <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <CardContent className="p-0">
+                {/* Uploaded docs */}
+                {docTab === "uploaded" && (
+                  docs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No documents uploaded yet.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {docs.map(doc => {
+                        const FileIcon = FILE_ICONS[doc.fileType] ?? File;
+                        const cfg = STATUS_CONFIG[doc.extractionStatus];
+                        const isSelected = selectedDocId === doc.id;
+                        const canAnalyse = doc.extractionStatus === "extracted";
+                        const company = companies.find(c => c.id === doc.companyId);
+
+                        return (
+                          <div
+                            key={doc.id}
+                            data-testid={`row-doc-${doc.id}`}
+                            className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
+                            onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
+                          >
+                            <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
+                                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : doc.docType === "study" ? "border-blue-400 text-blue-700" : "border-blue-300 text-blue-700"}`}>
+                                  {doc.docType === "trend" ? "Trend" : doc.docType === "study" ? `Study${company ? `: ${company.name}` : ""}` : `Client${company ? `: ${company.name}` : ""}`}
+                                </Badge>
+                                {doc.detectedIndustry && (
+                                  <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
+                                )}
+                                {canAnalyse && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-5 px-2 text-[11px] border-violet-300 text-violet-700"
+                                    onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
+                                    disabled={analysingId === doc.id}
+                                    data-testid={`button-analyse-${doc.id}`}
+                                  >
+                                    {analysingId === doc.id
+                                      ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                      : <Sparkles className="w-3 h-3 mr-1" />}
+                                    {analysingId === doc.id ? "Running…" : "Run with AI"}
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={e => { e.stopPropagation(); handleDelete(doc.id); }}
+                                disabled={deletingId === doc.id}
+                                title="Delete document"
+                                data-testid={`button-delete-${doc.id}`}
+                              >
+                                {deletingId === doc.id
+                                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  : <Trash2 className="w-3.5 h-3.5 text-red-400" />}
+                              </Button>
+                              <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isSelected ? "rotate-90" : ""}`} />
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {/* Run with AI moved to badge row above */}
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={e => { e.stopPropagation(); handleDelete(doc.id); }}
-                              disabled={deletingId === doc.id}
-                              title="Delete document"
-                              data-testid={`button-delete-${doc.id}`}
-                            >
-                              {deletingId === doc.id
-                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                : <Trash2 className="w-3.5 h-3.5 text-red-400" />}
-                            </Button>
-                            <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isSelected ? "rotate-90" : ""}`} />
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+
+                {/* Reports Library */}
+                {docTab === "reports" && (
+                  libraryReports.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No reports in the library yet.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {libraryReports.map(r => (
+                        <div
+                          key={r.id}
+                          data-testid={`row-report-${r.id}`}
+                          className="flex items-start gap-3 px-4 py-3"
+                        >
+                          <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{r.title}</p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
+                              {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
+                              <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                                {r.accessLevel}
+                              </Badge>
+                              {r.hasBody ? (
+                                <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
+                              ) : (
+                                <span className="text-[11px] text-amber-600">No body text</span>
+                              )}
+                            </div>
+                            {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
                           </div>
+                          <span className="text-[11px] text-muted-foreground shrink-0 mt-0.5">
+                            {new Date(r.date).toLocaleDateString(undefined, { month: "short", year: "numeric" })}
+                          </span>
                         </div>
-                      );
-                    })}
-                  </div>
+                      ))}
+                    </div>
+                  )
+                )}
+
+                {/* Studies */}
+                {docTab === "studies" && (
+                  libraryStudies.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No studies found.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {libraryStudies.map(s => (
+                        <div
+                          key={s.id}
+                          data-testid={`row-study-${s.id}`}
+                          className="flex items-start gap-3 px-4 py-3"
+                        >
+                          <FlaskConical className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{s.title}</p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
+                              <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
+                            </div>
+                            {s.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{s.description}</p>}
+                          </div>
+                          <span className="text-[11px] text-muted-foreground shrink-0 mt-0.5">
+                            {new Date(s.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 )}
               </CardContent>
             </Card>

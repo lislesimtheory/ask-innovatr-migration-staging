@@ -6615,6 +6615,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     // dataManagerDocIds: optional explicit list of Data Manager document IDs to include as context.
     // Used by the Admin Data Manager test chat. Only honoured for authenticated admins.
     dataManagerDocIds: z.array(z.string()).optional(),
+    // libraryReportIds / libraryStudyIds: explicit report/study IDs from the Insights Library and
+    // studies table. Admin-only — used by the Data Manager test chat "Reports" and "Studies" tabs.
+    libraryReportIds: z.array(z.string()).optional(),
+    libraryStudyIds:  z.array(z.string()).optional(),
     history: z.array(z.object({
       role:    z.enum(["user", "ai"]),
       content: z.string().max(12000),
@@ -6631,7 +6635,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, skipTrends, dataManagerDocIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
+      const { query, sources, reportFilter, skipTrends, dataManagerDocIds, libraryReportIds, libraryStudyIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -6798,15 +6802,54 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
+      // Fetch explicit report/study records by ID for Data Manager test chat (admin only).
+      // These are NOT data_manager_documents — they come from the reports and studies tables.
+      const explicitLibraryContextPromise: Promise<CsvDataSummary[]> =
+        (isAdmin && ((libraryReportIds && libraryReportIds.length > 0) || (libraryStudyIds && libraryStudyIds.length > 0)))
+          ? (async (): Promise<CsvDataSummary[]> => {
+              const results: CsvDataSummary[] = [];
+              try {
+                if (libraryReportIds && libraryReportIds.length > 0) {
+                  const allReports = await storage.getAllReports();
+                  const selected = allReports.filter(r => libraryReportIds!.includes(r.id));
+                  for (const r of selected) {
+                    const text = [r.teaser, r.body].filter(Boolean).join("\n\n");
+                    if (text) results.push({
+                      filename: r.title,
+                      reportTitle: r.title,
+                      rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
+                      extractedText: text.slice(0, 6000),
+                    } as CsvDataSummary);
+                  }
+                }
+                if (libraryStudyIds && libraryStudyIds.length > 0) {
+                  const allStudies = await storage.getAllStudies();
+                  const selected = allStudies.filter(s => libraryStudyIds!.includes(s.id));
+                  for (const s of selected) {
+                    const text = [`Study: ${s.title}`, s.description].filter(Boolean).join("\n\n");
+                    if (text) results.push({
+                      filename: s.title,
+                      reportTitle: `${s.title} (${s.companyName})`,
+                      rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
+                      extractedText: text.slice(0, 4000),
+                    } as CsvDataSummary);
+                  }
+                }
+              } catch { /* best-effort */ }
+              return results;
+            })()
+          : Promise.resolve([] as CsvDataSummary[]);
+
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, libraryExtractContext, dataManagerContext] = await Promise.all([
+      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext] = await Promise.all([
         pdfSearchPromise,
         libraryExtractPromise,
         dataManagerDocsPromise,
+        explicitLibraryContextPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext]);
+      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -8107,6 +8150,54 @@ ${snippet}`;
       const docs = await storage.listDataManagerDocuments();
       // Omit extracted text from list for performance
       res.json(docs.map(d => ({ ...d, extractedText: d.extractedText ? `[${d.characterCount ?? 0} chars]` : null })));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // List all reports (for Data Manager "Reports Library" tab) — must be before /:id route
+  app.get("/api/admin/data-manager/reports", requireAdmin, async (_req, res) => {
+    try {
+      const reports = await storage.getAllReports();
+      // Return lightweight fields only — body is too large for a list view
+      res.json(reports
+        .filter(r => !r.isArchived)
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        .map(r => ({
+          id: r.id,
+          title: r.title,
+          category: r.category,
+          industry: r.industry,
+          accessLevel: r.accessLevel,
+          status: r.status,
+          date: r.date,
+          teaser: r.teaser,
+          hasBody: !!(r.body && r.body.length > 0),
+          bodyLength: r.body?.length ?? 0,
+          topics: r.topics ?? [],
+        })));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // List all studies (for Data Manager "Studies" tab) — must be before /:id route
+  app.get("/api/admin/data-manager/studies", requireAdmin, async (_req, res) => {
+    try {
+      const studies = await storage.getAllStudies();
+      res.json(studies
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .map(s => ({
+          id: s.id,
+          title: s.title,
+          companyId: s.companyId,
+          companyName: s.companyName,
+          studyType: s.studyType,
+          status: s.status,
+          description: s.description,
+          tags: s.tags ?? [],
+          createdAt: s.createdAt,
+        })));
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
