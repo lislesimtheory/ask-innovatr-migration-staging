@@ -619,20 +619,24 @@ function EditDrawer({
   });
 
   const PROV_DISPLAY_LOCAL: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", ollama: "Ollama" };
-  const gGlobalProv  = globalDefaults?.aiProvider || "openai";
-  const gGlobalModel = globalDefaults?.aiModel || (gGlobalProv === "anthropic" ? "claude-sonnet-4-5" : gGlobalProv === "ollama" ? "llama3.2" : "gpt-5.5");
-  const globalInheritLabel = `${PROV_DISPLAY_LOCAL[gGlobalProv] ?? gGlobalProv} · ${gGlobalModel}`;
+  const gGlobalProv = globalDefaults?.aiProvider || "";
+  // Only show dynamic values from the global row — no hardcoded fallbacks
+  const globalInheritLabel = globalDefaults?.aiProvider
+    ? `${PROV_DISPLAY_LOCAL[gGlobalProv] ?? gGlobalProv}${globalDefaults.aiModel ? ` · ${globalDefaults.aiModel}` : ""}`
+    : "Not configured yet";
 
   const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
   const [budget, setBudget] = useState<string>("");
   const [maxTokensVal, setMaxTokensVal] = useState<string>("");
   const [promptOverride, setPromptOverride] = useState<string>("");
   const [tierVal, setTierVal] = useState<string>("");
-  const [aiProvider, setAiProvider] = useState<string>("");
-  const [aiModel, setAiModel] = useState<string>("");
+  // null = "user hasn't changed this yet" (falls back to saved value)
+  // ""   = "user deliberately selected Inherit Global" (saves null to DB)
+  const [aiProvider, setAiProvider] = useState<string | null>(null);
+  const [aiModel, setAiModel] = useState<string | null>(null);
   const [newApiKey, setNewApiKey] = useState<string>("");
   const [showApiKey, setShowApiKey] = useState(false);
-  const [aiBaseUrl, setAiBaseUrl] = useState<string>("");
+  const [aiBaseUrl, setAiBaseUrl] = useState<string | null>(null);
   // Industry — stored on the company record, not ra_settings
   const [industryVal, setIndustryVal] = useState<string | null>(null);
   const [detectingIndustry, setDetectingIndustry] = useState(false);
@@ -643,9 +647,9 @@ function EditDrawer({
   const effectiveMaxTokens = maxTokensVal !== "" ? maxTokensVal : String(settings?.maxTokens ?? 7500);
   const effectivePrompt  = promptOverride !== "" ? promptOverride : (settings?.systemPromptOverride ?? "");
   const effectiveTier    = tierVal !== "" ? tierVal : (settings?.raTier ?? "");
-  const effectiveProvider = aiProvider !== "" ? aiProvider : (settings?.aiProvider ?? "");
-  const effectiveModel    = aiModel !== "" ? aiModel : (settings?.aiModel ?? "");
-  const effectiveBaseUrl  = aiBaseUrl !== "" ? aiBaseUrl : (settings?.aiBaseUrl ?? "");
+  const effectiveProvider = aiProvider !== null ? aiProvider : (settings?.aiProvider ?? "");
+  const effectiveModel    = aiModel    !== null ? aiModel    : (settings?.aiModel    ?? "");
+  const effectiveBaseUrl  = aiBaseUrl  !== null ? aiBaseUrl  : (settings?.aiBaseUrl  ?? "");
   // A stored key for provider A won't work for provider B — treat as unset when provider has changed
   const providerChanged = effectiveProvider !== "" && effectiveProvider !== (settings?.aiProvider ?? "");
   const keyIsSet        = (settings?.hasApiKey ?? false) && !providerChanged;
@@ -704,9 +708,9 @@ function EditDrawer({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/admin/ra/settings"] });
-      setAiProvider("");
-      setAiModel("");
-      setAiBaseUrl("");
+      setAiProvider(null);
+      setAiModel(null);
+      setAiBaseUrl(null);
       toast({ title: "Reset to global", description: `${companyName} will now inherit the global provider defaults.` });
       onClose();
     },
@@ -965,9 +969,9 @@ function EditDrawer({
                 <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Provider</label>
                 <select
                   value={effectiveProvider}
-                  onChange={e => { setAiProvider(e.target.value); setAiModel(""); }}
+                  onChange={e => { setAiProvider(e.target.value); setAiModel(null); }}
                   className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
-                  style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                  style={{ border: `1.5px solid ${N200}`, color: effectiveProvider ? VDK : N400, background: "#fff" }}
                   data-testid="ra-input-ai-provider"
                 >
                   {companyId !== "_global"
@@ -989,10 +993,10 @@ function EditDrawer({
                       value={effectiveModel}
                       onChange={e => setAiModel(e.target.value)}
                       className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
-                      style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                      style={{ border: `1.5px solid ${N200}`, color: effectiveModel ? VDK : N400, background: "#fff" }}
                       data-testid="ra-input-ai-model-select"
                     >
-                      <option value="">— Default for provider —</option>
+                      <option value="">— Provider default —</option>
                       {modelOptions.map(m => (
                         <option key={m.id} value={m.id}>{m.label}</option>
                       ))}
@@ -1394,11 +1398,11 @@ export default function AdminRA() {
   const settingsMap = new Map(allSettings.filter(s => s.companyId).map(s => [s.companyId!, s]));
   const globalSettings = allSettings.find(s => !s.companyId) ?? null;
 
-  // Compute human-readable global provider/model for table + drawers
+  // Compute human-readable global provider/model for table + drawers — no hardcoded fallbacks
   const PROV_DISPLAY: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", ollama: "Ollama" };
-  const gp = globalSettings?.aiProvider || "openai";
-  const gm = globalSettings?.aiModel || (gp === "anthropic" ? "claude-sonnet-4-5" : gp === "ollama" ? "llama3.2" : "gpt-5.5");
-  const globalProviderShort = PROV_DISPLAY[gp] ?? gp;
+  const globalProviderShort = globalSettings?.aiProvider
+    ? (PROV_DISPLAY[globalSettings.aiProvider] ?? globalSettings.aiProvider)
+    : "env default";
 
   const editingCompanyName = editingCompanyId === "_global"
     ? "Global Defaults"
@@ -1506,7 +1510,7 @@ export default function AdminRA() {
                         <div className="text-[10px] mt-0.5 font-medium" style={{ color: VIO }}>
                           {globalSettings?.aiProvider
                             ? `${PROV_DISPLAY[globalSettings.aiProvider] ?? globalSettings.aiProvider}${globalSettings.aiModel ? ` · ${globalSettings.aiModel}` : ""}`
-                            : "OpenAI · GPT-5.5 (env default)"}
+                            : "Using env defaults — configure above"}
                           {globalSettings?.hasApiKey && <span style={{ color: N400 }}> · custom key</span>}
                         </div>
                       ) : s?.aiProvider ? (
