@@ -182,7 +182,7 @@ function ChatPanel({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
   const [selectedStudyIds, setSelectedStudyIds] = useState<string[]>([]);
-  const [contextTab, setContextTab] = useState<"uploaded" | "library">("uploaded");
+  const [contextTab, setContextTab] = useState<"uploaded" | "trends" | "library">("uploaded");
   const [mode, setMode] = useState<"full_ai" | "raw">("full_ai");
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -195,6 +195,8 @@ function ChatPanel({
   const { toast } = useToast();
 
   const readyDocs = docs.filter(d => d.extractionStatus === "ai_ready");
+  const trendReports  = reports.filter(r => r.accessLevel !== "companyOnly");
+  const clientReports = reports.filter(r => r.accessLevel === "companyOnly");
   const totalSelected = selectedIds.length + selectedReportIds.length + selectedStudyIds.length;
 
   useEffect(() => {
@@ -449,30 +451,29 @@ function ChatPanel({
         </div>
       )}
 
-      {/* Context selector — tabs for Uploaded / Reports / Studies */}
+      {/* Context selector — tabs: Uploaded / Trend Library / Client Reports & Studies */}
       <div className="border rounded-md bg-white">
         <div className="flex items-center gap-0 border-b px-1 pt-1">
-          {(["uploaded", "library"] as const).map(tab => {
-            const count = tab === "uploaded" ? selectedIds.length : selectedReportIds.length + selectedStudyIds.length;
-            const label = tab === "uploaded" ? "Uploaded Docs" : "Reports & Studies";
-            const totalInTab = tab === "uploaded" ? readyDocs.length : reports.length + studies.length;
-            return (
-              <button
-                key={tab}
-                onClick={() => setContextTab(tab)}
-                data-testid={`button-context-tab-${tab}`}
-                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors ${
-                  contextTab === tab
-                    ? "border-violet-500 text-violet-700 bg-violet-50/50"
-                    : "border-transparent text-muted-foreground hover:text-gray-700"
-                }`}
-              >
-                {label}
-                <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{totalInTab}</span>
-                {count > 0 && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold">{count}</span>}
-              </button>
-            );
-          })}
+          {([
+            { key: "uploaded" as const, label: "Uploaded Docs",            total: readyDocs.length,                   selCount: selectedIds.length },
+            { key: "trends"   as const, label: "Trend Library",            total: trendReports.length,                selCount: selectedReportIds.filter(id => trendReports.some(r => r.id === id)).length },
+            { key: "library"  as const, label: "Client Reports & Studies", total: clientReports.length + studies.length, selCount: selectedReportIds.filter(id => clientReports.some(r => r.id === id)).length + selectedStudyIds.length },
+          ]).map(({ key, label, total, selCount }) => (
+            <button
+              key={key}
+              onClick={() => setContextTab(key)}
+              data-testid={`button-context-tab-${key}`}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors ${
+                contextTab === key
+                  ? "border-violet-500 text-violet-700 bg-violet-50/50"
+                  : "border-transparent text-muted-foreground hover:text-gray-700"
+              }`}
+            >
+              {label}
+              <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{total}</span>
+              {selCount > 0 && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-1.5 py-0.5 font-semibold">{selCount}</span>}
+            </button>
+          ))}
           {totalSelected > 0 && (
             <span className="ml-auto mr-2 text-[10px] text-muted-foreground self-center">
               {totalSelected} item{totalSelected !== 1 ? "s" : ""} selected
@@ -508,12 +509,46 @@ function ChatPanel({
             )
           )}
 
-          {contextTab === "library" && (
-            reports.length === 0 && studies.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">No reports or studies found.</p>
+          {contextTab === "trends" && (
+            trendReports.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No trend library reports found.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {reports.map(r => {
+                {trendReports.map(r => {
+                  const selected = selectedReportIds.includes(r.id);
+                  const unavailable = !r.dmAvailable;
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={unavailable ? undefined : () => toggleReport(r.id)}
+                      disabled={unavailable}
+                      data-testid={`button-select-report-${r.id}`}
+                      title={unavailable ? "Marked unavailable — excluded from AI context" : r.dmAiIndustry ?? r.title}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                        unavailable ? "bg-gray-50 border-gray-200 text-gray-400 opacity-50 cursor-not-allowed" :
+                        selected ? "bg-violet-50 border-violet-400 text-violet-800" :
+                        "bg-white border-gray-200 text-gray-600 hover-elevate"
+                      }`}
+                    >
+                      <Library className="w-3.5 h-3.5" />
+                      <span className="max-w-[200px] truncate">{r.title}</span>
+                      {!r.hasBody && !unavailable && <span className="text-[9px] text-amber-600 font-semibold">no text</span>}
+                      {unavailable && <span className="text-[9px] text-gray-400 font-semibold">off</span>}
+                      {r.dmAiIndustry && !unavailable && <span className="text-[9px] text-violet-500 truncate max-w-[60px]">{r.dmAiIndustry}</span>}
+                      {selected && !unavailable && <Check className="w-3 h-3 text-violet-600" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+
+          {contextTab === "library" && (
+            clientReports.length === 0 && studies.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-3">No client reports or studies found.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {clientReports.map(r => {
                   const selected = selectedReportIds.includes(r.id);
                   const unavailable = !r.dmAvailable;
                   return (
@@ -1017,7 +1052,7 @@ export default function AdminDataManager() {
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
-  const [docTab, setDocTab] = useState<"uploaded" | "library">("uploaded");
+  const [docTab, setDocTab] = useState<"uploaded" | "trends" | "library">("uploaded");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [analysingReportId, setAnalysingReportId] = useState<string | null>(null);
@@ -1045,6 +1080,9 @@ export default function AdminDataManager() {
   const { data: libraryStudies = [] } = useQuery<LibraryStudy[]>({
     queryKey: ["/api/admin/data-manager/studies"],
   });
+
+  const trendLibraryReports  = libraryReports.filter(r => r.accessLevel !== "companyOnly");
+  const clientLibraryReports = libraryReports.filter(r => r.accessLevel === "companyOnly");
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/admin/companies"],
@@ -1395,25 +1433,25 @@ export default function AdminDataManager() {
 
               {/* Tab switcher */}
               <div className="flex items-center gap-0 px-3 pt-2 border-b">
-                {(["uploaded", "library"] as const).map(tab => {
-                  const count = tab === "uploaded" ? docs.length : libraryReports.length + libraryStudies.length;
-                  const label = tab === "uploaded" ? "Uploaded" : "Reports & Studies";
-                  return (
-                    <button
-                      key={tab}
-                      onClick={() => { setDocTab(tab); setSelectedDocId(null); }}
-                      data-testid={`button-doc-tab-${tab}`}
-                      className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
-                        docTab === tab
-                          ? "border-violet-500 text-violet-700"
-                          : "border-transparent text-muted-foreground hover:text-gray-700"
-                      }`}
-                    >
-                      {label}
-                      <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{count}</span>
-                    </button>
-                  );
-                })}
+                {([
+                  { key: "uploaded" as const, label: "Uploaded",                    count: docs.length },
+                  { key: "trends"   as const, label: "Trend Library",               count: trendLibraryReports.length },
+                  { key: "library"  as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length },
+                ]).map(({ key, label, count }) => (
+                  <button
+                    key={key}
+                    onClick={() => { setDocTab(key); setSelectedDocId(null); }}
+                    data-testid={`button-doc-tab-${key}`}
+                    className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
+                      docTab === key
+                        ? "border-violet-500 text-violet-700"
+                        : "border-transparent text-muted-foreground hover:text-gray-700"
+                    }`}
+                  >
+                    {label}
+                    <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{count}</span>
+                  </button>
+                ))}
               </div>
 
               <CardContent className="p-0">
@@ -1487,13 +1525,120 @@ export default function AdminDataManager() {
                   )
                 )}
 
-                {/* Reports & Studies */}
-                {docTab === "library" && (
-                  libraryReports.length === 0 && libraryStudies.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No reports or studies found.</p>
+                {/* Trend Library */}
+                {docTab === "trends" && (
+                  trendLibraryReports.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No trend library reports found.</p>
                   ) : (
                     <div className="divide-y">
-                      {libraryReports.map(r => {
+                      {trendLibraryReports.map(r => {
+                        const isExpanded = expandedReportId === r.id;
+                        const isAnalysing = analysingReportId === r.id;
+                        const isToggling = togglingReportId === r.id;
+                        const hasAnalysis = !!r.dmAnalysedAt;
+                        return (
+                          <div key={r.id} data-testid={`row-trend-report-${r.id}`}>
+                            <div
+                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-violet-50/40" : ""}`}
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedReportId(null);
+                                } else {
+                                  setExpandedReportId(r.id);
+                                  setEditReportIndustry(r.dmAiIndustry ?? "");
+                                  setEditReportTags((r.dmMetaTags ?? []).join(", "));
+                                }
+                              }}
+                            >
+                              <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{r.title}</p>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
+                                  {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
+                                  <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" || r.accessLevel === "public" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                                    {r.accessLevel}
+                                  </Badge>
+                                  {r.hasBody ? (
+                                    <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
+                                  ) : (
+                                    <span className="text-[11px] text-amber-600">No body text</span>
+                                  )}
+                                  {hasAnalysis && r.dmAiIndustry && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
+                                  )}
+                                  {hasAnalysis && (
+                                    <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                                      {r.dmAvailable ? "Available" : "Unavailable"}
+                                    </Badge>
+                                  )}
+                                  {!hasAnalysis && r.hasBody && (
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
+                                  )}
+                                </div>
+                                {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                {r.hasBody && (
+                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700" onClick={() => handleAnalyseReport(r.id)} disabled={isAnalysing} data-testid={`button-analyse-report-${r.id}`} title="Run AI analysis">
+                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
+                                  </Button>
+                                )}
+                                <Button size="sm" variant="outline" className={`h-6 px-2 text-[11px] ${r.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`} onClick={() => handleToggleReportAvailable(r)} disabled={isToggling} data-testid={`button-toggle-report-${r.id}`} title={r.dmAvailable ? "Disable for AI context" : "Enable for AI context"}>
+                                  {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
+                                  <span className="ml-1">{r.dmAvailable ? "On" : "Off"}</span>
+                                </Button>
+                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                              </div>
+                            </div>
+                            {isExpanded && (
+                              <div className="bg-violet-50/30 border-t px-4 py-3 space-y-3">
+                                {r.dmAiSummary && (
+                                  <div>
+                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
+                                    <p className="text-xs text-gray-700">{r.dmAiSummary}</p>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-3">
+                                  <div className="flex-1 min-w-[140px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
+                                    <Input className="mt-1 h-7 text-xs" placeholder="e.g. FMCG" value={editReportIndustry} onChange={e => setEditReportIndustry(e.target.value)} data-testid={`input-report-industry-${r.id}`} />
+                                  </div>
+                                  <div className="flex-[2] min-w-[200px]">
+                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
+                                    <Input className="mt-1 h-7 text-xs" placeholder="e.g. consumer, FMCG, South Africa" value={editReportTags} onChange={e => setEditReportTags(e.target.value)} data-testid={`input-report-tags-${r.id}`} />
+                                  </div>
+                                </div>
+                                {(r.dmMetaTags ?? []).length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {r.dmMetaTags.map(tag => (
+                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-violet-200 text-violet-700">{tag}</Badge>
+                                    ))}
+                                  </div>
+                                )}
+                                <div className="flex gap-2 pt-1">
+                                  <Button size="sm" onClick={() => handleSaveReportMeta(r.id)} disabled={savingReportMeta} data-testid={`button-save-report-meta-${r.id}`}>
+                                    {savingReportMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
+                                    Save
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+
+                {/* Client Reports & Studies */}
+                {docTab === "library" && (
+                  clientLibraryReports.length === 0 && libraryStudies.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No client reports or studies found.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {clientLibraryReports.map(r => {
                         const isExpanded = expandedReportId === r.id;
                         const isAnalysing = analysingReportId === r.id;
                         const isToggling = togglingReportId === r.id;
