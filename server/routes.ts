@@ -6819,14 +6819,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       let finalSummary: string;
       let llmRecommendations: Array<string | { action: string; cta?: string; ctaType?: string }> = [];
 
-      // ── Resolve provider config from raSet ────────────────────────────────
+      // ── Resolve provider config: company settings → global defaults ──────────
       const { checkProviderAccess } = await import("./ra-llm");
-      const raSet = companyId ? await storage.getRaSettings(companyId) : null;
-      const providerConfig = companyId && raSet ? {
-        provider: raSet.aiProvider as any ?? null,
-        model: raSet.aiModel ?? null,
-        apiKey: raSet.aiApiKey ?? null,
-        baseUrl: raSet.aiBaseUrl ?? null,
+      // Use exact-match fetches so we can merge company values with global fallback.
+      // getRaSettings falls back to the global row if a company has NO row at all.
+      // getExactRaSettings never falls back, so we can coalesce manually below.
+      const companyRaSet = companyId ? await storage.getExactRaSettings(companyId) : null;
+      const globalRaSet  = await storage.getExactRaSettings(null);
+      const raSet = companyRaSet ?? globalRaSet;
+      const providerConfig = companyId ? {
+        provider: (companyRaSet?.aiProvider || globalRaSet?.aiProvider || null) as any,
+        model:    companyRaSet?.aiModel    || globalRaSet?.aiModel    || null,
+        apiKey:   companyRaSet?.aiApiKey   || globalRaSet?.aiApiKey   || null,
+        baseUrl:  companyRaSet?.aiBaseUrl  || globalRaSet?.aiBaseUrl  || null,
       } : undefined;
 
       const providerCheck = checkProviderAccess(providerConfig);
@@ -7274,7 +7279,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   app.get("/api/admin/ra/settings", requireAdmin, async (_req, res) => {
     try {
       const all = await storage.getAllRaSettings();
-      res.json(all);
+      // Never expose raw API keys to the client; return hasApiKey boolean instead
+      const safe = all.map(({ aiApiKey, ...rest }) => ({ ...rest, hasApiKey: !!aiApiKey }));
+      res.json(safe);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -7711,13 +7718,16 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const csvDataContext = capAggregateExtractedText(clientCsvContext2);
       const libraryExtracts = capAggregateExtractedText(libraryExtractContext2);
 
-      // ── Resolve provider config from raSet ────────────────────────────────
-      const raProviderConfig = raSet ? {
-        provider: raSet.aiProvider as any ?? null,
-        model: raSet.aiModel ?? null,
-        apiKey: raSet.aiApiKey ?? null,
-        baseUrl: raSet.aiBaseUrl ?? null,
-      } : undefined;
+      // ── Resolve provider config: company row → global defaults ──────────────
+      // raSet here may already be the global row (if company has no row of its own).
+      // If it IS a company row, coalesce its null fields with the global row's values.
+      const globalRaSetForThread = raSet?.companyId ? await storage.getExactRaSettings(null) : null;
+      const raProviderConfig = {
+        provider: (raSet?.aiProvider || globalRaSetForThread?.aiProvider || null) as any,
+        model:    raSet?.aiModel    || globalRaSetForThread?.aiModel    || null,
+        apiKey:   raSet?.aiApiKey   || globalRaSetForThread?.aiApiKey   || null,
+        baseUrl:  raSet?.aiBaseUrl  || globalRaSetForThread?.aiBaseUrl  || null,
+      };
 
       const { checkProviderAccess: checkRaProviderAccess } = await import("./ra-llm");
       const raProviderCheck = checkRaProviderAccess(raProviderConfig);

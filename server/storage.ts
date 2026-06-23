@@ -333,7 +333,9 @@ export interface IStorage {
 
   // Research Assistant settings + prompt templates
   getRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
-  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier">>): Promise<RaSettings>;
+  /** Exact match only — no global fallback. Returns undefined if no row exists for this companyId. */
+  getExactRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
+  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens">>): Promise<RaSettings>;
   getAllRaSettings(): Promise<RaSettings[]>;
   incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
   getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined>;
@@ -2595,6 +2597,15 @@ export class DatabaseStorage implements IStorage {
     }
     const [globalRow] = await db.select().from(raSettings).where(isNull(raSettings.companyId));
     return globalRow;
+  }
+
+  async getExactRaSettings(companyId: string | null): Promise<RaSettings | undefined> {
+    if (companyId) {
+      const [row] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
+      return row;
+    }
+    const [row] = await db.select().from(raSettings).where(isNull(raSettings.companyId));
+    return row;
   }
 
   async upsertRaSettings(

@@ -602,6 +602,23 @@ function EditDrawer({
     },
   });
 
+  // Fetch global defaults so we can show what a company would inherit
+  const { data: globalDefaults } = useQuery<RaSettings>({
+    queryKey: ["/api/admin/ra/settings", "_global"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/ra/settings/_global", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: companyId !== "_global",
+    staleTime: 30_000,
+  });
+
+  const PROV_DISPLAY_LOCAL: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", ollama: "Ollama" };
+  const gGlobalProv  = globalDefaults?.aiProvider || "openai";
+  const gGlobalModel = globalDefaults?.aiModel || (gGlobalProv === "anthropic" ? "claude-sonnet-4-5" : gGlobalProv === "ollama" ? "llama3.2" : "gpt-5.5");
+  const globalInheritLabel = `${PROV_DISPLAY_LOCAL[gGlobalProv] ?? gGlobalProv} · ${gGlobalModel}`;
+
   const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
   const [budget, setBudget] = useState<string>("");
   const [maxTokensVal, setMaxTokensVal] = useState<string>("");
@@ -624,6 +641,8 @@ function EditDrawer({
   // A stored key for provider A won't work for provider B — treat as unset when provider has changed
   const providerChanged = effectiveProvider !== "" && effectiveProvider !== (settings?.aiProvider ?? "");
   const keyIsSet        = (settings?.hasApiKey ?? false) && !providerChanged;
+  // Company has a custom provider override (not inheriting global)
+  const hasProviderOverride = companyId !== "_global" && !!(settings?.aiProvider);
 
   const { data: providerModels = {} } = useQuery<Record<string, { id: string; label: string }[]>>({
     queryKey: ["/api/ra/models"],
@@ -661,9 +680,29 @@ function EditDrawer({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/admin/ra/settings"] });
-      toast({ title: "Key removed", description: "API key cleared — falling back to server default." });
+      toast({ title: "Key removed", description: "API key cleared — falling back to global default." });
     },
     onError: () => toast({ title: "Error", description: "Failed to remove API key.", variant: "destructive" }),
+  });
+
+  const resetToGlobalMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PUT", `/api/admin/ra/settings/${companyId}`, {
+        aiProvider: null,
+        aiModel: null,
+        removeApiKey: true,
+        aiBaseUrl: null,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/admin/ra/settings"] });
+      setAiProvider("");
+      setAiModel("");
+      setAiBaseUrl("");
+      toast({ title: "Reset to global", description: `${companyName} will now inherit the global provider defaults.` });
+      onClose();
+    },
+    onError: () => toast({ title: "Error", description: "Failed to reset to global.", variant: "destructive" }),
   });
 
   const resetMutation = useMutation({
@@ -793,10 +832,42 @@ function EditDrawer({
 
             {/* ── AI Model Provider ── */}
             <div className="rounded-xl p-4 space-y-3" style={{ background: "#F8F7FF", border: `1px solid ${VIO}22` }}>
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
-                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>AI Model Provider</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>AI Model Provider</span>
+                </div>
+                {/* Reset to global button — only shown for company rows that have a custom provider */}
+                {companyId !== "_global" && hasProviderOverride && (
+                  <button
+                    type="button"
+                    onClick={() => resetToGlobalMutation.mutate()}
+                    disabled={resetToGlobalMutation.isPending}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded"
+                    style={{ background: VIO_LT, color: VIO, border: `1px solid ${VIO}33` }}
+                    data-testid="ra-reset-to-global"
+                  >
+                    {resetToGlobalMutation.isPending ? "Resetting…" : "↩ Reset to global"}
+                  </button>
+                )}
               </div>
+
+              {/* Global defaults info banner */}
+              {companyId === "_global" && (
+                <div className="flex items-start gap-2 px-3 py-2 rounded-lg text-[11px]" style={{ background: `${VIO}0D`, border: `1px solid ${VIO}22`, color: N500 }}>
+                  <span style={{ color: VIO, fontWeight: 600 }}>Global defaults.</span>
+                  <span>These settings apply to every company that has not configured its own provider.</span>
+                </div>
+              )}
+
+              {/* Inheriting status banner — for companies with no custom provider */}
+              {companyId !== "_global" && !hasProviderOverride && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-[11px]" style={{ background: `${VIO}0D`, border: `1px solid ${VIO}22` }}>
+                  <span style={{ color: N500 }}>Inheriting global:</span>
+                  <span className="font-semibold" style={{ color: VIO }}>{globalInheritLabel}</span>
+                  {globalDefaults?.hasApiKey && <span style={{ color: N400 }}>· custom key</span>}
+                </div>
+              )}
 
               {/* Provider */}
               <div>
@@ -808,7 +879,10 @@ function EditDrawer({
                   style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
                   data-testid="ra-input-ai-provider"
                 >
-                  <option value="">— Inherit global (OpenAI) —</option>
+                  {companyId !== "_global"
+                    ? <option value="">— Inherit global ({globalInheritLabel}) —</option>
+                    : <option value="">— Env default (OpenAI / env key) —</option>
+                  }
                   <option value="openai">OpenAI</option>
                   <option value="anthropic">Anthropic (Claude)</option>
                   <option value="ollama">Ollama (local / self-hosted)</option>
@@ -1229,6 +1303,12 @@ export default function AdminRA() {
   const settingsMap = new Map(allSettings.filter(s => s.companyId).map(s => [s.companyId!, s]));
   const globalSettings = allSettings.find(s => !s.companyId) ?? null;
 
+  // Compute human-readable global provider/model for table + drawers
+  const PROV_DISPLAY: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic", ollama: "Ollama" };
+  const gp = globalSettings?.aiProvider || "openai";
+  const gm = globalSettings?.aiModel || (gp === "anthropic" ? "claude-sonnet-4-5" : gp === "ollama" ? "llama3.2" : "gpt-5.5");
+  const globalProviderShort = PROV_DISPLAY[gp] ?? gp;
+
   const editingCompanyName = editingCompanyId === "_global"
     ? "Global Defaults"
     : editingCompanyId
@@ -1325,17 +1405,31 @@ export default function AdminRA() {
                     data-testid={`ra-row-${row.key}`}
                   >
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <div className="text-sm font-medium" style={{ color: VDK }}>{row.label}</div>
                         {isGlobalRow && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ background: VIO_LT, color: VIO }}>GLOBAL</span>
                         )}
                       </div>
+                      {isGlobalRow ? (
+                        <div className="text-[10px] mt-0.5 font-medium" style={{ color: VIO }}>
+                          {globalSettings?.aiProvider
+                            ? `${PROV_DISPLAY[globalSettings.aiProvider] ?? globalSettings.aiProvider}${globalSettings.aiModel ? ` · ${globalSettings.aiModel}` : ""}`
+                            : "OpenAI · GPT-5.5 (env default)"}
+                          {globalSettings?.hasApiKey && <span style={{ color: N400 }}> · custom key</span>}
+                        </div>
+                      ) : s?.aiProvider ? (
+                        <div className="text-[10px] mt-0.5 font-semibold" style={{ color: CORAL }}>
+                          {PROV_DISPLAY[s.aiProvider] ?? s.aiProvider}{s.aiModel ? ` · ${s.aiModel}` : ""}
+                          {s.hasApiKey && <span style={{ color: N400 }}> · custom key</span>}
+                        </div>
+                      ) : (
+                        <div className="text-[10px] mt-0.5" style={{ color: N400 }}>
+                          {s ? `Using global: ${globalProviderShort}` : `No config · global: ${globalProviderShort}`}
+                        </div>
+                      )}
                       {s?.systemPromptOverride && (
                         <div className="text-[10px] mt-0.5" style={{ color: N400 }}>Custom prompt active</div>
-                      )}
-                      {!s && !isGlobalRow && (
-                        <div className="text-[10px] mt-0.5" style={{ color: N400 }}>Using global defaults</div>
                       )}
                     </td>
                     <td className="px-4 py-4">
