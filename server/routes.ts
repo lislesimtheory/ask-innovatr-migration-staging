@@ -7819,13 +7819,31 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // summaryFinal uses prose-only text — corrects the client display (overrides any streamed delimiter/JSON)
       sendEvent({ type: "meta", summaryFinal: proseText, ...meta });
-      sendEvent({ type: "done" });
-      res.end();
 
       // ── Token tracking — use real OpenAI token counts ───────
       const usageData = getUsage();
       const tokenCount = usageData?.totalTokens
         ?? Math.round((message.split(/\s+/).length + fullAssistantText.split(/\s+/).length) * 1.3);
+
+      // Compute per-message cost using the active model's real per-token rates
+      const { estimateRaCostUsd } = await import("./ra-llm");
+      const estimatedCostUsd = usageData
+        ? estimateRaCostUsd(usageData.promptTokens, usageData.completionTokens, raProviderConfig.model)
+        : null;
+
+      // Send done event with usage data so the client can display a token/cost footnote
+      sendEvent({
+        type: "done",
+        usage: usageData
+          ? {
+              promptTokens: usageData.promptTokens,
+              completionTokens: usageData.completionTokens,
+              totalTokens: usageData.totalTokens,
+              estimatedCostUsd,
+            }
+          : null,
+      });
+      res.end();
 
       if (activeCompanyId) {
         try {

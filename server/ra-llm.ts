@@ -117,6 +117,52 @@ export const PROVIDER_MODELS: Record<AiProvider, { id: string; label: string }[]
   ],
 };
 
+// ── Per-model token pricing (USD per 1M tokens) ───────────────────────────────
+// Rates are approximate and may drift; they are used only for informational
+// cost footnotes — not for billing. Ollama/local models cost $0.
+// Input (prompt) and output (completion) are priced separately where they differ.
+interface ModelRates { inputPerM: number; outputPerM: number }
+
+const MODEL_RATES: Record<string, ModelRates> = {
+  // OpenAI
+  "gpt-5.5":              { inputPerM: 2.00,  outputPerM: 8.00  },
+  "gpt-5":                { inputPerM: 2.00,  outputPerM: 8.00  },
+  "gpt-4o":               { inputPerM: 2.50,  outputPerM: 10.00 },
+  "gpt-4o-mini":          { inputPerM: 0.15,  outputPerM: 0.60  },
+  "o4-mini":              { inputPerM: 1.10,  outputPerM: 4.40  },
+  "o3-mini":              { inputPerM: 1.10,  outputPerM: 4.40  },
+  "gpt-4.1":              { inputPerM: 2.00,  outputPerM: 8.00  },
+  "gpt-4-turbo":          { inputPerM: 10.00, outputPerM: 30.00 },
+  "gpt-3.5-turbo":        { inputPerM: 0.50,  outputPerM: 1.50  },
+  // Anthropic
+  "claude-opus-4-5":              { inputPerM: 15.00, outputPerM: 75.00 },
+  "claude-sonnet-4-5":            { inputPerM: 3.00,  outputPerM: 15.00 },
+  "claude-3-5-sonnet-20241022":   { inputPerM: 3.00,  outputPerM: 15.00 },
+  "claude-3-5-haiku-20241022":    { inputPerM: 0.80,  outputPerM: 4.00  },
+  "claude-3-opus-20240229":       { inputPerM: 15.00, outputPerM: 75.00 },
+  // Ollama (local — no API cost)
+  "llama3.2":   { inputPerM: 0, outputPerM: 0 },
+  "llama3.1":   { inputPerM: 0, outputPerM: 0 },
+  "mistral":    { inputPerM: 0, outputPerM: 0 },
+  "phi3":       { inputPerM: 0, outputPerM: 0 },
+  "deepseek-r1":{ inputPerM: 0, outputPerM: 0 },
+};
+
+/**
+ * Estimate the USD cost of an LLM call given token counts and the active model.
+ * Returns null for unknown models so the UI can hide the cost field gracefully.
+ */
+export function estimateRaCostUsd(
+  promptTokens: number,
+  completionTokens: number,
+  model: string | null | undefined,
+): number | null {
+  if (!model) return null;
+  const rates = MODEL_RATES[model];
+  if (!rates) return null;
+  return (promptTokens * rates.inputPerM + completionTokens * rates.outputPerM) / 1_000_000;
+}
+
 // ── Resolve effective provider/model/key from config + env ───────────────────
 function resolveProvider(cfg?: ProviderConfig): {
   provider: AiProvider;

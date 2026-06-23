@@ -109,11 +109,19 @@ interface AIMeta {
   reportsAnalysed: number;
 }
 
+interface TokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number | null;
+}
+
 interface StreamMessage {
   role: "user" | "assistant";
   content: string;
   meta?: AIMeta;
   streaming?: boolean;
+  usage?: TokenUsage | null;
 }
 
 interface RaStatus {
@@ -266,7 +274,7 @@ function ThinkingIndicator() {
 }
 
 /* ── Message bubble ─────────────────────────────────────────── */
-function MessageBubble({ msg }: { msg: StreamMessage }) {
+function MessageBubble({ msg, isAdmin }: { msg: StreamMessage; isAdmin: boolean }) {
   const [expandedRecs, setExpandedRecs] = useState<Record<number, boolean>>({});
 
   const toggleRec = (i: number) =>
@@ -446,6 +454,23 @@ function MessageBubble({ msg }: { msg: StreamMessage }) {
                   ))}
                 </div>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Token / cost footnote — shown after streaming completes */}
+        {!msg.streaming && msg.usage && (
+          <div
+            className="mt-1.5 flex items-center gap-1 text-[10px]"
+            style={{ color: N400 }}
+            data-testid="ra-token-footnote"
+          >
+            <span>{msg.usage.totalTokens.toLocaleString()} tokens</span>
+            {isAdmin && msg.usage.estimatedCostUsd != null && (
+              <>
+                <span style={{ color: N200 }}>·</span>
+                <span>~${msg.usage.estimatedCostUsd.toFixed(5)}</span>
+              </>
             )}
           </div>
         )}
@@ -803,11 +828,12 @@ export default function ResearchAssistant({
                 reportsAnalysed: event.reportsAnalysed ?? 0,
               };
             } else if (event.type === "done") {
+              const doneUsage: TokenUsage | null = event.usage ?? null;
               setMessages(prev => {
                 const next = [...prev];
                 const last = next[next.length - 1];
                 if (last?.role === "assistant") {
-                  next[next.length - 1] = { role: "assistant", content: accText, meta: finalMeta, streaming: false };
+                  next[next.length - 1] = { role: "assistant", content: accText, meta: finalMeta, streaming: false, usage: doneUsage };
                 }
                 return next;
               });
@@ -1149,7 +1175,7 @@ export default function ResearchAssistant({
 
           {/* Message thread */}
           {messages.map((msg, i) => (
-            <MessageBubble key={i} msg={msg} />
+            <MessageBubble key={i} msg={msg} isAdmin={!!user?.isAdmin} />
           ))}
           <div ref={messagesEndRef} />
         </div>
