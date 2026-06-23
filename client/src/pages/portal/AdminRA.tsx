@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2 } from "lucide-react";
+import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart,
@@ -61,6 +62,7 @@ const RA_TIERS = ["STARTER", "GROWTH", "SCALE", "ENTERPRISE"] as const;
 interface Company {
   id: string;
   name: string;
+  industry?: string | null;
 }
 
 interface PromptTemplate {
@@ -584,10 +586,12 @@ function ConversationPanel({
 function EditDrawer({
   companyId,
   companyName,
+  companyIndustry,
   onClose,
 }: {
   companyId: string;
   companyName: string;
+  companyIndustry?: string | null;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -629,6 +633,10 @@ function EditDrawer({
   const [newApiKey, setNewApiKey] = useState<string>("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [aiBaseUrl, setAiBaseUrl] = useState<string>("");
+  // Industry — stored on the company record, not ra_settings
+  const [industryVal, setIndustryVal] = useState<string | null>(null);
+  const [detectingIndustry, setDetectingIndustry] = useState(false);
+  const effectiveIndustry = industryVal !== null ? industryVal : (companyIndustry ?? "");
 
   const effectiveEnabled = isEnabled ?? settings?.isEnabled ?? true;
   const effectiveBudget  = budget !== "" ? budget : String(settings?.monthlyTokenBudget ?? 100000);
@@ -716,6 +724,40 @@ function EditDrawer({
     },
     onError: () => toast({ title: "Error", description: "Failed to reset tokens.", variant: "destructive" }),
   });
+
+  const saveIndustryMutation = useMutation({
+    mutationFn: async (industry: string | null) => {
+      await apiRequest("PATCH", `/api/admin/companies/${companyId}`, { industry: industry || null });
+    },
+    onSuccess: (_d, industry) => {
+      qc.invalidateQueries({ queryKey: ["/api/admin/companies"] });
+      setIndustryVal(industry);
+      toast({ title: "Industry saved", description: industry ? `Set to ${industry}` : "Cleared" });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to save industry.", variant: "destructive" }),
+  });
+
+  const handleDetectIndustry = async () => {
+    if (companyId === "_global") return;
+    setDetectingIndustry(true);
+    try {
+      const res = await fetch(`/api/admin/companies/${companyId}/detect-industry`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Detection failed");
+      const { industry } = await res.json() as { industry: string | null };
+      if (industry) {
+        saveIndustryMutation.mutate(industry);
+      } else {
+        toast({ title: "Could not detect industry", description: "Please select manually", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Detection failed", description: "Could not auto-detect industry", variant: "destructive" });
+    } finally {
+      setDetectingIndustry(false);
+    }
+  };
 
   return (
     <div
@@ -829,6 +871,55 @@ function EditDrawer({
                 {RA_TIERS.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
+
+            {/* ── Industry (AI context) — only for company rows ── */}
+            {companyId !== "_global" && (
+              <div>
+                <label className="block text-sm font-semibold mb-1" style={{ color: VDK }}>
+                  Industry
+                  <span className="ml-1 text-[10px] font-normal" style={{ color: N400 }}>
+                    (personalises AI research context and report filtering)
+                  </span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={effectiveIndustry || ""}
+                    onChange={e => {
+                      const v = e.target.value || null;
+                      setIndustryVal(v);
+                      saveIndustryMutation.mutate(v);
+                    }}
+                    className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                    style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                    data-testid="ra-input-industry"
+                  >
+                    <option value="">— Not set —</option>
+                    {INDUSTRY_TAGS.map(tag => (
+                      <option key={tag} value={tag}>{tag}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleDetectIndustry}
+                    disabled={detectingIndustry || saveIndustryMutation.isPending}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-opacity"
+                    style={{
+                      background: VIO_LT,
+                      color: VIO,
+                      border: `1px solid ${VIO}33`,
+                      opacity: detectingIndustry ? 0.6 : 1,
+                    }}
+                    data-testid="ra-detect-industry"
+                  >
+                    {detectingIndustry
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      : <Sparkles className="w-3.5 h-3.5" />
+                    }
+                    {detectingIndustry ? "Detecting…" : "Auto-detect"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* ── AI Model Provider ── */}
             <div className="rounded-xl p-4 space-y-3" style={{ background: "#F8F7FF", border: `1px solid ${VIO}22` }}>
@@ -1541,6 +1632,7 @@ export default function AdminRA() {
         <EditDrawer
           companyId={editingCompanyId}
           companyName={editingCompanyName}
+          companyIndustry={editingCompanyId !== "_global" ? (companies.find(c => c.id === editingCompanyId)?.industry ?? null) : null}
           onClose={() => setEditingCompanyId(null)}
         />
       )}
