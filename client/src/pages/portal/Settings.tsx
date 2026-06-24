@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { User, Building2, Bell, Shield, Users, Check, X, AlertTriangle, Loader2, BarChart3, Mail, TrendingUp, Activity } from "lucide-react";
+import { User, Building2, Bell, Shield, Users, Check, X, AlertTriangle, Loader2, BarChart3, Mail, TrendingUp, Activity, Lock, Database, Eye, Server, Bot, Globe, ShieldCheck, KeyRound, MessageSquare, FileSearch, BarChart2, EyeOff, Cpu } from "lucide-react";
 import PortalLayout from "./PortalLayout";
 import { PortalTabContent, PortalTabs } from "@/components/portal/PortalTabs";
 import { useToast } from "@/hooks/use-toast";
@@ -30,13 +30,14 @@ import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { INDUSTRY_OPTIONS } from "@shared/access";
 
-const SETTINGS_TAB_VALUES = ["profile", "notifications", "team", "security", "admin"] as const;
+const SETTINGS_TAB_VALUES = ["profile", "notifications", "team", "security", "privacy", "admin"] as const;
 type SettingsTab = typeof SETTINGS_TAB_VALUES[number];
 const SETTINGS_TABS: { value: SettingsTab; label: string; testId: string; adminOnly?: boolean }[] = [
   { value: "profile", label: "Profile", testId: "tab-settings-profile" },
   { value: "notifications", label: "Notifications", testId: "tab-settings-notifications" },
   { value: "team", label: "Team Access", testId: "tab-settings-team" },
   { value: "security", label: "Security", testId: "tab-settings-security" },
+  { value: "privacy", label: "AI & Data Privacy", testId: "tab-settings-privacy" },
   { value: "admin", label: "Admin", testId: "tab-settings-admin", adminOnly: true },
 ];
 
@@ -713,6 +714,265 @@ export default function Settings() {
               </CardContent>
             </Card>
           </>
+        )}
+        {/* ── AI & Data Privacy Tab ── */}
+        {activeTab === "privacy" && (
+          <div className="space-y-6" data-testid="section-privacy">
+
+            {/* Header commitment */}
+            <Card className="border-violet-200 bg-violet-50/40">
+              <CardContent className="pt-6 pb-5">
+                <div className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-md bg-violet-100 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5 text-violet-700" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-base text-violet-900 mb-1">Your data belongs to you</h3>
+                    <p className="text-sm text-violet-800/80 leading-relaxed">
+                      The Ask Innovatr AI research assistant is designed around strict data isolation. Your company's research data, uploaded documents, and conversation history are never visible to other organisations on the platform and are never used to train AI models. This page explains exactly what happens to your data when you use the AI assistant.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* What the AI processes */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Bot className="w-4 h-4 text-violet-600" />
+                  What the AI assistant processes
+                </CardTitle>
+                <CardDescription>
+                  Every AI query assembles a context payload. Here is what it may contain.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {[
+                    { icon: MessageSquare, title: "Your question", body: "The text you type into the assistant and up to 10 messages of conversation history for multi-turn context." },
+                    { icon: Building2,     title: "Company identity", body: "Your company name and industry are injected so the AI frames answers in your sector." },
+                    { icon: FileSearch,    title: "Your uploaded documents", body: "Text extracted from PDFs, presentations, and CSV files you have uploaded via the Data Manager — capped at 80,000 characters per request." },
+                    { icon: BarChart2,     title: "Research & study data", body: "Summaries of your active studies, IDEA scores, consumer interest rates, and selected verbatims from your client reports." },
+                    { icon: Globe,         title: "Trend library excerpts", body: "Relevant passages from Innovatr's shared Trends Library (non-company-specific) matched by semantic search to your question." },
+                    { icon: Cpu,           title: "Phase context", body: "Your current portal phase (Explore / Test / Act) primes the AI to focus on market signals, research design, or go-to-market strategy respectively." },
+                  ].map(({ icon: Icon, title, body }) => (
+                    <div key={title} className="flex items-start gap-3 p-3 rounded-md border bg-card">
+                      <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium">{title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{body}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-4 leading-relaxed border-t pt-4">
+                  <strong>What is never sent:</strong> passwords, payment details, session tokens, or any data belonging to another company on the platform.
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Data isolation */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Lock className="w-4 h-4 text-violet-600" />
+                  Company data isolation
+                </CardTitle>
+                <CardDescription>
+                  Multiple independent controls ensure one company can never see another's data.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {[
+                  { label: "Tenant-scoped database queries", detail: "Every query for studies, uploaded documents, and conversation threads is filtered by your company ID at the database layer. There is no application-level trust — if the ID doesn't match, the row is never fetched." },
+                  { label: "System prompt isolation directive", detail: "An ABSOLUTE RULE is injected into every AI request instructing the model to treat data labelled [COMPANY DATA] as strictly confidential and proprietary to your organisation only." },
+                  { label: "Cross-company query guardrail", detail: "If a query references an organisation not present in the provided context, the AI returns a standard refusal rather than speculating or retrieving from its training data." },
+                  { label: "View-As scoping", detail: "When Innovatr administrators use the View-As feature to support your account, the AI context and thread storage automatically switch to your company's scope — admin data is never mixed in." },
+                ].map(({ label, detail }, i) => (
+                  <div key={i}>
+                    <div className="flex items-start gap-3">
+                      <Check className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium">{label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{detail}</p>
+                      </div>
+                    </div>
+                    {i < 3 && <Separator className="mt-4" />}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Storage and retention */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Database className="w-4 h-4 text-violet-600" />
+                  Conversation storage &amp; retention
+                </CardTitle>
+                <CardDescription>
+                  What is saved, where it lives, and who can see it.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid sm:grid-cols-3 gap-3">
+                  {[
+                    { label: "Threads", body: "Conversation sessions are stored against your user ID and company ID. Each thread has a title preview for quick navigation." },
+                    { label: "Messages", body: "Every turn — your question and the AI's response — is stored along with token counts for budget tracking." },
+                    { label: "Uploaded documents", body: "Files you upload are stored on the platform server and associated exclusively with your company. Only your company's team and Innovatr admins can access them." },
+                  ].map(({ label, body }) => (
+                    <div key={label} className="p-3 rounded-md border bg-card">
+                      <p className="text-sm font-medium mb-1">{label}</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{body}</p>
+                    </div>
+                  ))}
+                </div>
+                <Alert>
+                  <AlertDescription className="text-xs leading-relaxed">
+                    Conversations and documents are retained for the duration of your membership. If you would like your conversation history or uploaded files removed, contact <a href="mailto:support@innovatr.co.za" className="underline underline-offset-2">support@innovatr.co.za</a> and we will process the request within 5 business days.
+                  </AlertDescription>
+                </Alert>
+              </CardContent>
+            </Card>
+
+            {/* Third-party AI providers */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Server className="w-4 h-4 text-violet-600" />
+                  Third-party AI providers
+                </CardTitle>
+                <CardDescription>
+                  Your query context is transmitted to an external AI provider to generate the response.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-start gap-3 p-3 rounded-md border bg-card">
+                  <div className="w-7 h-7 rounded bg-gray-900 flex items-center justify-center shrink-0">
+                    <span className="text-white text-[10px] font-bold">AI</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">OpenAI (default)</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                      Queries are processed by OpenAI's GPT-4o or GPT-4o-mini models. Innovatr operates under OpenAI's API Terms of Service — OpenAI does not use API data to train its models by default. See <a href="https://openai.com/enterprise-privacy" target="_blank" rel="noreferrer" className="underline underline-offset-2">openai.com/enterprise-privacy</a>.
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Enterprise clients may request dedicated AI infrastructure using custom API keys pointed at alternative providers or private model deployments. Contact your account manager to discuss private deployment options.
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Token budget */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <BarChart3 className="w-4 h-4 text-violet-600" />
+                  Usage tracking &amp; token budget
+                </CardTitle>
+                <CardDescription>
+                  How AI usage is measured and what limits apply.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
+                <p>Each AI response consumes tokens — a measure of text volume. Your company has a monthly token budget that resets on the 1st of each month. This is tracked server-side and is never influenced by client data.</p>
+                <p>If your monthly budget is reached, the assistant will notify you. Access resumes automatically at the next reset. Innovatr admins can adjust budgets for enterprise accounts.</p>
+                <p>Token counts are stored per message for transparency. You can see your current usage on the <strong className="text-foreground">Research Assistant</strong> page.</p>
+              </CardContent>
+            </Card>
+
+            {/* Admin visibility */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Eye className="w-4 h-4 text-violet-600" />
+                  Admin visibility
+                </CardTitle>
+                <CardDescription>
+                  What your team admins and Innovatr staff can see.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {[
+                    { icon: Eye,    label: "Your company admins",     can: "View thread titles and conversation history for all users in your organisation via the Research Assistant admin dashboard. This supports quality assurance and usage reviews." },
+                    { icon: Shield, label: "Innovatr administrators", can: "Access platform-wide threads and uploaded documents for support and platform integrity purposes only. Innovatr staff operate under confidentiality obligations and do not share client data between organisations." },
+                    { icon: EyeOff, label: "Other companies",         can: "Cannot see your threads, documents, study data, or any context injected into your AI sessions — ever." },
+                  ].map(({ icon: Icon, label, can }) => (
+                    <div key={label} className="flex items-start gap-3 p-3 rounded-md border bg-card">
+                      <Icon className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium">{label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{can}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Security controls */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <KeyRound className="w-4 h-4 text-violet-600" />
+                  Security controls
+                </CardTitle>
+                <CardDescription>
+                  Technical safeguards protecting your data in transit and at rest.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {[
+                    { title: "Server-side API keys only", body: "AI provider API keys are stored exclusively on the server. They are never exposed in the browser, in client-side code, or in API responses." },
+                    { title: "Authenticated endpoints", body: "Every AI request requires a valid session. Unauthenticated or expired requests are rejected before any context is assembled." },
+                    { title: "HTTPS in transit", body: "All data between your browser and the platform — and between the platform and AI providers — is encrypted using TLS." },
+                    { title: "HTTP-only session cookies", body: "Your session is stored in an HTTP-only cookie, making it inaccessible to JavaScript and resistant to XSS attacks." },
+                  ].map(({ title, body }) => (
+                    <div key={title} className="flex items-start gap-3 p-3 rounded-md border bg-card">
+                      <Check className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium">{title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{body}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Your rights */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Shield className="w-4 h-4 text-violet-600" />
+                  Your rights &amp; controls
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                  {[
+                    { right: "Delete conversation threads", how: "Delete individual threads directly from the Research Assistant page at any time." },
+                    { right: "Remove uploaded documents", how: "Delete uploaded files from the Data Manager. Removal from the AI knowledge base takes effect immediately." },
+                    { right: "Export your data", how: "Contact support@innovatr.co.za to request an export of your conversation history or uploaded documents." },
+                    { right: "Opt out of AI features", how: "If your organisation does not want to use the AI assistant, contact your account manager to disable it for your account." },
+                  ].map(({ right, how }) => (
+                    <div key={right} className="p-3 rounded-md border bg-card">
+                      <p className="font-medium text-sm">{right}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{how}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed border-t pt-3">
+                  Last reviewed: June 2025. For questions about this policy, email <a href="mailto:support@innovatr.co.za" className="underline underline-offset-2">support@innovatr.co.za</a>. This notice applies to the Ask Innovatr AI research assistant and the Data Manager knowledge base features.
+                </p>
+              </CardContent>
+            </Card>
+
+          </div>
         )}
         </PortalTabContent>
         </PortalTabs>
