@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { Link } from "wouter";
 import { logActivity } from "@/lib/activityLogger";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -726,8 +727,16 @@ export default function Settings() {
                   <div className="w-10 h-10 rounded-md bg-violet-100 flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5 text-violet-700" />
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-base text-violet-900 mb-1">Your data belongs to you</h3>
+                  <div className="flex-1">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <h3 className="font-semibold text-base text-violet-900 mb-1">Your data belongs to you</h3>
+                      <Link href="/ai-data-protection" target="_blank">
+                        <Button size="sm" variant="outline" className="border-violet-300 text-violet-700 shrink-0" data-testid="button-view-ai-privacy-doc">
+                          <Globe className="w-3.5 h-3.5 mr-1.5" />
+                          Full policy document
+                        </Button>
+                      </Link>
+                    </div>
                     <p className="text-sm text-violet-800/80 leading-relaxed">
                       The Ask Innovatr AI research assistant is designed around strict data isolation. Your company's research data, uploaded documents, and conversation history are never visible to other organisations on the platform and are never used to train AI models. This page explains exactly what happens to your data when you use the AI assistant.
                     </p>

@@ -22,6 +22,7 @@ const CouponSignup = lazy(() => import("@/pages/CouponSignup"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const CaseStudyDetail = lazy(() => import("@/pages/CaseStudyDetail"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
+const AiDataProtection = lazy(() => import("@/pages/AiDataProtection"));
 const TermsOfUse = lazy(() => import("@/pages/TermsOfUse"));
 const CookiePolicy = lazy(() => import("@/pages/CookiePolicy"));
 const CareersClientServiceSpecialist = lazy(() => import("@/pages/CareersClientServiceSpecialist"));
@@ -89,6 +90,7 @@ function Router() {
           <Route path="/consult/:pillarId" component={ConsultPillarPage} />
           <Route path="/case-study/:id" component={CaseStudyDetail} />
           <Route path="/privacy-policy" component={PrivacyPolicy} />
+          <Route path="/ai-data-protection" component={AiDataProtection} />
           <Route path="/terms-of-use" component={TermsOfUse} />
           <Route path="/cookie-policy" component={CookiePolicy} />
           <Route path="/careers/client-service-specialist" component={CareersClientServiceSpecialist} />
