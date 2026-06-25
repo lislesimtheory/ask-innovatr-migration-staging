@@ -6718,7 +6718,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   allReports
                     .filter(r => {
                       if (r.status !== "published" || (r as any).isArchived) return false;
-                      if (companyId) return r.accessLevel !== "companyOnly";
+                      if (r.accessLevel === "companyOnly") {
+                        const allowed: string[] = Array.isArray(r.clientCompanyIds) ? r.clientCompanyIds : [];
+                        return !!(companyId && allowed.includes(companyId));
+                      }
+                      if (companyId) return true;
                       return r.accessLevel === "public";
                     })
                     .map(r => r.id)
@@ -7719,7 +7723,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 ]);
                 const authorizedIds = new Set(
                   allReports
-                    .filter(r => r.status === "published" && !(r as any).isArchived && r.accessLevel !== "companyOnly")
+                    .filter(r => {
+                      if (r.status !== "published" || (r as any).isArchived) return false;
+                      if (r.accessLevel === "companyOnly") {
+                        const allowed: string[] = Array.isArray(r.clientCompanyIds) ? r.clientCompanyIds : [];
+                        return !!(activeCompanyId && allowed.includes(activeCompanyId));
+                      }
+                      return true;
+                    })
                     .map(r => r.id)
                 );
                 return allExtracts
@@ -8500,6 +8511,8 @@ ${snippet}`;
         topics: Array.isArray(doc.metaTags) ? doc.metaTags : [],
         industryTag: doc.detectedIndustry ?? undefined,
         themeTags: Array.isArray(doc.metaTags) ? doc.metaTags.slice(0, 5) : [],
+        isClientReport: doc.docType !== "trend",
+        clientCompanyIds: doc.companyId ? [doc.companyId] : [],
       } as any);
 
       await storage.updateDataManagerDocument(doc.id, {

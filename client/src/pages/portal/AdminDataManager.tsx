@@ -798,8 +798,9 @@ function DocDetailPanel({
       const res = await fetch(`/api/admin/data-manager/${docId}/push-to-library`, { method: "POST" });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       await refetch();
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
       onUpdated();
-      toast({ title: "Pushed to Insights Library", description: "The document is now visible in the member library." });
+      toast({ title: "Added to Client Library", description: "The document is now visible in the Client Reports & Studies tab." });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
@@ -813,6 +814,7 @@ function DocDetailPanel({
       const res = await fetch(`/api/admin/data-manager/${docId}/remove-from-library`, { method: "DELETE" });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       await refetch();
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
       onUpdated();
       toast({ title: "Removed from Library", description: "You can now update the fields and push again." });
     } catch (err: any) {
