@@ -442,6 +442,19 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
     const hasProprietaryData = opts.clientReportContext.length > 0 || opts.studies.length > 0;
     const hasTrendData       = opts.trendResults.length > 0;
     const dataRich           = hasProprietaryData && hasTrendData;
+    // true when the user deliberately chose a source mode that excludes company data
+    // (e.g. "trends" only). The arrays being empty here does NOT mean the company
+    // has no data — it means data was intentionally scoped out of this query.
+    const companyDataExcluded = opts.sources === "trends";
+
+    let rule6: string;
+    if (dataRich) {
+      rule6 = "You have rich data across all sources — proceed with full synthesis. Use your reasoning to extract non-obvious connections between the data points.";
+    } else if (companyDataExcluded) {
+      rule6 = `SCOPE NOTE: The user chose to query the Trends Library only for this request — their in-house company research was intentionally excluded from this query context. Do NOT tell them they have no research or suggest they upload data. Their portal does contain company data; they simply did not include it here. Focus your answer entirely on market intelligence, trend signals, and broader industry knowledge.`;
+    } else {
+      rule6 = `IMPORTANT — LIMITED CONTEXT: You have ${hasProprietaryData ? "some" : "NO"} proprietary company data and ${hasTrendData ? "some" : "NO"} trend library results. Compensate by drawing more deeply on your market knowledge, but be explicit: "Based on broader market patterns in this category…". Do not ask a clarifying question — give the best possible answer with what you have.`;
+    }
 
     sections.push(`=== DEEP RESEARCH MODE ===
 You are operating in Deep Research mode using extended reasoning. Take the time to think carefully before responding — this is not a quick-answer task. The user expects a thorough, multi-layered analysis.
@@ -454,7 +467,7 @@ BEHAVIOUR RULES:
 3. CITE YOUR SOURCES OF REASONING: Use phrases like "the trends library shows…", "your [Report Name] found…", "industry research consistently shows…", or "based on global patterns in [category]…" so the user understands what each insight is grounded in.
 4. CROSS-REFERENCE AND CHALLENGE: Where broader market knowledge contradicts, qualifies, or enriches the provided reports, say so explicitly. Surface tensions and nuances — they are often the most valuable insights.
 5. CONSIDER ALL ANGLES: Address the question from at least 2–3 different strategic lenses (e.g. consumer, competitive, operational, trend) before forming conclusions.
-6. ${!dataRich ? `IMPORTANT — LIMITED CONTEXT: You have ${hasProprietaryData ? "some" : "NO"} proprietary company data and ${hasTrendData ? "some" : "NO"} trend library results. Compensate by drawing more deeply on your market knowledge, but be explicit: "Based on broader market patterns in this category…". Do not ask a clarifying question — give the best possible answer with what you have.` : "You have rich data across all sources — proceed with full synthesis. Use your reasoning to extract non-obvious connections between the data points."}
+6. ${rule6}
 7. DEPTH OVER BREVITY: A Deep Research response should be substantively longer and more structured than a standard answer. Use clear sections or numbered points if the answer benefits from it.
 8. Never fabricate specific statistics, brand names, or market figures. If you are drawing on general training knowledge, be explicit about it.`);
   }
