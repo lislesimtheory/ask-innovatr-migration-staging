@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch, SlidersHorizontal, Check, AlertTriangle } from "lucide-react";
+import { Sparkles, Send, BookOpen, FlaskConical, Layers, ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListChecks, Quote, ArrowRight, Phone, FileSearch, SlidersHorizontal, Check, AlertTriangle, Download, Loader2 } from "lucide-react";
 
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -205,6 +205,52 @@ function RecCTA({ rec }: { rec: string | { action: string; cta?: string; ctaType
   );
 }
 
+function AiPdfDownloadButton({ msg }: { msg: ChatMessage }) {
+  const [busy, setBusy] = useState(false);
+  const meta = msg.meta;
+
+  const handleClick = async () => {
+    if (!meta || busy) return;
+    setBusy(true);
+    try {
+      const { downloadAiPdf } = await import("@/lib/downloadAiPdf");
+      await downloadAiPdf({
+        query:           meta.query ?? "Research Query",
+        summary:         meta.summaryFinal ?? msg.summary ?? "",
+        findings:        meta.findings,
+        recommendations: meta.recommendations,
+        citations:       meta.citations,
+        reportsAnalysed: meta.reportsAnalysed,
+      });
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      disabled={busy}
+      className="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-md transition-opacity"
+      style={{
+        background: busy ? N100 : `${VIO}10`,
+        color:      busy ? N400 : VIO,
+        border:     `1px solid ${VIO}20`,
+        opacity:    busy ? 0.6 : 1,
+      }}
+      title="Download as PDF"
+      data-testid="aiqp-download-pdf"
+    >
+      {busy
+        ? <Loader2 className="w-3 h-3 animate-spin" />
+        : <Download className="w-3 h-3" />}
+      {busy ? "Generating\u2026" : "PDF"}
+    </button>
+  );
+}
+
 function AIMessageBubble({ msg }: { msg: ChatMessage }) {
   const meta = msg.meta;
   // Once meta arrives it carries the full-context summary; prefer it over
@@ -358,6 +404,13 @@ function AIMessageBubble({ msg }: { msg: ChatMessage }) {
             </div>
           )}
         </>
+      )}
+
+      {/* Download PDF — visible once response is complete */}
+      {!isStreaming && meta && (
+        <div className="flex justify-end">
+          <AiPdfDownloadButton msg={msg} />
+        </div>
       )}
     </div>
   );

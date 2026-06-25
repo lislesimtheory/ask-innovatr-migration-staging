@@ -6,7 +6,7 @@ import {
   MessageSquare, Send, Plus, Trash2, ChevronRight,
   BookOpen, FlaskConical, ExternalLink, RotateCcw,
   Brain, AlertTriangle, Lock, FileText,
-  ArrowRight, Phone, FileSearch,
+  ArrowRight, Phone, FileSearch, Download, Loader2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -273,8 +273,54 @@ function ThinkingIndicator() {
   );
 }
 
+/* ── Download PDF button ────────────────────────────────────── */
+function DownloadPdfButton({ msg, query }: { msg: StreamMessage; query?: string }) {
+  const [busy, setBusy] = useState(false);
+
+  const handleClick = async () => {
+    if (!msg.meta || busy) return;
+    setBusy(true);
+    try {
+      const { downloadAiPdf } = await import("@/lib/downloadAiPdf");
+      await downloadAiPdf({
+        query:           query ?? "Research Query",
+        summary:         msg.content,
+        findings:        msg.meta.findings,
+        recommendations: msg.meta.recommendations,
+        citations:       msg.meta.citations,
+        reportsAnalysed: msg.meta.reportsAnalysed,
+      });
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      disabled={busy}
+      className="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-md transition-opacity"
+      style={{
+        background: `${VIO}10`,
+        color:      VIO,
+        border:     `1px solid ${VIO}20`,
+        opacity:    busy ? 0.6 : 1,
+      }}
+      title="Download as PDF"
+      data-testid="ra-download-pdf"
+    >
+      {busy
+        ? <Loader2 className="w-3 h-3 animate-spin" />
+        : <Download className="w-3 h-3" />}
+      {busy ? "Generating…" : "PDF"}
+    </button>
+  );
+}
+
 /* ── Message bubble ─────────────────────────────────────────── */
-function MessageBubble({ msg, isAdmin }: { msg: StreamMessage; isAdmin: boolean }) {
+function MessageBubble({ msg, isAdmin, query }: { msg: StreamMessage; isAdmin: boolean; query?: string }) {
   const [expandedRecs, setExpandedRecs] = useState<Record<number, boolean>>({});
 
   const toggleRec = (i: number) =>
@@ -458,20 +504,25 @@ function MessageBubble({ msg, isAdmin }: { msg: StreamMessage; isAdmin: boolean 
           </div>
         )}
 
-        {/* Token / cost footnote — shown after streaming completes */}
-        {!msg.streaming && msg.usage && (
-          <div
-            className="mt-1.5 flex items-center gap-1 text-[10px]"
-            style={{ color: N400 }}
-            data-testid="ra-token-footnote"
-          >
-            <span>{msg.usage.totalTokens.toLocaleString()} tokens</span>
-            {isAdmin && msg.usage.estimatedCostUsd != null && (
-              <>
-                <span style={{ color: N200 }}>·</span>
-                <span>~${msg.usage.estimatedCostUsd.toFixed(5)}</span>
-              </>
+        {/* Action row: token footnote + PDF download */}
+        {!msg.streaming && (msg.usage || msg.meta) && (
+          <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+            {msg.usage && (
+              <div
+                className="flex items-center gap-1 text-[10px]"
+                style={{ color: N400 }}
+                data-testid="ra-token-footnote"
+              >
+                <span>{msg.usage.totalTokens.toLocaleString()} tokens</span>
+                {isAdmin && msg.usage.estimatedCostUsd != null && (
+                  <>
+                    <span style={{ color: N200 }}>·</span>
+                    <span>~${msg.usage.estimatedCostUsd.toFixed(5)}</span>
+                  </>
+                )}
+              </div>
             )}
+            {msg.meta && <DownloadPdfButton msg={msg} query={query} />}
           </div>
         )}
       </div>
@@ -1175,7 +1226,12 @@ export default function ResearchAssistant({
 
           {/* Message thread */}
           {messages.map((msg, i) => (
-            <MessageBubble key={i} msg={msg} isAdmin={!!user?.isAdmin} />
+            <MessageBubble
+              key={i}
+              msg={msg}
+              isAdmin={!!user?.isAdmin}
+              query={i > 0 && messages[i - 1]?.role === "user" ? messages[i - 1].content : undefined}
+            />
           ))}
           <div ref={messagesEndRef} />
         </div>

@@ -1,0 +1,479 @@
+import { Document, Page, View, Text, StyleSheet, Svg, Rect } from '@react-pdf/renderer';
+import { BRAND } from '@/lib/pdf-brand';
+import type { AiPdfProps } from '@/lib/downloadAiPdf';
+
+export type { AiPdfProps };
+
+function extractNumericValue(text: string): number | null {
+  const pct = text.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (pct) return parseFloat(pct[1]);
+  const score = text.match(/(?:score|scored)[^0-9]*(\d+(?:\.\d+)?)/i);
+  if (score) {
+    const v = parseFloat(score[1]);
+    return v <= 100 ? v : null;
+  }
+  return null;
+}
+
+type ChartItem = { label: string; value: number };
+
+const styles = StyleSheet.create({
+  page: {
+    fontFamily: 'DM Sans',
+    fontSize: 10,
+    paddingTop: 54,
+    paddingBottom: 34,
+    paddingLeft: 40,
+    paddingRight: 40,
+    backgroundColor: BRAND.cream,
+  },
+  pageHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 42,
+    backgroundColor: BRAND.violet,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 40,
+    paddingRight: 40,
+  },
+  headerBrand: {
+    fontFamily: 'DM Serif Display',
+    fontSize: 15,
+    color: BRAND.white,
+    letterSpacing: 2,
+  },
+  headerTagline: {
+    fontSize: 7.5,
+    color: BRAND.white,
+    opacity: 0.65,
+    letterSpacing: 1,
+  },
+  footer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 40,
+    paddingRight: 40,
+    borderTopWidth: 1,
+    borderTopColor: BRAND.border,
+    borderTopStyle: 'solid',
+    backgroundColor: BRAND.white,
+  },
+  footerText: {
+    fontSize: 7,
+    color: BRAND.muted,
+    letterSpacing: 0.5,
+  },
+  footerPage: {
+    fontSize: 7,
+    color: BRAND.muted,
+  },
+  coverSection: {
+    marginBottom: 18,
+    paddingBottom: 14,
+    borderBottomWidth: 2,
+    borderBottomColor: BRAND.coral,
+    borderBottomStyle: 'solid',
+  },
+  overline: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.coral,
+    letterSpacing: 1.5,
+    marginBottom: 6,
+  },
+  queryText: {
+    fontFamily: 'DM Serif Display',
+    fontSize: 20,
+    color: BRAND.dark,
+    lineHeight: 1.3,
+    marginBottom: 10,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metaChip: {
+    fontSize: 7.5,
+    color: BRAND.muted,
+    backgroundColor: BRAND.border,
+    paddingLeft: 7,
+    paddingRight: 7,
+    paddingTop: 2,
+    paddingBottom: 2,
+    borderRadius: 10,
+    marginRight: 5,
+  },
+  summaryBox: {
+    backgroundColor: BRAND.dark,
+    borderRadius: 6,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingLeft: 14,
+    paddingRight: 14,
+    marginBottom: 16,
+  },
+  summaryLabel: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.amber,
+    letterSpacing: 1.5,
+    marginBottom: 5,
+  },
+  summaryText: {
+    fontSize: 9.5,
+    color: BRAND.white,
+    lineHeight: 1.6,
+    opacity: 0.9,
+  },
+  section: {
+    marginBottom: 14,
+  },
+  sectionLabel: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.muted,
+    letterSpacing: 1.5,
+    marginBottom: 8,
+  },
+  findingCard: {
+    backgroundColor: BRAND.white,
+    borderRadius: 5,
+    paddingTop: 9,
+    paddingBottom: 9,
+    paddingLeft: 10,
+    paddingRight: 10,
+    marginBottom: 5,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: BRAND.border,
+    borderStyle: 'solid',
+  },
+  findingNumCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: BRAND.coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginRight: 8,
+    marginTop: 1,
+  },
+  findingNumText: {
+    fontSize: 8,
+    fontWeight: 'bold',
+    color: BRAND.white,
+  },
+  findingBody: {
+    flex: 1,
+  },
+  findingText: {
+    fontSize: 9.5,
+    color: BRAND.bodyText,
+    lineHeight: 1.5,
+    marginBottom: 3,
+  },
+  findingSource: {
+    fontSize: 7.5,
+    color: BRAND.muted,
+  },
+  chartSection: {
+    marginBottom: 14,
+    backgroundColor: BRAND.white,
+    borderRadius: 5,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingLeft: 12,
+    paddingRight: 12,
+    borderWidth: 1,
+    borderColor: BRAND.border,
+    borderStyle: 'solid',
+  },
+  chartLabel: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.violet,
+    letterSpacing: 1.5,
+    marginBottom: 8,
+  },
+  chartRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  chartRowLabel: {
+    width: 108,
+    fontSize: 7.5,
+    color: BRAND.bodyText,
+    fontFamily: 'DM Sans',
+    flexShrink: 0,
+  },
+  chartRowValue: {
+    width: 32,
+    fontSize: 7.5,
+    color: BRAND.coral,
+    fontWeight: 'bold',
+    fontFamily: 'DM Sans',
+  },
+  recCard: {
+    backgroundColor: BRAND.lightVio,
+    borderRadius: 5,
+    paddingTop: 9,
+    paddingBottom: 9,
+    paddingLeft: 10,
+    paddingRight: 10,
+    marginBottom: 5,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: BRAND.vioLight,
+    borderStyle: 'solid',
+  },
+  recNumCircle: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: BRAND.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginRight: 8,
+    marginTop: 1,
+  },
+  recNumText: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.white,
+  },
+  recText: {
+    flex: 1,
+    fontSize: 9.5,
+    color: BRAND.dark,
+    lineHeight: 1.5,
+  },
+  citCard: {
+    backgroundColor: BRAND.white,
+    borderRadius: 5,
+    paddingTop: 8,
+    paddingBottom: 8,
+    paddingLeft: 10,
+    paddingRight: 10,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: BRAND.border,
+    borderStyle: 'solid',
+  },
+  citTitle: {
+    fontSize: 9,
+    fontWeight: 'bold',
+    color: BRAND.dark,
+    marginBottom: 2,
+  },
+  citExcerpt: {
+    fontSize: 8,
+    color: BRAND.muted,
+    lineHeight: 1.4,
+  },
+  citSeries: {
+    fontSize: 7,
+    color: BRAND.cyan,
+    fontWeight: 'bold',
+    marginTop: 2,
+  },
+});
+
+const CHART_BAR_W = 254;
+const CHART_BAR_H = 12;
+
+function FindingsBarChart({ items }: { items: ChartItem[] }) {
+  const maxVal = Math.max(...items.map(i => i.value), 1);
+  return (
+    <View>
+      {items.map((item, i) => {
+        const filledW = Math.max(3, (item.value / maxVal) * CHART_BAR_W);
+        const label = item.label.length > 22 ? item.label.slice(0, 22) + '\u2026' : item.label;
+        return (
+          <View key={i} style={styles.chartRow}>
+            <Text style={styles.chartRowLabel}>{label}</Text>
+            <Svg width={CHART_BAR_W + 4} height={CHART_BAR_H + 4} style={{ flexShrink: 0, marginRight: 4 }}>
+              <Rect
+                x={0}
+                y={2}
+                width={CHART_BAR_W}
+                height={CHART_BAR_H}
+                fill={BRAND.lightVio}
+                rx={3}
+                ry={3}
+              />
+              <Rect
+                x={0}
+                y={2}
+                width={filledW}
+                height={CHART_BAR_H}
+                fill={BRAND.violet}
+                rx={3}
+                ry={3}
+              />
+            </Svg>
+            <Text style={styles.chartRowValue}>{item.value}%</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function recActionText(r: string | { action: string; cta?: string }): string {
+  return typeof r === 'string' ? r : r.action;
+}
+
+export function AiResponsePDF({
+  query,
+  summary,
+  findings,
+  recommendations,
+  citations,
+  reportsAnalysed = 0,
+  companyName,
+  generatedDate,
+}: AiPdfProps) {
+  const date =
+    generatedDate ??
+    new Date().toLocaleDateString('en-ZA', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const chartItems: ChartItem[] = findings
+    .map(f => {
+      const value = extractNumericValue(f.text);
+      if (value === null || value <= 0 || value > 100) return null;
+      const label =
+        f.sourceTitle && f.sourceTitle.length < 38
+          ? f.sourceTitle
+          : f.text.slice(0, 30) + (f.text.length > 30 ? '\u2026' : '');
+      return { label, value } as ChartItem;
+    })
+    .filter((item): item is ChartItem => item !== null)
+    .slice(0, 7);
+
+  const footerLabel = [
+    'INNOVATR',
+    'CONFIDENTIAL',
+    ...(companyName ? [companyName.toUpperCase()] : []),
+    date,
+  ].join(' \u00B7 ');
+
+  return (
+    <Document>
+      <Page size="A4" style={styles.page}>
+        {/* ── Fixed header ────────────────────────────────── */}
+        <View style={styles.pageHeader} fixed>
+          <Text style={styles.headerBrand}>INNOVATR</Text>
+          <Text style={styles.headerTagline}>AI RESEARCH REPORT</Text>
+        </View>
+
+        {/* ── Fixed footer ────────────────────────────────── */}
+        <View style={styles.footer} fixed>
+          <Text style={styles.footerText}>{footerLabel}</Text>
+          <Text
+            style={styles.footerPage}
+            render={({ pageNumber, totalPages }: { pageNumber: number; totalPages: number }) =>
+              `${pageNumber} / ${totalPages}`
+            }
+          />
+        </View>
+
+        {/* ── Cover section ───────────────────────────────── */}
+        <View style={styles.coverSection}>
+          <Text style={styles.overline}>RESEARCH INSIGHT</Text>
+          <Text style={styles.queryText}>{query}</Text>
+          <View style={styles.metaRow}>
+            {reportsAnalysed > 0 && (
+              <Text style={styles.metaChip}>{reportsAnalysed} source{reportsAnalysed !== 1 ? 's' : ''} analysed</Text>
+            )}
+            <Text style={styles.metaChip}>{date}</Text>
+            {companyName && <Text style={styles.metaChip}>{companyName}</Text>}
+          </View>
+        </View>
+
+        {/* ── Summary ─────────────────────────────────────── */}
+        {summary.length > 0 && (
+          <View style={styles.summaryBox}>
+            <Text style={styles.summaryLabel}>SUMMARY</Text>
+            <Text style={styles.summaryText}>{summary}</Text>
+          </View>
+        )}
+
+        {/* ── Key Findings ────────────────────────────────── */}
+        {findings.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>KEY FINDINGS</Text>
+            {findings.slice(0, 5).map((f, i) => (
+              <View key={i} style={styles.findingCard}>
+                <View style={styles.findingNumCircle}>
+                  <Text style={styles.findingNumText}>{i + 1}</Text>
+                </View>
+                <View style={styles.findingBody}>
+                  <Text style={styles.findingText}>{f.text}</Text>
+                  {f.sourceTitle && (
+                    <Text style={styles.findingSource}>
+                      {f.sourceTitle}{f.series ? ` \u00B7 ${f.series}` : ''}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* ── Bar chart (numeric findings only) ───────────── */}
+        {chartItems.length >= 2 && (
+          <View style={styles.chartSection}>
+            <Text style={styles.chartLabel}>NUMERIC FINDINGS</Text>
+            <FindingsBarChart items={chartItems} />
+          </View>
+        )}
+
+        {/* ── Recommended Next Steps ──────────────────────── */}
+        {recommendations.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>RECOMMENDED NEXT STEPS</Text>
+            {recommendations.slice(0, 5).map((r, i) => (
+              <View key={i} style={styles.recCard}>
+                <View style={styles.recNumCircle}>
+                  <Text style={styles.recNumText}>{i + 1}</Text>
+                </View>
+                <Text style={styles.recText}>{recActionText(r)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* ── Source Reports ──────────────────────────────── */}
+        {citations.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>SOURCE REPORTS</Text>
+            {citations.slice(0, 6).map((c, i) => (
+              <View key={i} style={styles.citCard}>
+                <Text style={styles.citTitle}>{c.title}</Text>
+                {c.excerpt && (
+                  <Text style={styles.citExcerpt}>
+                    {c.excerpt.slice(0, 130)}{c.excerpt.length > 130 ? '\u2026' : ''}
+                  </Text>
+                )}
+                {c.series && <Text style={styles.citSeries}>{c.series}</Text>}
+              </View>
+            ))}
+          </View>
+        )}
+      </Page>
+    </Document>
+  );
+}
