@@ -5,6 +5,7 @@ import {
   Send, Info, X, BookOpen, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2, Lock,
+  Download, Loader2,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -335,6 +336,64 @@ export interface AskThread {
   createdAt: string;
   updatedAt: string;
   userName?: string | null;
+}
+
+// ── PDF download button (per completed AI message) ────────────────────────────
+function AskPdfDownloadButton({ msg, query }: { msg: ChatMessage; query: string }) {
+  const [busy, setBusy] = useState(false);
+  const meta = msg.meta;
+  if (!meta) return null;
+
+  const handleClick = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { downloadAiPdf } = await import("@/lib/downloadAiPdf");
+      await downloadAiPdf({
+        query,
+        summary: msg.content,
+        findings: (meta.findings ?? []).map(f =>
+          typeof f === "string"
+            ? { text: f }
+            : { text: f.text, sourceTitle: f.sourceTitle, series: f.series }
+        ),
+        recommendations: (meta.recommendations ?? []).map(r =>
+          typeof r === "string" ? r : { action: r.action }
+        ),
+        citations: (meta.citations ?? []).map(c => ({
+          title: (c as any).label ?? (c as any).title ?? "Source",
+          series: (c as any).type ?? (c as any).series,
+          excerpt: (c as any).excerpt,
+          url:   (c as any).url,
+        })),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={busy}
+      title="Download as PDF"
+      data-testid="ask-pdf-download"
+      className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full transition-opacity"
+      style={{
+        background: "#3A2FBF14",
+        color: "#3A2FBF",
+        border: "1px solid #3A2FBF25",
+        opacity: busy ? 0.6 : 1,
+        cursor: busy ? "not-allowed" : "pointer",
+      }}
+    >
+      {busy
+        ? <Loader2 className="w-2.5 h-2.5 animate-spin" />
+        : <Download className="w-2.5 h-2.5" />}
+      {busy ? "Generating…" : "Download PDF"}
+    </button>
+  );
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -1764,7 +1823,6 @@ export function AskInnovatrBar({
                           onClick={() => {
                             const lastUserMsg = [...messages].reverse().find(m => m.role === "user");
                             if (!lastUserMsg || isPending) return;
-                            // Remove the failed exchange (last user msg + this AI error), then retry
                             setMessages(prev => prev.slice(0, -2));
                             void handleSend(lastUserMsg.content);
                           }}
@@ -1775,7 +1833,19 @@ export function AskInnovatrBar({
                           Try again
                         </button>
                       </div>
-                    ) : renderAiContent(msg)}
+                    ) : (
+                      <>
+                        {renderAiContent(msg)}
+                        {!msg.streaming && msg.meta && (
+                          <div className="mt-2 flex justify-end">
+                            <AskPdfDownloadButton
+                              msg={msg}
+                              query={i > 0 && messages[i - 1]?.role === "user" ? messages[i - 1].content : "Research Query"}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>

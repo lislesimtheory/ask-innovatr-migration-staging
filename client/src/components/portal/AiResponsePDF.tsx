@@ -113,35 +113,47 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginRight: 5,
   },
+  // Summary — light violet tint
   summaryBox: {
-    backgroundColor: BRAND.dark,
+    backgroundColor: BRAND.lightVio,
     borderRadius: 6,
     paddingTop: 12,
     paddingBottom: 12,
     paddingLeft: 14,
     paddingRight: 14,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: BRAND.vioLight,
+    borderStyle: 'solid',
   },
   summaryLabel: {
     fontSize: 7.5,
     fontWeight: 'bold',
-    color: BRAND.amber,
+    color: BRAND.violet,
     letterSpacing: 1.5,
     marginBottom: 5,
   },
   summaryText: {
     fontSize: 9.5,
-    color: BRAND.white,
+    color: BRAND.dark,
     lineHeight: 1.6,
-    opacity: 0.9,
   },
   section: {
     marginBottom: 14,
   },
+  // Generic section label (muted)
   sectionLabel: {
     fontSize: 7.5,
     fontWeight: 'bold',
     color: BRAND.muted,
+    letterSpacing: 1.5,
+    marginBottom: 8,
+  },
+  // Key Findings overline — coral
+  findingsSectionLabel: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: BRAND.coral,
     letterSpacing: 1.5,
     marginBottom: 8,
   },
@@ -158,11 +170,12 @@ const styles = StyleSheet.create({
     borderColor: BRAND.border,
     borderStyle: 'solid',
   },
+  // Violet numbering circles for findings
   findingNumCircle: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: BRAND.coral,
+    backgroundColor: BRAND.violet,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -225,18 +238,31 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontFamily: 'DM Sans',
   },
+  // Next Steps — cyan left accent strip
   recCard: {
-    backgroundColor: BRAND.lightVio,
+    backgroundColor: BRAND.white,
     borderRadius: 5,
+    marginBottom: 5,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: BRAND.border,
+    borderStyle: 'solid',
+  },
+  recAccent: {
+    width: 4,
+    backgroundColor: BRAND.cyan,
+    flexShrink: 0,
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
+  },
+  recContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingTop: 9,
     paddingBottom: 9,
     paddingLeft: 10,
     paddingRight: 10,
-    marginBottom: 5,
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: BRAND.vioLight,
-    borderStyle: 'solid',
   },
   recNumCircle: {
     width: 16,
@@ -403,7 +429,7 @@ export function AiResponsePDF({
           </View>
         </View>
 
-        {/* ── Summary ─────────────────────────────────────── */}
+        {/* ── Summary — light violet tint ──────────────────── */}
         {summary.length > 0 && (
           <View style={styles.summaryBox}>
             <Text style={styles.summaryLabel}>SUMMARY</Text>
@@ -411,10 +437,10 @@ export function AiResponsePDF({
           </View>
         )}
 
-        {/* ── Key Findings ────────────────────────────────── */}
+        {/* ── Key Findings — coral overline, violet numbering ─ */}
         {findings.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>KEY FINDINGS</Text>
+            <Text style={styles.findingsSectionLabel}>KEY FINDINGS</Text>
             {findings.slice(0, 5).map((f, i) => (
               <View key={i} style={styles.findingCard}>
                 <View style={styles.findingNumCircle}>
@@ -441,16 +467,19 @@ export function AiResponsePDF({
           </View>
         )}
 
-        {/* ── Recommended Next Steps ──────────────────────── */}
+        {/* ── Recommended Next Steps — cyan left accent ────── */}
         {recommendations.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>RECOMMENDED NEXT STEPS</Text>
             {recommendations.slice(0, 5).map((r, i) => (
               <View key={i} style={styles.recCard}>
-                <View style={styles.recNumCircle}>
-                  <Text style={styles.recNumText}>{i + 1}</Text>
+                <View style={styles.recAccent} />
+                <View style={styles.recContent}>
+                  <View style={styles.recNumCircle}>
+                    <Text style={styles.recNumText}>{i + 1}</Text>
+                  </View>
+                  <Text style={styles.recText}>{recActionText(r)}</Text>
                 </View>
-                <Text style={styles.recText}>{recActionText(r)}</Text>
               </View>
             ))}
           </View>
