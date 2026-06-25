@@ -1,8 +1,65 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
+import { Download } from "lucide-react";
 import PublicNavbar from "@/components/PublicNavbar";
 import { InnovatrFooter } from "@/components/InnovatrFooter";
 import { useSEO } from "@/hooks/use-seo";
+
+const PRINT_STYLES = `
+@media print {
+  /* hide chrome */
+  .ai-policy-navbar,
+  .ai-policy-footer,
+  .ai-policy-download-btn { display: none !important; }
+
+  /* hero: swap dark bg for white, restyle text */
+  .ai-policy-hero {
+    background: #fff !important;
+    padding-top: 32px !important;
+    padding-bottom: 24px !important;
+    border-bottom: 2px solid #0D0B1F;
+  }
+  .ai-policy-hero h1 { color: #0D0B1F !important; font-size: 26pt !important; }
+  .ai-policy-hero p  { color: #374151 !important; }
+  .ai-policy-hero-badge { color: #E8503A !important; }
+  .ai-policy-hero-meta p { color: #374151 !important; }
+  .ai-policy-hero-meta .ai-policy-meta-label { color: #6b7280 !important; }
+  .ai-policy-hero-icon { display: none !important; }
+
+  /* ToC: keep readable, but skip the coloured background */
+  .ai-policy-toc {
+    background: #f9f9f9 !important;
+    border: 1px solid #ccc !important;
+    page-break-inside: avoid;
+  }
+
+  /* section page breaks */
+  .ai-policy-section { page-break-before: always; }
+  .ai-policy-section:first-of-type { page-break-before: avoid; }
+
+  /* avoid splitting list items and callout boxes */
+  li, .ai-policy-callout { page-break-inside: avoid; }
+
+  /* strip tinted callout backgrounds to save ink */
+  .ai-policy-callout {
+    background: #f9f9f9 !important;
+    border: 1px solid #ccc !important;
+  }
+
+  /* footer note */
+  .ai-policy-footer-note {
+    background: #f9f9f9 !important;
+    border: 1px solid #ccc !important;
+    page-break-inside: avoid;
+  }
+
+  /* reset link colours */
+  a { color: #0D0B1F !important; text-decoration: underline !important; }
+
+  /* ensure full-width rendering */
+  body, html { width: 100%; margin: 0; }
+}
+`;
 
 const BRAND = {
   violet: "#3A2FBF",
@@ -146,7 +203,7 @@ const sections = [
             personal data.
           </Li>
         </ul>
-        <p style={{ marginTop: 16, padding: "12px 16px", background: "#fef9ec", borderRadius: 8, border: "1px solid #fde68a" }}>
+        <p className="ai-policy-callout" style={{ marginTop: 16, padding: "12px 16px", background: "#fef9ec", borderRadius: 8, border: "1px solid #fde68a" }}>
           <strong>What is never transmitted:</strong> passwords, payment card details, session
           tokens, banking information, or any data belonging to a different Client organisation on
           the platform.
@@ -348,7 +405,7 @@ const sections = [
             organisations.
           </CheckLi>
         </ul>
-        <p style={{ marginTop: 16, padding: "12px 16px", background: "#f0fdf4", borderRadius: 8, border: "1px solid #bbf7d0" }}>
+        <p className="ai-policy-callout" style={{ marginTop: 16, padding: "12px 16px", background: "#f0fdf4", borderRadius: 8, border: "1px solid #bbf7d0" }}>
           <strong>Other Client organisations cannot access your data — ever.</strong> There is no
           configuration or permission level that would allow a different Client on the platform to
           view your conversation threads, uploaded documents, study data, or injected AI context.
@@ -462,7 +519,7 @@ const sections = [
 
 export default function AiDataProtection() {
   useSEO({
-    title: "AI & Data Protection Policy | Innovatr",
+    title: "Innovatr — AI & Data Protection Policy",
     description:
       "Innovatr's data protection and privacy policy for the Ask Innovatr AI research assistant. Covers data isolation, storage, third-party providers, and Client rights.",
   });
@@ -473,13 +530,17 @@ export default function AiDataProtection() {
 
   return (
     <div style={{ background: "#fff", minHeight: "100vh" }}>
-      <PublicNavbar />
+      {/* inject print stylesheet */}
+      <style>{PRINT_STYLES}</style>
+
+      <div className="ai-policy-navbar"><PublicNavbar /></div>
 
       {/* Hero */}
-      <div style={{ background: BRAND.dark, paddingTop: 100, paddingBottom: 64 }}>
+      <div className="ai-policy-hero" style={{ background: BRAND.dark, paddingTop: 100, paddingBottom: 64 }}>
         <div style={{ maxWidth: 800, margin: "0 auto", padding: "0 24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
             <div
+              className="ai-policy-hero-icon"
               style={{
                 width: 40,
                 height: 40,
@@ -493,7 +554,7 @@ export default function AiDataProtection() {
             >
               🛡️
             </div>
-            <span style={{ color: BRAND.coral, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+            <span className="ai-policy-hero-badge" style={{ color: BRAND.coral, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>
               Innovatr Members Portal
             </span>
           </div>
@@ -504,19 +565,54 @@ export default function AiDataProtection() {
             How Innovatr collects, processes, stores, and protects data in the Ask Innovatr AI
             Research Assistant and Data Manager knowledge base.
           </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 28 }}>
-            {[
-              ["Effective date", EFFECTIVE_DATE],
-              ["Next review", REVIEW_DATE],
-              ["Applies to", "All member portal users"],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 2 }}>
-                  {label}
-                </p>
-                <p style={{ color: "#fff", fontSize: 14, fontWeight: 500 }}>{value}</p>
-              </div>
-            ))}
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 24, marginTop: 28 }}>
+            <div className="ai-policy-hero-meta" style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
+              {[
+                ["Effective date", EFFECTIVE_DATE],
+                ["Next review", REVIEW_DATE],
+                ["Applies to", "All member portal users"],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <p className="ai-policy-meta-label" style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 2 }}>
+                    {label}
+                  </p>
+                  <p style={{ color: "#fff", fontSize: 14, fontWeight: 500 }}>{value}</p>
+                </div>
+              ))}
+            </div>
+            <button
+              className="ai-policy-download-btn"
+              onClick={() => window.print()}
+              data-testid="button-download-pdf"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                padding: "8px 16px",
+                borderRadius: 7,
+                border: "1.5px solid rgba(255,255,255,0.35)",
+                background: "rgba(255,255,255,0.08)",
+                color: "#fff",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+                letterSpacing: "0.01em",
+                backdropFilter: "blur(4px)",
+                transition: "background 0.15s, border-color 0.15s",
+                flexShrink: 0,
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.15)";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.6)";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.08)";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.35)";
+              }}
+            >
+              <Download size={14} />
+              Download PDF
+            </button>
           </div>
         </div>
       </div>
@@ -526,6 +622,7 @@ export default function AiDataProtection() {
 
         {/* ToC */}
         <div
+          className="ai-policy-toc"
           style={{
             background: BRAND.offWhite,
             borderRadius: 12,
@@ -557,6 +654,7 @@ export default function AiDataProtection() {
           <div
             key={s.num}
             id={`section-${s.num}`}
+            className="ai-policy-section"
             style={{
               paddingTop: i > 0 ? 56 : 0,
               borderTop: i > 0 ? "1px solid #f3f4f6" : "none",
@@ -592,6 +690,7 @@ export default function AiDataProtection() {
 
         {/* Footer note */}
         <div
+          className="ai-policy-footer-note"
           style={{
             marginTop: 64,
             padding: "24px 28px",
@@ -625,7 +724,7 @@ export default function AiDataProtection() {
         </div>
       </div>
 
-      <InnovatrFooter />
+      <div className="ai-policy-footer"><InnovatrFooter /></div>
     </div>
   );
 }
