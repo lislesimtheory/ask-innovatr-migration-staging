@@ -37,6 +37,8 @@ const pageCountCache = new Map<string, { pageCount: number | null; cachedAt: num
 // but doesn't cost a token on every page visit.
 const PHASE_INSIGHTS_TTL_MS = 30 * 60 * 1000;
 const phaseInsightsCache = new Map<string, { data: object; expiresAt: number }>();
+const actInsightsCache = new Map<string, { data: object; expiresAt: number }>();
+const ACT_INSIGHTS_TTL_MS = 30 * 60 * 1000;
 
 // Multer for handling multipart/form-data (PayFast webhooks and file uploads)
 const upload = multer();
@@ -4230,6 +4232,108 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(portalFeed);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // ── Act phase: AI-generated gaps + next steps ──────────────────────────────
+  // Returns { gaps[], nextSteps[], generatedAt } built by OpenAI from the
+  // company's studies, client reports, and profile. Cached 30 min; bust with ?bust=1.
+  app.get("/api/member/act/ai-insights", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const sessionUser = req.user!;
+      const companyId = sessionUser.companyId ?? null;
+      const cacheKey = `act-insights:${companyId ?? "anon"}`;
+      const bust = req.query.bust === "1";
+      const cached = actInsightsCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now() && !bust) {
+        return res.json(cached.data);
+      }
+
+      const fallback = {
+        gaps: [
+          { id: "g1", title: "No consumer data on file", desc: "Upload a completed study or brief to unlock personalised gap analysis.", priority: "HIGH", severity: "high", category: "Evidence Base" },
+          { id: "g2", title: "Market coverage is unmapped", desc: "Without research evidence, competitive white-space and unmet needs cannot be identified.", priority: "MEDIUM", severity: "medium", category: "Market Position" },
+        ],
+        nextSteps: [
+          { id: "s1", num: 1, title: "Upload your first research report", desc: "Add any existing study, report, or brief PDF via the Data Manager to unlock AI-powered analysis.", rationale: "Evidence required to generate tailored recommendations." },
+          { id: "s2", num: 2, title: "Launch a Test24 Brief", desc: "Commission fresh consumer feedback in under 24 hours to start building a proprietary insight base.", rationale: "Fastest path to actionable data." },
+        ],
+        generatedAt: new Date().toISOString(),
+      };
+
+      if (!process.env.OPENAI_API_KEY) {
+        actInsightsCache.set(cacheKey, { data: fallback, expiresAt: Date.now() + ACT_INSIGHTS_TTL_MS });
+        return res.json(fallback);
+      }
+
+      const company = companyId ? await storage.getCompany(companyId) : null;
+      const [clientReportsRaw, studiesRaw] = await Promise.all([
+        companyId ? storage.getClientReportsByCompanyId(companyId) : Promise.resolve([]),
+        companyId ? storage.getStudiesByCompanyId(companyId) : Promise.resolve([]),
+      ]);
+
+      const studySummary = studiesRaw.length === 0
+        ? "No studies in portfolio yet."
+        : studiesRaw.slice(0, 8).map(s =>
+            `• ${s.title} | Status: ${s.status} | Type: ${s.studyType ?? "unknown"}${s.description ? ` | ${String(s.description).slice(0, 120)}` : ""}`
+          ).join("\n");
+
+      const reportSummary = clientReportsRaw.length === 0
+        ? "No client reports uploaded yet."
+        : clientReportsRaw.slice(0, 5).map(cr => {
+            const parts = [`• "${cr.title}"`];
+            if ((cr as any).aiSummary) parts.push(`  Summary: ${String((cr as any).aiSummary).slice(0, 200)}`);
+            if (cr.topIdeaLabel) parts.push(`  Top concept: "${cr.topIdeaLabel}" (score: ${cr.topIdeaIdeaScore ?? "N/A"})`);
+            return parts.join("\n");
+          }).join("\n\n");
+
+      const systemPrompt = `You are a senior market research strategist at Innovatr. Analyse the company context below and generate a JSON object with two keys:
+1. "gaps" — an array of 3–5 strategic gaps identified from the evidence. Each gap: { "id": "g1", "title": string (max 8 words), "desc": string (max 40 words, actionable), "priority": "HIGH"|"MEDIUM"|"LOW", "severity": "high"|"medium"|"opportunity", "category": string (e.g. "Consumer Understanding", "Market Position", "Product Portfolio", "Competitive Landscape") }
+2. "nextSteps" — an array of 3–5 prioritised next steps. Each: { "id": "s1", "num": number, "title": string (max 8 words), "desc": string (max 40 words, specific), "rationale": string (max 20 words, why this order) }
+
+Rules:
+- Base everything on the actual data provided — do not invent study names or scores
+- If data is thin, focus on what to do FIRST to build evidence
+- Be specific and commercial — avoid generic advice
+- Output valid JSON only, no markdown or explanation`;
+
+      const userContent = `Company: ${company?.name ?? "Unknown"}
+Industry: ${company?.industry ?? "Not specified"}
+Membership tier: ${sessionUser.membershipTier ?? "FREE"}
+
+STUDIES IN PORTFOLIO:
+${studySummary}
+
+UPLOADED CLIENT REPORTS:
+${reportSummary}`;
+
+      const { default: OpenAI } = await import("openai");
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userContent },
+        ],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 1200,
+        temperature: 0.4,
+      });
+
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try { parsed = JSON.parse(raw); } catch { parsed = {}; }
+
+      const result = {
+        gaps: Array.isArray(parsed.gaps) ? parsed.gaps : fallback.gaps,
+        nextSteps: Array.isArray(parsed.nextSteps) ? parsed.nextSteps : fallback.nextSteps,
+        generatedAt: new Date().toISOString(),
+      };
+      actInsightsCache.set(cacheKey, { data: result, expiresAt: Date.now() + ACT_INSIGHTS_TTL_MS });
+      return res.json(result);
+    } catch (err: any) {
+      console.error("act/ai-insights error:", err);
+      res.status(500).json({ error: err.message });
     }
   });
 
