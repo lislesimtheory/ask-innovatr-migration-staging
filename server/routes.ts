@@ -7517,7 +7517,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const rawId = req.params.companyId;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
-              aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey } = req.body;
+              aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey,
+              creditMode, monthlyQueryBudget } = req.body;
 
       // Auto-clear stored key when provider is changing and no new key is supplied —
       // a key for provider A will 401 if used against provider B's endpoint
@@ -7544,6 +7545,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...resolvedApiKeyPatch,
         ...(aiBaseUrl !== undefined ? { aiBaseUrl: aiBaseUrl || null } : {}),
         ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
+        ...(creditMode !== undefined ? { creditMode: creditMode || "queries" } : {}),
+        ...(monthlyQueryBudget !== undefined ? { monthlyQueryBudget: Number(monthlyQueryBudget) } : {}),
       });
       const { aiApiKey: _stripped, ...safeUpdated } = updated;
       res.json({ ...safeUpdated, hasApiKey: !!(updated as any).aiApiKey });
@@ -7734,12 +7737,44 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       if (raSet && !raSet.isEnabled) {
         return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
       }
+
+      // Auto-create company row with membership-tier defaults on first use
+      const TIER_QUERY_DEFAULTS: Record<string, number> = {
+        FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
+      };
+      if (!raSet && activeCompanyId) {
+        const tier = (sessionUser as any).membershipTier ?? "FREE";
+        const globalRow = await storage.getRaSettings(null);
+        const nextReset = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+        raSet = await storage.upsertRaSettings(activeCompanyId, {
+          isEnabled: globalRow?.isEnabled ?? true,
+          monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
+          creditMode: (globalRow as any)?.creditMode ?? "queries",
+          monthlyQueryBudget: TIER_QUERY_DEFAULTS[tier] ?? 25,
+          queriesUsed: 0,
+          tokensUsed: 0,
+          budgetResetAt: nextReset,
+        });
+      }
+
       if (activeCompanyId && raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
         // Period has expired — reset now so the budget check below uses fresh counts
         const resetSettings = await storage.incrementRaTokens(activeCompanyId, 0).catch(() => null);
         if (resetSettings) raSet = resetSettings;
       }
-      if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
+
+      // Credit-mode gate
+      const raCreditMode = (raSet as any)?.creditMode ?? "queries";
+      if (raCreditMode === "queries" && raSet) {
+        const queriesUsed = (raSet as any).queriesUsed ?? 0;
+        const monthlyQueryBudget = (raSet as any).monthlyQueryBudget ?? 25;
+        if (queriesUsed >= monthlyQueryBudget) {
+          return res.status(429).json({
+            error: `Monthly AI query limit reached (${queriesUsed} of ${monthlyQueryBudget} used). Please contact your account manager to upgrade.`,
+            code: "RA_QUERY_LIMIT_REACHED",
+          });
+        }
+      } else if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
         return res.status(429).json({ error: "Monthly token budget reached. Please contact your account manager.", code: "RA_LIMIT_REACHED" });
       }
 
@@ -8085,6 +8120,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           }
         } catch (e) {
           console.error("RA token increment failed:", e);
+        }
+        // Increment query counter when credit mode is "queries"
+        if (raCreditMode === "queries") {
+          storage.incrementRaQueries(activeCompanyId).catch(e => console.error("RA query increment failed:", e));
         }
       }
 

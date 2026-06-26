@@ -2638,10 +2638,10 @@ export class DatabaseStorage implements IStorage {
     // otherwise multiple companies share / contaminate the global token counter.
     const [companyRow] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
     let settings = companyRow as RaSettings | undefined;
-    // Auto-reset if budget period has passed
+    // Auto-reset if budget period has passed (reset both token and query counters)
     if (settings?.budgetResetAt && settings.budgetResetAt < now) {
       const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      settings = await this.upsertRaSettings(companyId, { tokensUsed: 0, budgetResetAt: nextReset });
+      settings = await this.upsertRaSettings(companyId, { tokensUsed: 0, queriesUsed: 0, budgetResetAt: nextReset });
     }
     if (!settings) {
       // Create a company-specific row on first use; inherit defaults from the global row if present
@@ -2650,13 +2650,26 @@ export class DatabaseStorage implements IStorage {
       return this.upsertRaSettings(companyId, {
         isEnabled: globalRow?.isEnabled ?? true,
         monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
+        creditMode: (globalRow as any)?.creditMode ?? "queries",
+        monthlyQueryBudget: (globalRow as any)?.monthlyQueryBudget ?? 100,
         tokensUsed: tokens,
+        queriesUsed: 0,
         budgetResetAt: nextReset,
       });
     }
     const [updated] = await db.update(raSettings)
       .set({ tokensUsed: sql`${raSettings.tokensUsed} + ${tokens}`, updatedAt: new Date() })
       .where(eq(raSettings.id, settings.id))
+      .returning();
+    return updated ?? null;
+  }
+
+  async incrementRaQueries(companyId: string): Promise<RaSettings | null> {
+    const [companyRow] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
+    if (!companyRow) return null;
+    const [updated] = await db.update(raSettings)
+      .set({ queriesUsed: sql`${raSettings.queriesUsed} + 1`, updatedAt: new Date() })
+      .where(eq(raSettings.id, companyRow.id))
       .returning();
     return updated ?? null;
   }

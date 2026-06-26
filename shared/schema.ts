@@ -1136,6 +1136,9 @@ export const raSettings = pgTable("ra_settings", {
   aiApiKey: text("ai_api_key"),                   // per-company key; null = use server env var
   aiBaseUrl: text("ai_base_url"),                 // for Ollama: "http://host:11434"
   maxTokens: integer("max_tokens").notNull().default(7500), // per-response token cap (standard + deep research)
+  creditMode: varchar("credit_mode", { length: 20 }).notNull().default("queries"), // "queries" | "tokens" | "usd"
+  monthlyQueryBudget: integer("monthly_query_budget").notNull().default(100),      // queries/month limit
+  queriesUsed: integer("queries_used").notNull().default(0),                       // queries used this period
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

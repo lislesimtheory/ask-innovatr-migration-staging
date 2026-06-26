@@ -29,6 +29,16 @@ const SUC_LT  = "#D1FAE5";
 const AMBER_DK = "#B8911A";
 const AMBER_LT = "#FEF6D6";
 
+const CREDIT_MODES = [
+  { value: "queries", label: "Queries (count per month)" },
+  { value: "tokens",  label: "Tokens (OpenAI token budget)" },
+] as const;
+type CreditMode = typeof CREDIT_MODES[number]["value"];
+
+const TIER_QUERY_DEFAULTS: Record<string, number> = {
+  FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
+};
+
 interface RaSettings {
   id?: string;
   companyId?: string | null;
@@ -43,6 +53,9 @@ interface RaSettings {
   hasApiKey?: boolean;
   aiBaseUrl?: string | null;
   maxTokens?: number | null;
+  creditMode?: CreditMode | null;
+  monthlyQueryBudget?: number | null;
+  queriesUsed?: number | null;
   updatedAt?: string;
 }
 
@@ -637,6 +650,12 @@ function EditDrawer({
   const [newApiKey, setNewApiKey] = useState<string>("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [aiBaseUrl, setAiBaseUrl] = useState<string | null>(null);
+  const [creditModeVal, setCreditModeVal] = useState<CreditMode | "">("");
+  const [queryBudgetVal, setQueryBudgetVal] = useState<string>("");
+
+  const effectiveCreditMode = (creditModeVal !== "" ? creditModeVal : (settings?.creditMode ?? "queries")) as CreditMode;
+  const effectiveQueryBudget = queryBudgetVal !== "" ? queryBudgetVal : String(settings?.monthlyQueryBudget ?? 100);
+
   // Industry — stored on the company record, not ra_settings
   const [industryVal, setIndustryVal] = useState<string | null>(null);
   const [detectingIndustry, setDetectingIndustry] = useState(false);
@@ -675,6 +694,8 @@ function EditDrawer({
         // Only include aiApiKey when the admin has typed a new one — never send the old value back
         ...(newApiKey.trim() ? { aiApiKey: newApiKey.trim() } : {}),
         aiBaseUrl: effectiveBaseUrl || null,
+        creditMode: effectiveCreditMode,
+        monthlyQueryBudget: parseInt(effectiveQueryBudget, 10) || 100,
       });
     },
     onSuccess: () => {
@@ -832,6 +853,69 @@ function EditDrawer({
               <div className="text-xs mt-1" style={{ color: N400 }}>
                 Current usage: {(settings?.tokensUsed ?? 0).toLocaleString()} tokens
               </div>
+            </div>
+
+            {/* ── Credit mode + query budget ── */}
+            <div className="rounded-xl p-4 space-y-3" style={{ background: "#F9F8FF", border: `1px solid ${VIO}22` }}>
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>Credit Mode</span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                  Billing mode
+                </label>
+                <select
+                  value={effectiveCreditMode}
+                  onChange={e => setCreditModeVal(e.target.value as CreditMode)}
+                  className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                  style={{ border: `1.5px solid ${N200}`, color: VDK, background: "#fff" }}
+                  data-testid="ra-input-credit-mode"
+                >
+                  {CREDIT_MODES.map(m => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+                <div className="text-xs mt-1" style={{ color: N400 }}>
+                  "Queries" counts each AI message; "Tokens" counts OpenAI tokens consumed.
+                </div>
+              </div>
+
+              {effectiveCreditMode === "queries" && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                    Monthly query limit
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effectiveQueryBudget}
+                      onChange={e => setQueryBudgetVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1}
+                      step={25}
+                      data-testid="ra-input-query-budget"
+                    />
+                    <span className="text-xs" style={{ color: N500 }}>queries / month</span>
+                  </div>
+                  <div className="text-xs mt-1" style={{ color: N400 }}>
+                    Current: {(settings?.queriesUsed ?? 0)} used of {settings?.monthlyQueryBudget ?? "–"} this period.
+                  </div>
+                  {companyId === "_global" && (
+                    <div className="mt-2 pt-2 space-y-1" style={{ borderTop: `1px solid ${N200}` }}>
+                      <div className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: N500 }}>Tier defaults (applied on first use)</div>
+                      {Object.entries(TIER_QUERY_DEFAULTS).filter(([k]) => k !== "ADMIN").map(([tier, n]) => (
+                        <div key={tier} className="flex items-center justify-between text-xs">
+                          <span style={{ color: N500 }}>{tier}</span>
+                          <span className="font-semibold" style={{ color: VDK }}>{n} queries/mo</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Max tokens per response */}
