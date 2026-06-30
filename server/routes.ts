@@ -8343,6 +8343,16 @@ ${snippet}`;
         extractionStatus: "uploaded",
       } as any);
 
+      // Persist the original file so admins can download it later
+      const storageKey = `dm/${doc.id}/${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const uploadResult = await uploadFile(req.file.buffer, storageKey);
+      if (uploadResult.ok) {
+        await storage.updateDataManagerDocument(doc.id, {
+          fileUrl: `/api/admin/data-manager/files/${doc.id}`,
+          storageKey,
+        } as any);
+      }
+
       // Run extraction synchronously (buffers are in memory — fast)
       // Pass doc.id so vision extraction can create a uniquely-named temp directory
       try {
@@ -8590,6 +8600,25 @@ ${snippet}`;
       res.json(updated);
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // Serve original uploaded file — must be before /:id route
+  app.get("/api/admin/data-manager/files/:id", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      const storageKey = (doc as any).storageKey as string | null;
+      if (!storageKey) return res.status(404).json({ error: "No stored file for this document. It may have been uploaded before file storage was added." });
+      const buffer = await downloadFile(storageKey);
+      if (!buffer) return res.status(404).json({ error: "File not found on disk. It may have been cleaned up." });
+      res.setHeader("Content-Type", doc.mimeType || "application/octet-stream");
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(doc.originalName)}"`);
+      res.setHeader("Content-Length", buffer.length);
+      res.send(buffer);
+    } catch (err: any) {
+      console.error("[data-manager] File serve error:", err);
+      res.status(500).json({ error: "Failed to retrieve file" });
     }
   });
 

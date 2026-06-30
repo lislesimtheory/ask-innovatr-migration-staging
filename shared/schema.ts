@@ -1227,6 +1227,9 @@ export const dataManagerDocuments = pgTable("data_manager_documents", {
   // Explicit boolean flag set when status reaches "ai_ready"
   aiReady: boolean("ai_ready").notNull().default(false),
   errorMessage: text("error_message"),
+  // Original file storage
+  fileUrl: text("file_url"),  // e.g. /api/admin/data-manager/files/:id — null for pre-feature docs
+  storageKey: text("storage_key"), // internal key used by app-storage (fileName passed to uploadFile)
   // Classification
   docType: varchar("doc_type", { length: 10 }).notNull().default("trend"), // "trend" | "client" | "study"
   reportCategory: varchar("report_category", { length: 20 }), // "IRL" | "INSIGHTS" | "LAUNCH" | "INSIDE" (trend docs only)

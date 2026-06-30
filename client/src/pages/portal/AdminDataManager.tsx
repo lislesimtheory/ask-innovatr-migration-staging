@@ -13,7 +13,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, MessageSquare, Send,
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
-  Clock, Plus, History, FlaskConical,
+  Clock, Plus, History, FlaskConical, Download,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -32,6 +32,8 @@ interface DataManagerDoc {
   metaTags: string[] | null;
   extractionStatus: "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed";
   errorMessage: string | null;
+  fileUrl: string | null;
+  storageKey: string | null;
   docType: "trend" | "client" | "study";
   reportCategory: string | null;
   companyId: string | null;
@@ -869,6 +871,18 @@ function DocDetailPanel({
               {doc.pageCount != null ? ` · ${doc.pageCount} ${doc.fileType === "csv" ? "rows" : "pages"}` : ""}
               {doc.fileSizeBytes ? ` · ${(doc.fileSizeBytes / 1024).toFixed(0)} KB` : ""}
             </p>
+            {doc.fileUrl ? (
+              <a
+                href={doc.fileUrl}
+                download={doc.originalName}
+                className="inline-flex items-center gap-1 text-[11px] text-violet-600 hover:text-violet-800 hover:underline mt-0.5"
+                data-testid="link-download-original"
+              >
+                <Download className="w-3 h-3" /> Download original
+              </a>
+            ) : (
+              <span className="text-[11px] text-muted-foreground mt-0.5 block">No stored file</span>
+            )}
           </div>
         </div>
         <Button size="icon" variant="ghost" onClick={onClose} data-testid="button-close-detail">
