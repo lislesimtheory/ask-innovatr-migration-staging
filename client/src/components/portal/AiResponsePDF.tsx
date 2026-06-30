@@ -46,6 +46,19 @@ function extractNumericValue(text: string): { value: number; display: string } |
     if (v > 0 && v <= 100) return { value: v, display: `${decScore[1]}/${decScore[2]}` };
   }
 
+  // 6. Multiplier: "2× more", "3x faster", "2 times more likely"
+  //    Stored as v*100 so bars scale proportionally relative to each other via maxVal;
+  //    values above 100 are intentional and NOT clamped here.
+  const multX    = text.match(/\b(\d+(?:\.\d+)?)\s*×/);
+  const multWord = text.match(/\b(\d+(?:\.\d+)?)\s+times?\b/i);
+  const multLc   = text.match(/\b(\d+(?:\.\d+)?)x\b/i);
+  const multMatch = multX ?? multWord ?? multLc;
+  if (multMatch) {
+    const v = parseFloat(multMatch[1]);
+    // Restrict to sensible multiplier range (>1 to avoid false "1x" matches, ≤20 for chart clarity)
+    if (v > 1 && v <= 20) return { value: Math.round(v * 100), display: `${multMatch[1]}\u00d7` };
+  }
+
   return null;
 }
 
