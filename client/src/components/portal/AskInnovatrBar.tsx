@@ -91,7 +91,101 @@ function getCategoryUseCase(category: string | undefined): string {
 
 // ── Suggested prompts per phase × source ─────────────────────────────────────
 type SourceKey = "trends" | "research" | "studies" | "combined";
+
+// Generic prompts — shown to all companies by default
 const SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
+  explore: {
+    trends:   [
+      "What emerging trends in my category haven't been addressed yet?",
+      "Are there signals in the market pointing to an underserved consumer segment?",
+      "What does the IRL library show about shifting consumer behaviour in my market?",
+    ],
+    studies:  [
+      "Which product categories have the least study coverage in my portfolio?",
+      "What patterns keep recurring across my past studies?",
+      "Are there consumer segments I've consistently underexplored in my past briefs?",
+    ],
+    research: [
+      "Which categories have the weakest research coverage in my reports?",
+      "What patterns keep coming up across my research portfolio?",
+      "Are there product areas in my portfolio with no supporting research yet?",
+    ],
+    combined: [
+      "Where do market trends point to gaps that my existing research doesn't cover?",
+      "Which category signals haven't been picked up in any of my past studies?",
+      "What's the biggest blind spot between the trends library and my research?",
+    ],
+  },
+  test: {
+    trends:   [
+      "What category benchmarks should my next concept be tested against?",
+      "What have IRL reports typically shown about consumer acceptance of new launches?",
+      "What's a strong hypothesis worth putting into a Test24 brief right now?",
+    ],
+    studies:  [
+      "How did my most recent Test24 study score on purchase intent and IDEA?",
+      "Which concept has scored highest across my study portfolio?",
+      "What should my next Test24 brief focus on based on my study results?",
+    ],
+    research: [
+      "How do my most recent reports compare on purchase-intent scores?",
+      "What's the top-scoring concept across all my research briefs?",
+      "What should my next Test24 brief focus on based on gaps in my research portfolio?",
+    ],
+    combined: [
+      "Am I testing the right hypotheses given what the IRL reports are showing?",
+      "How do my Test24 scores compare to category benchmarks?",
+      "What's the most important concept still left to validate with consumers?",
+    ],
+  },
+  act: {
+    trends:   [
+      "Which IRL signals point to the fastest growth opportunity in my category?",
+      "What market moves would have the fastest time-to-value for my brand?",
+      "Where is the biggest untapped opportunity in category trends we haven't acted on?",
+    ],
+    studies:  [
+      "What do my Test24 results say I should prioritise next?",
+      "Which completed study has the highest-priority action for my category?",
+      "Where is the biggest performance gap between consumer segments I need to close?",
+    ],
+    research: [
+      "What do my research reports say I should prioritise next?",
+      "Which research area has the clearest recommendation I haven't acted on yet?",
+      "Where is the biggest purchase-intent gap across my completed research?",
+    ],
+    combined: [
+      "Based on my Test24 results and IRL trends, what's the clearest next move?",
+      "Where is the gap between category trends and my current brand positioning?",
+      "What should I do in the next 30 days to capitalise on the strongest signal?",
+    ],
+  },
+  dashboard: {
+    trends: [
+      "What are the most important category signals I should act on this month?",
+      "Which trends are accelerating fastest in the IRL library right now?",
+      "What consumer shifts should be on my radar right now?",
+    ],
+    studies: [
+      "What's the status of my active Test24 studies?",
+      "What have my most recent studies revealed about consumer intent?",
+      "Which product category needs the most research attention right now?",
+    ],
+    research: [
+      "What's the status of my current research projects?",
+      "What have my most recent reports revealed about my category?",
+      "Which product category in my portfolio has the weakest research backing?",
+    ],
+    combined: [
+      "What's the most important insight I should focus on today?",
+      "Where is the biggest opportunity based on trends and my research?",
+      "What are the key signals across my category right now?",
+    ],
+  },
+};
+
+// Revlon-specific prompts — only shown when the logged-in company is Revlon
+const REVLON_SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
   explore: {
     trends:   [
       "What hair colour trends are emerging that Revlon hasn't addressed yet?",
@@ -620,7 +714,8 @@ export function AskInnovatrBar({
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
-  const prompts      = SUGGESTED[phase][sources];
+  const isRevlon     = company?.name?.toLowerCase().includes("revlon") ?? false;
+  const prompts      = (isRevlon ? REVLON_SUGGESTED : SUGGESTED)[phase][sources];
   const defaultInfo  = `Ask Innovatr is phase-aware. In ${phase === "dashboard" ? "Dashboard" : phase.charAt(0).toUpperCase() + phase.slice(1)} it focuses on ${
     phase === "explore"   ? "discovery — what to test" :
     phase === "test"      ? "interpretation — what your results mean" :
