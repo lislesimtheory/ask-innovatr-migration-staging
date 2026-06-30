@@ -918,7 +918,7 @@ export default function ResearchAssistant({
       setIsStreaming(false);
       abortRef.current = null;
     }
-  }, [input, isStreaming, activeThreadId, source, createThreadMutation, qc, toast]);
+  }, [input, isStreaming, activeThreadId, source, deepOn, createThreadMutation, qc, toast]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); }

@@ -8008,6 +8008,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         providerConfig: raProviderConfig,
         systemPromptHint: typeof systemPromptHint === "string" ? systemPromptHint : undefined,
         maxTokens: raSet?.maxTokens ?? null,
+        deepResearch,
       });
 
       // Flexible delimiter regex — handles LLM whitespace/newline variations
