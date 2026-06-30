@@ -709,6 +709,7 @@ export default function ResearchAssistant({
   const [studiesOn, setStudiesOn] = useState(defaultSource === "combined" || defaultSource === "studies");
   const [clientReportsOn, setClientReportsOn] = useState(defaultSource === "combined" || defaultSource === "client_reports");
   const source: Source = deriveRaSource(trendsOn, studiesOn, clientReportsOn);
+  const [deepOn, setDeepOn] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showStarters, setShowStarters] = useState(true);
 
@@ -834,7 +835,7 @@ export default function ResearchAssistant({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ message: msg, sources: source, systemPromptHint }),
+        body: JSON.stringify({ message: msg, sources: source, systemPromptHint, deepResearch: deepOn }),
         signal: controller.signal,
       });
 
@@ -1278,9 +1279,25 @@ export default function ResearchAssistant({
               <Send className="w-5 h-5" />
             </button>
           </div>
-          <p className="text-[10px] mt-1.5 text-center" style={{ color: N400 }}>
-            Press Enter to send · Shift+Enter for new line
-          </p>
+          <div className="mt-1.5 flex items-center justify-between">
+            <button
+              onClick={() => setDeepOn(v => !v)}
+              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium transition-colors"
+              style={{
+                background: deepOn ? "rgba(85,102,238,0.10)" : "transparent",
+                color: deepOn ? VIO : N400,
+                border: `1px solid ${deepOn ? "rgba(85,102,238,0.22)" : "transparent"}`,
+              }}
+              data-testid="ra-deep-research-toggle"
+              title="Deep Research: slower but more thorough multi-step analysis"
+            >
+              <Microscope className="w-2.5 h-2.5" />
+              Deep Research
+            </button>
+            <p className="text-[10px]" style={{ color: N400 }}>
+              Enter to send · Shift+Enter for new line
+            </p>
+          </div>
         </div>
       </div>
     </div>
