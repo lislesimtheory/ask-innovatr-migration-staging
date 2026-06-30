@@ -7714,7 +7714,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const activeCompanyId = req.user!.companyId ?? undefined;
       const activeCompanyIdOrNull = activeCompanyId ?? null;
       const { threadId } = req.params;
-      const { message, sources: sourcesParam, systemPromptHint } = req.body;
+      const { message, sources: sourcesParam, systemPromptHint, deepResearch: deepResearchParam } = req.body;
+      const deepResearch: boolean = deepResearchParam === true;
 
       if (!message || typeof message !== "string") {
         return res.status(400).json({ error: "message is required" });
@@ -8067,7 +8068,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
-      const meta = { findings, citations, recommendations: llmRecommendations, reportsAnalysed };
+      const meta = { findings, citations, recommendations: llmRecommendations, reportsAnalysed, deepResearch };
 
       // summaryFinal uses prose-only text — corrects the client display (overrides any streamed delimiter/JSON)
       sendEvent({ type: "meta", summaryFinal: proseText, ...meta });

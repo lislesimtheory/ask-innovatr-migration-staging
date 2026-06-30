@@ -680,7 +680,7 @@ export function AskInnovatrBar({
       const decoder = new TextDecoder();
       let buffer = "";
       let accContent = "";
-      let accMeta: { findings?: unknown[]; recommendations?: unknown[]; citations?: unknown[] } | undefined;
+      let accMeta: { findings?: unknown[]; recommendations?: unknown[]; citations?: unknown[]; deepResearch?: boolean } | undefined;
       let hadError = false;
 
       while (true) {
