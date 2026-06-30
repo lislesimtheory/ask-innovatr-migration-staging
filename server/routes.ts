@@ -5428,7 +5428,8 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         paymentMethod: z.enum(["online", "invoice", "credits"]).optional(),
         basicCreditsUsed: z.number().default(0),
         proCreditsUsed: z.number().default(0),
-        companyId: z.string().nullable().optional(),
+        // companyId intentionally excluded: company scope is always derived from the
+        // authenticated session to prevent cross-company credit deduction (IDOR).
         userId: z.string().nullable().optional(),
         concepts: z.array(z.object({
           name: z.string(),
@@ -5477,20 +5478,19 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
       // - "online" payment: no credit deduction
       const isOnlinePayment = validated.paymentMethod === "online";
 
-      if (validated.paymentMethod === "credits" && !sessionCompanyId && !validated.companyId) {
-        return res.status(400).json({
+      // Credit payments require an authenticated session with a known company.
+      // Unauthenticated callers cannot supply a companyId (it was removed from the schema),
+      // so reject early rather than letting the request reach the credit deduction step.
+      if (validated.paymentMethod === "credits" && !sessionCompanyId) {
+        return res.status(401).json({
           success: false,
-          error: "Company account required for credit payments",
+          error: "You must be signed in to a company account to pay with credits",
         });
       }
 
-      // Security: authenticated users' companyId is always taken from the session —
-      // the client-supplied body value is ignored to prevent cross-company billing.
-      // Unauthenticated (public brief form) submissions may still supply a companyId.
-      let companyIdStr: string | null = sessionCompanyId;
-      if (!companyIdStr && validated.companyId) {
-        companyIdStr = String(validated.companyId);
-      }
+      // Company scope is always derived from the authenticated session; there is no
+      // client-controlled fallback (companyId was stripped from the accepted schema).
+      const companyIdStr: string | null = sessionCompanyId;
 
       // Verify company exists when a company ID is provided
       if (companyIdStr && validated.paymentMethod === "credits") {
