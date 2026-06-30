@@ -119,11 +119,10 @@ app.use((req, res, next) => {
       );
 
       if (notReady.length === 0) {
-        log("[readiness-sweep] All documents are AI-ready. Nothing to do.");
-        return;
+        log("[readiness-sweep] All Data Manager documents are AI-ready.");
+      } else {
+        log(`[readiness-sweep] Found ${notReady.length} document(s) not yet AI-ready. Starting background sweep...`);
       }
-
-      log(`[readiness-sweep] Found ${notReady.length} document(s) not yet AI-ready. Starting background sweep...`);
 
       for (const doc of notReady) {
         try {
@@ -175,6 +174,36 @@ app.use((req, res, next) => {
         } catch (docErr: any) {
           log(`[readiness-sweep] Error processing ${doc.id}: ${docErr?.message ?? docErr}`);
         }
+      }
+
+      // Also sweep client_report_data_files with no extracted text
+      const allDataFiles = await storage.listAllClientReportDataFiles();
+      const unextractedFiles = allDataFiles.filter(f => !f.extractedText && f.fileUrl);
+      if (unextractedFiles.length > 0) {
+        log(`[readiness-sweep] Found ${unextractedFiles.length} client data file(s) with no extracted text. Processing...`);
+        for (const file of unextractedFiles) {
+          try {
+            const resp = await fetch(file.fileUrl);
+            if (!resp.ok) { log(`[readiness-sweep] Could not fetch data file ${file.id}`); continue; }
+            const buf = Buffer.from(await resp.arrayBuffer());
+            const ext = file.filename.split(".").pop()?.toLowerCase() ?? "";
+            const result = await extractDocumentText(buf, ext, file.filename, file.id);
+            if (result.text && result.characterCount > 0) {
+              await storage.updateClientReportDataFile(file.id, {
+                extractedText: result.text,
+                pageCount: result.pageCount ?? null,
+              });
+              log(`[readiness-sweep] Extracted ${result.characterCount} chars from data file "${file.filename}"`);
+            } else {
+              log(`[readiness-sweep] No text in data file "${file.filename}" — skipping`);
+            }
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } catch (dfErr: any) {
+            log(`[readiness-sweep] Error processing data file ${file.id}: ${dfErr?.message ?? dfErr}`);
+          }
+        }
+      } else {
+        log("[readiness-sweep] All client data files have extracted text.");
       }
 
       log("[readiness-sweep] Sweep complete.");

@@ -198,10 +198,17 @@ export function isStorageAvailable(): boolean {
 
 /**
  * Return where a given storageKey is physically stored.
- * When Object Storage is provisioned and working, newly uploaded files go to
- * object storage; otherwise they land on disk via the fallback.
+ * Probes the actual storage backend for the specific key — object-storage
+ * if the key exists there, otherwise disk (or disk if no key is provided).
  */
-export function getStorageLocation(storageKey: string | null | undefined): "object-storage" | "disk" {
+export async function getStorageLocation(storageKey: string | null | undefined): Promise<"object-storage" | "disk"> {
   if (!storageKey) return "disk";
-  return objectStorageWorking === true ? "object-storage" : "disk";
+  if (await isObjectStorageAvailable()) {
+    const c = getClient()!;
+    try {
+      const r = await c.exists(storageKey);
+      if (r.ok && r.value) return "object-storage";
+    } catch { /* fall through */ }
+  }
+  return "disk";
 }

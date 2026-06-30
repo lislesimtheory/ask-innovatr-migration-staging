@@ -8351,13 +8351,54 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   // List all documents
   app.get("/api/admin/data-manager", requireAdmin, async (_req, res) => {
     try {
-      const docs = await storage.listDataManagerDocuments();
-      // Omit extracted text from list for performance; add storage location chip
-      res.json(docs.map(d => ({
+      const [docs, dataFiles] = await Promise.all([
+        storage.listDataManagerDocuments(),
+        storage.listAllClientReportDataFiles(),
+      ]);
+
+      // Normalise DM docs — omit full text for performance, add per-key storage chip
+      const dmItems = await Promise.all(docs.map(async d => ({
         ...d,
         extractedText: d.extractedText ? `[${d.characterCount ?? 0} chars]` : null,
-        storageLocation: getStorageLocation((d as any).storageKey),
+        storageLocation: await getStorageLocation((d as any).storageKey),
+        source: "data_manager" as const,
       })));
+
+      // Normalise client_report_data_files into a compatible shape
+      const dfItems = dataFiles.map(f => {
+        const ext = f.filename.split(".").pop()?.toLowerCase() ?? "csv";
+        const charCount = f.extractedText?.length ?? 0;
+        return {
+          id: f.id,
+          originalName: f.filename,
+          friendlyName: null,
+          fileType: ext,
+          mimeType: f.mimeType,
+          fileSizeBytes: null,
+          extractedText: f.extractedText ? `[${charCount} chars]` : null,
+          pageCount: f.pageCount,
+          characterCount: charCount || null,
+          aiSummary: null,
+          detectedIndustry: null,
+          metaTags: null,
+          extractionStatus: (f.extractedText ? "extracted" : "uploaded") as string,
+          storageLocation: "disk" as const,
+          errorMessage: null,
+          fileUrl: f.fileUrl,
+          storageKey: null,
+          docType: "client" as const,
+          reportCategory: null,
+          companyId: f.companyId,
+          pushedToLibrary: true,
+          pushedReportId: f.clientReportId,
+          uploadedAt: f.uploadedAt?.toISOString() ?? new Date().toISOString(),
+          extractedAt: null,
+          analysedAt: null,
+          source: "data_file" as const,
+        };
+      });
+
+      res.json([...dmItems, ...dfItems]);
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8585,7 +8626,7 @@ ${snippet}`;
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
-      res.json({ ...doc, storageLocation: getStorageLocation((doc as any).storageKey) });
+      res.json({ ...doc, storageLocation: await getStorageLocation((doc as any).storageKey), source: "data_manager" });
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8641,11 +8682,32 @@ ${snippet}`;
   // Re-extract: re-download from storage and attempt text extraction again, then auto-analyse
   app.post("/api/admin/data-manager/:id/re-extract", requireAdmin, async (req, res) => {
     try {
-      const doc = await storage.getDataManagerDocument(req.params.id);
-      if (!doc) return res.status(404).json({ error: "Not found" });
-      if (!(doc as any).storageKey) return res.status(400).json({ error: "No stored file available for re-extraction" });
+      const { extractDocumentText: extractDocText } = await import("./data-manager-extractor");
 
-      const { extractDocumentText } = await import("./data-manager-extractor");
+      // Check if it's a client_report_data_file first (fallback from DM doc lookup)
+      let doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) {
+        // Try client_report_data_file
+        const dataFile = await storage.getClientReportDataFile(req.params.id);
+        if (!dataFile) return res.status(404).json({ error: "Not found" });
+        if (!dataFile.fileUrl) return res.status(400).json({ error: "No file URL available for re-extraction" });
+        const resp = await fetch(dataFile.fileUrl);
+        if (!resp.ok) return res.status(502).json({ error: "Could not fetch file for re-extraction" });
+        const buf = Buffer.from(await resp.arrayBuffer());
+        const ext = dataFile.filename.split(".").pop()?.toLowerCase() ?? "";
+        const result = await extractDocText(buf, ext, dataFile.filename, dataFile.id);
+        if (result.text && result.characterCount > 0) {
+          const updated = await storage.updateClientReportDataFile(dataFile.id, {
+            extractedText: result.text,
+            pageCount: result.pageCount ?? null,
+          });
+          return res.json({ ...updated, source: "data_file", extractionStatus: "extracted" });
+        } else {
+          return res.status(422).json({ error: result.error ?? "No text could be extracted from this file" });
+        }
+      }
+
+      if (!(doc as any).storageKey) return res.status(400).json({ error: "No stored file available for re-extraction" });
 
       // Reset to uploaded state
       await storage.updateDataManagerDocument(req.params.id, {
@@ -8663,7 +8725,7 @@ ${snippet}`;
         return res.json(updated);
       }
 
-      const result = await extractDocumentText(buffer, (doc as any).fileType, doc.originalName, doc.id);
+      const result = await extractDocText(buffer, (doc as any).fileType, doc.originalName, doc.id);
       if (result.text && result.characterCount > 0) {
         const extracted = await storage.updateDataManagerDocument(req.params.id, {
           extractedText: result.text,

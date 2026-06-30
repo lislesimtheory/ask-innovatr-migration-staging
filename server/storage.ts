@@ -301,6 +301,8 @@ export interface IStorage {
   getDataFilesByCompanyId(companyId: string): Promise<ClientReportDataFile[]>;
   getClientReportDataFile(id: string): Promise<ClientReportDataFile | undefined>;
   deleteClientReportDataFile(id: string): Promise<void>;
+  listAllClientReportDataFiles(): Promise<ClientReportDataFile[]>;
+  updateClientReportDataFile(id: string, data: Partial<Pick<ClientReportDataFile, "extractedText" | "pageCount">>): Promise<ClientReportDataFile | undefined>;
 
   // Report Extracts (PDF/PPTX text extraction cache)
   upsertReportExtract(data: Omit<InsertReportExtract, "id">): Promise<ReportExtract>;
@@ -2469,6 +2471,15 @@ export class DatabaseStorage implements IStorage {
 
   async deleteClientReportDataFile(id: string): Promise<void> {
     await db.delete(clientReportDataFiles).where(eq(clientReportDataFiles.id, id));
+  }
+
+  async listAllClientReportDataFiles(): Promise<ClientReportDataFile[]> {
+    return db.select().from(clientReportDataFiles).orderBy(desc(clientReportDataFiles.uploadedAt));
+  }
+
+  async updateClientReportDataFile(id: string, data: Partial<Pick<ClientReportDataFile, "extractedText" | "pageCount">>): Promise<ClientReportDataFile | undefined> {
+    const [result] = await db.update(clientReportDataFiles).set(data).where(eq(clientReportDataFiles.id, id)).returning();
+    return result;
   }
 
   // ─── Research Assistant ───────────────────────────────────────────────────

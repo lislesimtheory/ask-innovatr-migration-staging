@@ -43,6 +43,7 @@ interface DataManagerDoc {
   uploadedAt: string;
   extractedAt: string | null;
   analysedAt: string | null;
+  source?: "data_manager" | "data_file";
 }
 
 interface Company { id: string; name: string; }
