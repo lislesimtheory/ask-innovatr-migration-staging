@@ -57,7 +57,7 @@ export default function AdminSubscriptions() {
       const data = await res.json();
       setSubscriptions(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load subscriptions");
+      setError("Unable to load subscriptions. Please refresh the page and try again.");
     } finally {
       setLoading(false);
     }

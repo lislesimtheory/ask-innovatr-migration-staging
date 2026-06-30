@@ -331,7 +331,7 @@ export default function AdminCompanies() {
       const data = await res.json();
       setCompanies(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load companies");
+      setError("Unable to load companies. Please refresh the page and try again.");
     } finally {
       setLoading(false);
     }
@@ -992,7 +992,10 @@ export default function AdminCompanies() {
           {loading ? (
             <div className="text-center py-8 text-muted-foreground">Loading companies...</div>
           ) : error ? (
-            <div className="text-center py-8 text-destructive">{error}</div>
+            <div className="text-center py-8 space-y-2">
+              <p className="text-destructive font-medium">Unable to load companies</p>
+              <p className="text-sm text-muted-foreground">Please refresh the page. If the problem persists, check your connection and try again.</p>
+            </div>
           ) : (
             <DataTable
               columns={companyColumns}

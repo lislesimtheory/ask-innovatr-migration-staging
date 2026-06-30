@@ -150,7 +150,7 @@ export default function AdminUsers() {
         setCompanies(companiesData);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load users");
+      setError("Unable to load users. Please refresh the page and try again.");
     } finally {
       setLoading(false);
     }

@@ -74,6 +74,7 @@ export default function Settings() {
   
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -93,7 +94,7 @@ export default function Settings() {
           setCompanyName(data.company || "");
         }
       } catch (err) {
-        console.error("Failed to fetch profile:", err);
+        setProfileLoadError(true);
       } finally {
         setLoading(false);
       }
@@ -134,8 +135,8 @@ export default function Settings() {
             lowCreditAlerts: data.lowCreditAlerts ?? true,
           });
         }
-      } catch (err) {
-        console.error("Failed to fetch admin preferences:", err);
+      } catch (_err) {
+        // Admin prefs fail gracefully — defaults are already applied above
       }
     };
     fetchAdminPrefs();
@@ -316,6 +317,15 @@ export default function Settings() {
             Manage your account and preferences
           </p>
         </div>
+
+        {profileLoadError && (
+          <Alert variant="destructive" data-testid="alert-profile-load-error">
+            <AlertTriangle className="w-4 h-4" />
+            <AlertDescription>
+              Couldn't load your profile. Some fields may be empty. Please refresh the page or try again later.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {isViewingAsCompany && (
           <Alert className="bg-amber-50 border-amber-200">

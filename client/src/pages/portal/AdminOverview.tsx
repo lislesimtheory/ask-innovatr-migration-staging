@@ -156,7 +156,7 @@ export default function AdminOverview() {
       setAnalytics(data);
       setLastUpdated(new Date());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError("Unable to load platform stats. Please refresh the page and try again.");
     } finally {
       setLoading(false);
     }

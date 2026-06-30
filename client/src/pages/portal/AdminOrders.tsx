@@ -76,7 +76,7 @@ export default function AdminOrders() {
       const data = await res.json();
       setOrders(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load orders");
+      setError("Unable to load orders. Please refresh the page and try again.");
     } finally {
       setLoading(false);
     }

@@ -881,7 +881,10 @@ function DocDetailPanel({
       {doc.errorMessage && (
         <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 border border-red-200 text-sm text-red-700">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{doc.errorMessage}</span>
+          <div>
+            <p className="font-medium">Processing failed</p>
+            <p className="text-xs mt-0.5 opacity-75">This document could not be processed. Try re-uploading, or contact support if the issue persists.</p>
+          </div>
         </div>
       )}
 

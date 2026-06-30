@@ -336,8 +336,9 @@ export default function ActPage() {
                     <div className="text-[11px] font-bold tracking-widest uppercase mb-3" style={{ color: CORAL }}>Research Coverage</div>
                     <div className="portal-card overflow-hidden">
                       {coverageItems.length === 0 ? (
-                        <div className="px-5 py-4 text-xs" style={{ color: N500 }}>
-                          No persisted portfolio coverage yet.
+                        <div className="px-5 py-6 text-center">
+                          <p className="text-sm font-medium mb-1" style={{ color: N500 }}>No research coverage yet</p>
+                          <p className="text-xs" style={{ color: N500 }}>Complete a study to see your portfolio coverage tracked here.</p>
                         </div>
                       ) : coverageItems.map((item, i) => (
                         <div key={item.id} className="flex items-center justify-between px-5 py-3" style={i < coverageItems.length - 1 ? { borderBottom: `1px solid ${N200}` } : {}}>
@@ -419,7 +420,7 @@ export default function ActPage() {
                           </div>
                         </div>
                         {connectedStudies.length === 0 ? (
-                          <div className="text-xs" style={{ color: N500 }}>No studies connected yet.</div>
+                          <div className="py-3 text-xs text-center" style={{ color: N500 }}>No studies connected yet — launch a brief to get started.</div>
                         ) : (
                           <div className="space-y-0">
                             {connectedStudies.map((s, i) => (

@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Search, ArrowRight, ArrowLeft, ChevronDown, ChevronUp, Lock, Building2, Grid3x3, List, RefreshCw, Loader2, Crown, Clock, MessageSquarePlus, TrendingUp, LogIn, UserPlus, CheckCircle2, Sparkles, ListChecks } from "lucide-react";
+import { Search, ArrowRight, ArrowLeft, ChevronDown, ChevronUp, Lock, Building2, Grid3x3, List, RefreshCw, Loader2, Crown, Clock, MessageSquarePlus, TrendingUp, LogIn, UserPlus, CheckCircle2, Sparkles, ListChecks, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PortalLayout from "./PortalLayout";
 import { LoginDialog } from "@/components/LoginDialog";
@@ -441,6 +441,7 @@ export default function TrendsInsights() {
   const { filters, setFilters, clearFilters } = useUrlFilters();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [refreshing, setRefreshing] = useState(false);
   const [teaseModalOpen, setTeaseModalOpen] = useState(false);
@@ -533,6 +534,7 @@ export default function TrendsInsights() {
   const fetchReports = useCallback(async () => {
     try {
       setLoading(true);
+      setFetchError(false);
       const res = await fetch("/api/member/reports");
       if (res.ok) {
         const data = await res.json();
@@ -544,9 +546,11 @@ export default function TrendsInsights() {
           isNew: false,
         }));
         setReports(formattedReports);
+      } else {
+        setFetchError(true);
       }
     } catch (error) {
-      console.error("Failed to fetch reports:", error);
+      setFetchError(true);
     } finally {
       setLoading(false);
     }
@@ -902,6 +906,15 @@ export default function TrendsInsights() {
     <PortalLayout>
       <div className="min-h-screen bg-background">
         <div className="max-w-7xl mx-auto px-6 py-8">
+          {fetchError && (
+            <div className="mb-6 rounded-md border border-destructive/30 bg-destructive/5 p-4 flex items-start gap-3" data-testid="banner-fetch-error">
+              <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-destructive">Couldn't load reports</p>
+                <p className="text-xs text-muted-foreground mt-0.5">There was a problem fetching the library. <button onClick={handleRefresh} className="underline hover:no-underline font-medium">Try again</button></p>
+              </div>
+            </div>
+          )}
           {!isPaidMember && !isAdmin && (
             <div className="mb-6 rounded-md border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3" data-testid="banner-upgrade-starter">
               <div className="flex items-center gap-3">
