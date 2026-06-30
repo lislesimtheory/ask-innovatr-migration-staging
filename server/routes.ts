@@ -8364,6 +8364,55 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         source: "data_manager" as const,
       })));
 
+      // Normalise client_reports via their report_extracts
+      const [allClientReports, allExtracts] = await Promise.all([
+        storage.getAllClientReports(),
+        storage.listReportExtracts(),
+      ]);
+      const crExtractMap = new Map(
+        allExtracts.filter(e => e.sourceType === "client_report").map(e => [e.sourceId, e])
+      );
+      const crItems = allClientReports
+        .filter(cr => !cr.isArchived)
+        .map(cr => {
+          const extract = crExtractMap.get(cr.id);
+          const charCount = extract?.extractedText?.length ?? 0;
+          const extractionStatus =
+            extract?.status === "extracted" ? "extracted"
+            : extract?.status === "failed" ? "failed"
+            : extract?.status === "pending" ? "uploaded"
+            : cr.pdfUrl ? "uploaded"
+            : "extracted"; // no PDF — metadata-only, treat as extracted
+          return {
+            id: cr.id,
+            originalName: cr.title,
+            friendlyName: null,
+            fileType: "pdf",
+            mimeType: "application/pdf",
+            fileSizeBytes: null,
+            extractedText: extract?.extractedText ? `[${charCount} chars]` : null,
+            pageCount: extract?.pageCount ?? null,
+            characterCount: charCount || null,
+            aiSummary: null,
+            detectedIndustry: cr.industry ?? null,
+            metaTags: cr.tags ?? null,
+            extractionStatus,
+            storageLocation: "disk" as const,
+            errorMessage: extract?.errorMessage ?? null,
+            fileUrl: cr.pdfUrl ?? null,
+            storageKey: cr.pdfUrl ?? null,
+            docType: "client" as const,
+            reportCategory: null,
+            companyId: cr.companyId,
+            pushedToLibrary: true,
+            pushedReportId: cr.id,
+            uploadedAt: cr.uploadedAt?.toISOString() ?? cr.createdAt?.toISOString() ?? new Date().toISOString(),
+            extractedAt: extract?.extractedAt?.toISOString() ?? null,
+            analysedAt: null,
+            source: "client_report" as const,
+          };
+        });
+
       // Normalise client_report_data_files into a compatible shape
       const dfItems = dataFiles.map(f => {
         const ext = f.filename.split(".").pop()?.toLowerCase() ?? "csv";
@@ -8398,7 +8447,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         };
       });
 
-      res.json([...dmItems, ...dfItems]);
+      res.json([...dmItems, ...crItems, ...dfItems]);
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8684,9 +8733,19 @@ ${snippet}`;
     try {
       const { extractDocumentText: extractDocText } = await import("./data-manager-extractor");
 
-      // Check if it's a client_report_data_file first (fallback from DM doc lookup)
+      // Check in order: DM doc → client_report → client_report_data_file
       let doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) {
+        // Try client_report (uses the extractAndStore / report_extracts pipeline)
+        const clientReport = await storage.getClientReport(req.params.id);
+        if (clientReport) {
+          if (!clientReport.pdfUrl) return res.status(400).json({ error: "Client report has no PDF URL for re-extraction" });
+          const { extractAndStore } = await import("./pdf-extractor");
+          await extractAndStore("client_report", clientReport.id, clientReport.pdfUrl, clientReport.title);
+          const updatedExtract = await storage.getReportExtract("client_report", clientReport.id);
+          return res.json({ id: clientReport.id, source: "client_report", extractionStatus: updatedExtract?.status ?? "extracted" });
+        }
+
         // Try client_report_data_file
         const dataFile = await storage.getClientReportDataFile(req.params.id);
         if (!dataFile) return res.status(404).json({ error: "Not found" });

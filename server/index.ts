@@ -176,6 +176,35 @@ app.use((req, res, next) => {
         }
       }
 
+      // Sweep client_reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract
+      const { extractAndStore } = await import("./pdf-extractor");
+      const allClientReports = await storage.getAllClientReports();
+      const allExtracts = await storage.listReportExtracts();
+      const crExtractMap = new Map(
+        allExtracts
+          .filter(e => e.sourceType === "client_report")
+          .map(e => [e.sourceId, e])
+      );
+      const crNeedsExtraction = allClientReports.filter(cr => {
+        if (!cr.pdfUrl || cr.isArchived) return false;
+        const ext = crExtractMap.get(cr.id);
+        return !ext || ext.status === "pending" || ext.status === "failed";
+      });
+      if (crNeedsExtraction.length > 0) {
+        log(`[readiness-sweep] Found ${crNeedsExtraction.length} client report(s) needing PDF extraction.`);
+        for (const cr of crNeedsExtraction) {
+          try {
+            await extractAndStore("client_report", cr.id, cr.pdfUrl!, cr.title);
+            log(`[readiness-sweep] Extracted text from client report "${cr.title}"`);
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } catch (crErr: any) {
+            log(`[readiness-sweep] Error extracting client report ${cr.id}: ${crErr?.message}`);
+          }
+        }
+      } else {
+        log("[readiness-sweep] All client reports with PDFs have extracted text.");
+      }
+
       // Also sweep client_report_data_files with no extracted text
       const allDataFiles = await storage.listAllClientReportDataFiles();
       const unextractedFiles = allDataFiles.filter(f => !f.extractedText && f.fileUrl);

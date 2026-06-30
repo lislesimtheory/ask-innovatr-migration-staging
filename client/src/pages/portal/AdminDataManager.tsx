@@ -43,7 +43,7 @@ interface DataManagerDoc {
   uploadedAt: string;
   extractedAt: string | null;
   analysedAt: string | null;
-  source?: "data_manager" | "data_file";
+  source?: "data_manager" | "data_file" | "client_report";
 }
 
 interface Company { id: string; name: string; }
@@ -895,7 +895,12 @@ function DocDetailPanel({
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const isDocAnalysing = doc.extractionStatus === "analysing";
   const canAnalyse = !isDocAnalysing && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready");
-  const canReExtract = !isDocAnalysing && !reExtracting && doc.storageKey != null && doc.extractionStatus !== "scanned_pdf";
+  const hasReExtractableFile = doc.source === "data_file"
+    ? doc.fileUrl != null
+    : doc.source === "client_report"
+    ? doc.fileUrl != null
+    : doc.storageKey != null;
+  const canReExtract = !isDocAnalysing && !reExtracting && hasReExtractableFile && doc.extractionStatus !== "scanned_pdf";
   const canPush = (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
     && !doc.pushedToLibrary;
   const pushLabel = doc.docType === "trend" ? "Add to Trend Library" : doc.docType === "study" ? "Add to Client Reports (Study)" : "Add to Client Reports";
@@ -951,6 +956,15 @@ function DocDetailPanel({
           <div>
             <p className="font-medium">Scanned or image-only document</p>
             <p className="text-xs mt-0.5 opacity-75">No text could be extracted. This file appears to contain only images or scans. Re-upload a text-based version or OCR-processed copy to enable AI analysis.</p>
+          </div>
+        </div>
+      )}
+      {doc.extractionStatus === "extracted" && doc.errorMessage && (
+        <div className="flex items-start gap-2 p-3 rounded-md bg-yellow-50 border border-yellow-200 text-sm text-yellow-800">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium">AI analysis failed — text was extracted successfully</p>
+            <p className="text-xs mt-0.5 opacity-75">{doc.errorMessage} — click "Re-analyse" to try again.</p>
           </div>
         </div>
       )}
