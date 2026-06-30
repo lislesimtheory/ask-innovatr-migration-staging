@@ -7158,9 +7158,34 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const sectionsReviewed = Math.max(trendResults.length * 12, trendResults.length * 8);
 
       // Emit which Data Manager documents were injected as context for this answer
+      // Include a lightweight excerpt: the sentence most relevant to the AI response.
+      function findBestExcerpt(docText: string, response: string, maxLen = 180): string {
+        const sentences = docText.match(/[^.!?\n]+[.!?]+/g) ?? [];
+        if (sentences.length === 0) {
+          const s = docText.trim().slice(0, maxLen);
+          return s.length < docText.trim().length ? s + "…" : s;
+        }
+        const stop = new Set(["that","this","with","from","have","been","were","will","they","their","there","when","what","which","where","then","than","these","those","about","into","some","more"]);
+        const respWords = new Set(
+          response.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 3 && !stop.has(w))
+        );
+        let best = sentences[0].trim();
+        let bestScore = 0;
+        for (const s of sentences) {
+          const score = s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => respWords.has(w)).length;
+          if (score > bestScore) { bestScore = score; best = s.trim(); }
+        }
+        return best.length > maxLen ? best.slice(0, maxLen).trimEnd() + "…" : best;
+      }
+
       const dmSourcesList = dataManagerContext
         .filter(d => d.dmDocId)
-        .map(d => ({ id: d.dmDocId!, name: d.filename, status: d.dmDocStatus ?? "ai_ready" }));
+        .map(d => ({
+          id: d.dmDocId!,
+          name: d.filename,
+          status: d.dmDocStatus ?? "ai_ready",
+          excerpt: d.extractedText ? findBestExcerpt(d.extractedText, finalSummary) : undefined,
+        }));
       if (dmSourcesList.length > 0) {
         sendEvent({ type: "dm_sources", sources: dmSourcesList });
       }
