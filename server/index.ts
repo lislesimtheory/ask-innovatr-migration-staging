@@ -101,6 +101,88 @@ app.use((req, res, next) => {
     log(`serving on port ${port}`);
   });
 
+  // Startup document readiness sweep — runs in background after the server is up.
+  // Finds Data Manager documents that are not yet AI-ready and runs extraction + analysis.
+  (async () => {
+    try {
+      // Small delay to let the DB connection stabilise after server start
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      const { runDataManagerAnalysis } = await import("./data-manager-analysis");
+      const { downloadFile } = await import("./app-storage");
+      const { extractDocumentText } = await import("./data-manager-extractor");
+
+      const allDocs = await storage.listDataManagerDocuments();
+      const notReady = allDocs.filter(d =>
+        d.extractionStatus !== "ai_ready" &&
+        d.extractionStatus !== "scanned_pdf" &&
+        d.extractionStatus !== "analysing"
+      );
+
+      if (notReady.length === 0) {
+        log("[readiness-sweep] All documents are AI-ready. Nothing to do.");
+        return;
+      }
+
+      log(`[readiness-sweep] Found ${notReady.length} document(s) not yet AI-ready. Starting background sweep...`);
+
+      for (const doc of notReady) {
+        try {
+          // Has text but needs analysis
+          if (doc.extractedText && doc.extractedText.length > 0 &&
+              (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed")) {
+            log(`[readiness-sweep] Running analysis for "${doc.originalName}" (${doc.id})`);
+            await runDataManagerAnalysis(doc.id);
+            // Small delay to avoid flooding OpenAI
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            continue;
+          }
+
+          // No text yet — try re-extraction from stored file
+          const storageKey = (doc as any).storageKey;
+          if (storageKey && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed")) {
+            log(`[readiness-sweep] Re-extracting "${doc.originalName}" (${doc.id})`);
+            const buffer = await downloadFile(storageKey);
+            if (!buffer) {
+              log(`[readiness-sweep] Could not download file for ${doc.id} — skipping`);
+              continue;
+            }
+            const fileType = (doc as any).fileType ?? "";
+            const result = await extractDocumentText(buffer, fileType, doc.originalName, doc.id);
+            if (result.text && result.characterCount > 0) {
+              await storage.updateDataManagerDocument(doc.id, {
+                extractedText: result.text,
+                pageCount: result.pageCount,
+                characterCount: result.characterCount,
+                extractionStatus: "extracted",
+                extractionMethod: result.extractionMethod,
+                extractedAt: new Date(),
+                errorMessage: null,
+              });
+              log(`[readiness-sweep] Extracted ${result.characterCount} chars from "${doc.originalName}" — running analysis`);
+              await runDataManagerAnalysis(doc.id);
+              await new Promise(resolve => setTimeout(resolve, 1000));
+            } else {
+              const isVisualDoc = ["pdf", "pptx", "ppt"].includes(fileType);
+              await storage.updateDataManagerDocument(doc.id, {
+                extractionStatus: isVisualDoc ? "scanned_pdf" : "failed",
+                errorMessage: isVisualDoc
+                  ? "No text found — image-only or scanned document."
+                  : (result.error ?? "No text could be extracted"),
+              });
+              log(`[readiness-sweep] No text in "${doc.originalName}" — marked as ${isVisualDoc ? "scanned_pdf" : "failed"}`);
+            }
+          }
+        } catch (docErr: any) {
+          log(`[readiness-sweep] Error processing ${doc.id}: ${docErr?.message ?? docErr}`);
+        }
+      }
+
+      log("[readiness-sweep] Sweep complete.");
+    } catch (err: any) {
+      log(`[readiness-sweep] Startup sweep failed: ${err?.message ?? err}`);
+    }
+  })();
+
   // Idempotent: create solo companies for Shakira and Claire Braithwaite if they lack one
   (async () => {
     try {

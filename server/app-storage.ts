@@ -195,3 +195,13 @@ export function isStorageAvailable(): boolean {
   // Always true — disk fallback is always available
   return true;
 }
+
+/**
+ * Return where a given storageKey is physically stored.
+ * When Object Storage is provisioned and working, newly uploaded files go to
+ * object storage; otherwise they land on disk via the fallback.
+ */
+export function getStorageLocation(storageKey: string | null | undefined): "object-storage" | "disk" {
+  if (!storageKey) return "disk";
+  return objectStorageWorking === true ? "object-storage" : "disk";
+}

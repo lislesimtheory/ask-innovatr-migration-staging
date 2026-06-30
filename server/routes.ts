@@ -15,7 +15,8 @@ import { PaymentService } from "./payments/service";
 import type { PaymentConfig } from "./payments/types";
 import * as emailService from "./emails/email-service";
 import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendContactFormMessage, sendInvoiceRequestNotification, sendBriefConfirmationEmail, sendBriefAdminNotification } from "./emails/email-service";
-import { uploadFile, downloadFile, deleteFile, listFiles, fileExists } from "./app-storage";
+import { uploadFile, downloadFile, deleteFile, listFiles, fileExists, getStorageLocation } from "./app-storage";
+import { runDataManagerAnalysis } from "./data-manager-analysis";
 import { digApi, DigApiError } from "./integrations/dig-etl";
 import { generateInvoicePdf } from "./invoices/generator";
 import { createAndUploadPlaceholderPDF } from "./pdf-generator";
@@ -6784,7 +6785,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve(null),
       ]);
 
-      const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
+      const studies: ResearchStudy[] = studiesRaw.map((s: Study) => ({
         title: s.title,
         status: s.status,
         type: s.studyType ?? undefined,
@@ -6841,7 +6842,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 );
                 return allExtracts
                   .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText && authorizedIds.has(e.sourceId))
-                  .slice(0, 4)
                   .map(e => ({
                     filename: e.fileName,
                     reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
@@ -6883,7 +6883,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   // No explicit selection: auto-inject all company-scoped AI-ready docs
                   docs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
                 }
-                const eligible = docs.filter((d: any) => d.extractedText && d.extractedText.length > 0).slice(0, 5);
+                const eligible = docs.filter((d: any) => d.extractedText && d.extractedText.length > 0);
                 // Bulk-fetch pushed report slugs so pushed DM docs can link to the Insights Library
                 const pushedIds = eligible.map((d: any) => d.pushedReportId).filter(Boolean) as string[];
                 const slugMap = new Map<string, string>();
@@ -7867,7 +7867,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve(null),
       ]);
 
-      const studies: ResearchStudy[] = studiesRaw.slice(0, 8).map((s: Study) => ({
+      const studies: ResearchStudy[] = studiesRaw.map((s: Study) => ({
         title: s.title,
         status: s.status,
         type: s.studyType ?? undefined,
@@ -7911,7 +7911,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 );
                 return allExtracts
                   .filter(e => e.sourceType === "report" && e.status === "extracted" && e.extractedText && authorizedIds.has(e.sourceId))
-                  .slice(0, 4)
                   .map(e => ({
                     filename: e.fileName,
                     reportTitle: e.fileName.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
@@ -7935,7 +7934,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   storage.getClientReportsByCompanyId(activeCompanyId),
                   storage.getDataFilesByCompanyId(activeCompanyId),
                 ]);
-                const clientReportContext: ClientReportContext[] = companyReports.slice(0, 6).map((cr: ClientReport) => ({
+                const clientReportContext: ClientReportContext[] = companyReports.map((cr: ClientReport) => ({
                   title: cr.title,
                   description: cr.description ?? undefined,
                   studyType: cr.studyType ?? undefined,
@@ -7952,14 +7951,13 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                 // Attached data files (CSV/PPTX/PDF) + main report PDFs — all in parallel
                 const [assetResults, mainPdfResults] = await Promise.all([
                   Promise.all(
-                    dataFiles.slice(0, 6).map((df: ClientReportDataFile) =>
+                    dataFiles.map((df: ClientReportDataFile) =>
                       fetchAndSummarizeAsset(df.fileUrl, df.filename, reportIdToTitle.get(df.clientReportId) ?? "Client Report").catch(() => null)
                     )
                   ),
                   Promise.all(
                     companyReports
                       .filter((cr: ClientReport) => !!cr.pdfUrl)
-                      .slice(0, 6)
                       .map(async (cr: ClientReport) => {
                         // Use DB extract cache when available — avoids re-downloading on every query
                         const cached = await storage.getReportExtract("client_report", cr.id).catch(() => null);
@@ -8275,63 +8273,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
   // ── Data Manager API ──────────────────────────────────────────────────────────
 
-  // Shared helper: run OpenAI analysis and advance status through analysed → ai_ready
-  async function runDataManagerAnalysis(docId: string): Promise<void> {
-    const doc = await storage.getDataManagerDocument(docId);
-    if (!doc || !doc.extractedText) return;
-
-    // Mark as "analysing" immediately so the UI shows progress during the AI call
-    await storage.updateDataManagerDocument(docId, { extractionStatus: "analysing" });
-
-    try {
-      const OpenAI = (await import("openai")).default;
-      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-      const snippet = doc.extractedText.slice(0, 8000);
-      const prompt = `Analyse the following document text and return a JSON object with these exact fields:
-- "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
-- "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
-- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this document when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
-
-Respond with only valid JSON, no markdown.
-
-Document text:
-${snippet}`;
-
-      const completion = await client.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: prompt }],
-        max_completion_tokens: 600,
-      });
-
-      const raw = completion.choices[0]?.message?.content ?? "{}";
-      let parsed: any = {};
-      try {
-        const jsonMatch = raw.match(/\{[\s\S]*\}/);
-        parsed = JSON.parse(jsonMatch?.[0] ?? "{}");
-      } catch { parsed = {}; }
-
-      // Final update: advance to ai_ready with analysis results
-      await storage.updateDataManagerDocument(docId, {
-        aiSummary: parsed.summary ?? null,
-        detectedIndustry: parsed.industry ?? null,
-        metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
-        characterCount: doc.extractedText.length,
-        extractionStatus: "ai_ready",
-        aiReady: true,
-        analysedAt: new Date(),
-        errorMessage: null,
-      });
-    } catch (err: any) {
-      console.error("[data-manager] AI analysis failed for doc", docId, err?.message);
-      // Revert to extracted on failure so admin can retry
-      await storage.updateDataManagerDocument(docId, {
-        extractionStatus: "extracted",
-        errorMessage: `AI analysis failed: ${err?.message ?? "unknown error"}`,
-      });
-    }
-  }
-
   // Upload + extract, then auto-trigger analysis in background
   app.post("/api/admin/data-manager/upload", requireAdmin, dataManagerUpload.single("file"), async (req: AuthenticatedRequest, res) => {
     try {
@@ -8385,9 +8326,12 @@ ${snippet}`;
           );
           return;
         } else {
+          const isVisualDoc = ["pdf", "pptx", "ppt"].includes(fileType);
           const updated = await storage.updateDataManagerDocument(doc.id, {
-            extractionStatus: "failed",
-            errorMessage: result.error ?? "No text could be extracted",
+            extractionStatus: isVisualDoc ? "scanned_pdf" : "failed",
+            errorMessage: isVisualDoc
+              ? "No text found — this appears to be an image-only or scanned document. Text extraction was not possible."
+              : (result.error ?? "No text could be extracted"),
           });
           return res.json(updated);
         }
@@ -8408,8 +8352,12 @@ ${snippet}`;
   app.get("/api/admin/data-manager", requireAdmin, async (_req, res) => {
     try {
       const docs = await storage.listDataManagerDocuments();
-      // Omit extracted text from list for performance
-      res.json(docs.map(d => ({ ...d, extractedText: d.extractedText ? `[${d.characterCount ?? 0} chars]` : null })));
+      // Omit extracted text from list for performance; add storage location chip
+      res.json(docs.map(d => ({
+        ...d,
+        extractedText: d.extractedText ? `[${d.characterCount ?? 0} chars]` : null,
+        storageLocation: getStorageLocation((d as any).storageKey),
+      })));
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8637,7 +8585,7 @@ ${snippet}`;
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
       if (!doc) return res.status(404).json({ error: "Not found" });
-      res.json(doc);
+      res.json({ ...doc, storageLocation: getStorageLocation((doc as any).storageKey) });
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8687,6 +8635,63 @@ ${snippet}`;
     } catch (err: any) {
       console.error("[data-manager] Analysis error:", err);
       res.status(500).json({ error: err?.message ?? "Analysis failed" });
+    }
+  });
+
+  // Re-extract: re-download from storage and attempt text extraction again, then auto-analyse
+  app.post("/api/admin/data-manager/:id/re-extract", requireAdmin, async (req, res) => {
+    try {
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Not found" });
+      if (!(doc as any).storageKey) return res.status(400).json({ error: "No stored file available for re-extraction" });
+
+      const { extractDocumentText } = await import("./data-manager-extractor");
+
+      // Reset to uploaded state
+      await storage.updateDataManagerDocument(req.params.id, {
+        extractionStatus: "uploaded",
+        errorMessage: null,
+        extractedText: null,
+      });
+
+      const buffer = await downloadFile((doc as any).storageKey);
+      if (!buffer) {
+        const updated = await storage.updateDataManagerDocument(req.params.id, {
+          extractionStatus: "failed",
+          errorMessage: "Could not download file from storage for re-extraction",
+        });
+        return res.json(updated);
+      }
+
+      const result = await extractDocumentText(buffer, (doc as any).fileType, doc.originalName, doc.id);
+      if (result.text && result.characterCount > 0) {
+        const extracted = await storage.updateDataManagerDocument(req.params.id, {
+          extractedText: result.text,
+          pageCount: result.pageCount,
+          characterCount: result.characterCount,
+          extractionStatus: "extracted",
+          extractionMethod: result.extractionMethod,
+          extractedAt: new Date(),
+          errorMessage: null,
+        });
+        res.json(extracted);
+        // Auto-trigger AI analysis in background
+        runDataManagerAnalysis(req.params.id).catch(err =>
+          console.error("[data-manager] Background re-analysis error:", err)
+        );
+      } else {
+        const isVisualDoc = ["pdf", "pptx", "ppt"].includes((doc as any).fileType ?? "");
+        const updated = await storage.updateDataManagerDocument(req.params.id, {
+          extractionStatus: isVisualDoc ? "scanned_pdf" : "failed",
+          errorMessage: isVisualDoc
+            ? "No text found — this appears to be an image-only or scanned document."
+            : (result.error ?? "No text could be extracted"),
+        });
+        return res.json(updated);
+      }
+    } catch (err: any) {
+      console.error("[data-manager] Re-extract error:", err);
+      return res.status(500).json({ error: err?.message ?? "Re-extraction failed" });
     }
   });
 

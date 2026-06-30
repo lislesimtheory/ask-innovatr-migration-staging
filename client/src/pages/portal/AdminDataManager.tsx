@@ -30,7 +30,8 @@ interface DataManagerDoc {
   aiSummary: string | null;
   detectedIndustry: string | null;
   metaTags: string[] | null;
-  extractionStatus: "uploaded" | "extracted" | "analysing" | "analysed" | "ai_ready" | "failed";
+  extractionStatus: "uploaded" | "extracted" | "analysing" | "analysed" | "ai_ready" | "failed" | "scanned_pdf";
+  storageLocation?: "object-storage" | "disk";
   errorMessage: string | null;
   fileUrl: string | null;
   storageKey: string | null;
@@ -83,12 +84,13 @@ interface LibraryStudy {
 }
 
 const STATUS_CONFIG = {
-  uploaded:  { label: "Uploaded",   color: "bg-gray-100 text-gray-700",     step: 1 },
-  extracted: { label: "Extracted",  color: "bg-blue-100 text-blue-700",     step: 2 },
-  analysing: { label: "Analysing…", color: "bg-amber-100 text-amber-700",   step: 3 },
-  analysed:  { label: "Analysed",   color: "bg-violet-100 text-violet-700", step: 3 },
-  ai_ready:  { label: "AI Ready",   color: "bg-green-100 text-green-700",   step: 4 },
-  failed:    { label: "Failed",     color: "bg-red-100 text-red-700",       step: 0 },
+  uploaded:    { label: "Uploaded",     color: "bg-gray-100 text-gray-700",     step: 1 },
+  extracted:   { label: "Extracted",    color: "bg-blue-100 text-blue-700",     step: 2 },
+  analysing:   { label: "Analysing…",   color: "bg-amber-100 text-amber-700",   step: 3 },
+  analysed:    { label: "Analysed",     color: "bg-violet-100 text-violet-700", step: 3 },
+  ai_ready:    { label: "AI Ready",     color: "bg-green-100 text-green-700",   step: 4 },
+  failed:      { label: "Failed",       color: "bg-red-100 text-red-700",       step: 0 },
+  scanned_pdf: { label: "Scanned PDF",  color: "bg-amber-100 text-amber-700",   step: 0 },
 };
 
 const FILE_ICONS: Record<string, typeof FileText> = {
@@ -108,7 +110,7 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
     { key: "ai_ready",  label: "AI Ready" },
   ];
   const currentStep = STATUS_CONFIG[status]?.step ?? 0;
-  const isFailed = status === "failed";
+  const isFailed = status === "failed" || status === "scanned_pdf";
   const isAnalysing = status === "analysing";
 
   return (
@@ -135,7 +137,8 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
           </div>
         );
       })}
-      {isFailed && <Badge className="bg-red-100 text-red-700 border-red-200 text-[11px]">Failed</Badge>}
+      {status === "failed" && <Badge className="bg-red-100 text-red-700 border-red-200 text-[11px]">Failed</Badge>}
+      {status === "scanned_pdf" && <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-[11px]">Scanned PDF</Badge>}
     </div>
   );
 }
@@ -756,10 +759,12 @@ function DocDetailPanel({
   const [localReportCategory, setLocalReportCategory] = useState<string>("");
   const [localCompanyId, setLocalCompanyId] = useState<string>("");
   const [analysing, setAnalysing] = useState(false);
+  const [reExtracting, setReExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [showFullText, setShowFullText] = useState(false);
+  const prevStatusRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (doc) {
@@ -773,6 +778,18 @@ function DocDetailPanel({
     }
   }, [doc]);
 
+  // Show a toast when analysis completes (transition: analysing → ai_ready)
+  useEffect(() => {
+    if (!doc) return;
+    if (prevStatusRef.current === "analysing" && doc.extractionStatus === "ai_ready") {
+      toast({
+        title: "Analysis complete",
+        description: `"${doc.friendlyName || doc.originalName}" is now AI-ready.`,
+      });
+    }
+    prevStatusRef.current = doc.extractionStatus;
+  }, [doc?.extractionStatus]);
+
   const handleAnalyse = async () => {
     setAnalysing(true);
     try {
@@ -785,6 +802,21 @@ function DocDetailPanel({
       toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
     } finally {
       setAnalysing(false);
+    }
+  };
+
+  const handleReExtract = async () => {
+    setReExtracting(true);
+    try {
+      const res = await fetch(`/api/admin/data-manager/${docId}/re-extract`, { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Re-extraction failed");
+      await refetch();
+      onUpdated();
+      toast({ title: "Re-extraction started", description: "Text extraction is running. AI analysis will follow automatically." });
+    } catch (err: any) {
+      toast({ title: "Re-extraction failed", description: err.message, variant: "destructive" });
+    } finally {
+      setReExtracting(false);
     }
   };
 
@@ -862,6 +894,7 @@ function DocDetailPanel({
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const isDocAnalysing = doc.extractionStatus === "analysing";
   const canAnalyse = !isDocAnalysing && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready");
+  const canReExtract = !isDocAnalysing && !reExtracting && doc.storageKey != null && doc.extractionStatus !== "scanned_pdf";
   const canPush = (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
     && !doc.pushedToLibrary;
   const pushLabel = doc.docType === "trend" ? "Add to Trend Library" : doc.docType === "study" ? "Add to Client Reports (Study)" : "Add to Client Reports";
@@ -881,6 +914,15 @@ function DocDetailPanel({
               {doc.pageCount != null ? ` · ${doc.pageCount} ${doc.fileType === "csv" ? "rows" : "pages"}` : ""}
               {doc.fileSizeBytes ? ` · ${(doc.fileSizeBytes / 1024).toFixed(0)} KB` : ""}
             </p>
+            {doc.storageLocation && (
+              <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded mt-0.5 ${
+                doc.storageLocation === "object-storage"
+                  ? "bg-violet-50 text-violet-600"
+                  : "bg-gray-100 text-gray-500"
+              }`}>
+                {doc.storageLocation === "object-storage" ? "Cloud storage" : "Disk storage"}
+              </span>
+            )}
             {doc.fileUrl ? (
               <a
                 href={doc.fileUrl}
@@ -902,12 +944,21 @@ function DocDetailPanel({
 
       <StatusStepper status={doc.extractionStatus} />
 
-      {doc.errorMessage && (
+      {doc.extractionStatus === "scanned_pdf" && (
+        <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-800">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium">Scanned or image-only document</p>
+            <p className="text-xs mt-0.5 opacity-75">No text could be extracted. This file appears to contain only images or scans. Re-upload a text-based version or OCR-processed copy to enable AI analysis.</p>
+          </div>
+        </div>
+      )}
+      {doc.extractionStatus === "failed" && doc.errorMessage && (
         <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 border border-red-200 text-sm text-red-700">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <p className="font-medium">Processing failed</p>
-            <p className="text-xs mt-0.5 opacity-75">This document could not be processed. Try re-uploading, or contact support if the issue persists.</p>
+            <p className="text-xs mt-0.5 opacity-75">This document could not be processed. Try re-extracting, or re-upload if the issue persists.</p>
           </div>
         </div>
       )}
@@ -1047,6 +1098,12 @@ function DocDetailPanel({
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             AI analysis in progress…
           </div>
+        )}
+        {canReExtract && (
+          <Button size="sm" variant="outline" onClick={handleReExtract} disabled={reExtracting} data-testid="button-re-extract-doc">
+            {reExtracting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5 mr-1" />}
+            {reExtracting ? "Extracting..." : "Re-extract"}
+          </Button>
         )}
         {canAnalyse && (
           <Button size="sm" variant="outline" onClick={handleAnalyse} disabled={analysing} data-testid="button-analyse-doc">

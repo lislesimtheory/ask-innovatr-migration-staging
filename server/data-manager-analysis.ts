@@ -1,0 +1,59 @@
+import { storage } from "./storage";
+
+/**
+ * Run OpenAI analysis on an already-extracted Data Manager document.
+ * Advances status: extracted/analysed → analysing → ai_ready
+ * On failure, reverts to "extracted" with an error message.
+ */
+export async function runDataManagerAnalysis(docId: string): Promise<void> {
+  const doc = await storage.getDataManagerDocument(docId);
+  if (!doc || !doc.extractedText) return;
+
+  await storage.updateDataManagerDocument(docId, { extractionStatus: "analysing" });
+
+  try {
+    const OpenAI = (await import("openai")).default;
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+    const snippet = doc.extractedText.slice(0, 8000);
+    const prompt = `Analyse the following document text and return a JSON object with these exact fields:
+- "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
+- "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").
+- "tags": An array of 5–10 short, relevant meta tags (strings) that will help an AI retrieve this document when answering research questions. Include topic, methodology, geography, consumer segment, and category tags where applicable.
+
+Respond with only valid JSON, no markdown.
+
+Document text:
+${snippet}`;
+
+    const completion = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: prompt }],
+      max_completion_tokens: 600,
+    });
+
+    const raw = completion.choices[0]?.message?.content ?? "{}";
+    let parsed: any = {};
+    try {
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch?.[0] ?? "{}");
+    } catch { parsed = {}; }
+
+    await storage.updateDataManagerDocument(docId, {
+      aiSummary: parsed.summary ?? null,
+      detectedIndustry: parsed.industry ?? null,
+      metaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+      characterCount: doc.extractedText.length,
+      extractionStatus: "ai_ready",
+      aiReady: true,
+      analysedAt: new Date(),
+      errorMessage: null,
+    });
+  } catch (err: any) {
+    console.error("[data-manager] AI analysis failed for doc", docId, err?.message);
+    await storage.updateDataManagerDocument(docId, {
+      extractionStatus: "extracted",
+      errorMessage: `AI analysis failed: ${err?.message ?? "unknown error"}`,
+    });
+  }
+}
