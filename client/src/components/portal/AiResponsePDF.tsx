@@ -4,18 +4,52 @@ import type { AiPdfProps } from '@/lib/downloadAiPdf';
 
 export type { AiPdfProps };
 
-function extractNumericValue(text: string): number | null {
+function extractNumericValue(text: string): { value: number; display: string } | null {
+  // 1. Direct percentage: "72%", "72.5%"
   const pct = text.match(/(\d+(?:\.\d+)?)\s*%/);
-  if (pct) return parseFloat(pct[1]);
+  if (pct) {
+    const v = parseFloat(pct[1]);
+    if (v > 0 && v <= 100) return { value: v, display: `${v}%` };
+  }
+
+  // 2. "scored N" / "score N": "scored 74", "IDEA score 68"
   const score = text.match(/(?:score|scored)[^0-9]*(\d+(?:\.\d+)?)/i);
   if (score) {
     const v = parseFloat(score[1]);
-    return v <= 100 ? v : null;
+    if (v > 0 && v <= 100) return { value: v, display: String(v) };
   }
+
+  // 3. "X in 10": "7 in 10 consumers" → 70%
+  const inTen = text.match(/\b(\d+(?:\.\d+)?)\s+in\s+10\b/i);
+  if (inTen) {
+    const v = Math.round(parseFloat(inTen[1]) * 10);
+    if (v > 0 && v <= 100) return { value: v, display: `${inTen[1]}/10` };
+  }
+
+  // 4. "X out of Y": "4 out of 5", "3 out of 10" → normalised %
+  const outOf = text.match(/\b(\d+(?:\.\d+)?)\s+out\s+of\s+(\d+(?:\.\d+)?)\b/i);
+  if (outOf) {
+    const x = parseFloat(outOf[1]);
+    const y = parseFloat(outOf[2]);
+    if (y > 0) {
+      const v = Math.round((x / y) * 100);
+      if (v > 0 && v <= 100) return { value: v, display: `${outOf[1]}/${outOf[2]}` };
+    }
+  }
+
+  // 5. Decimal score "N.N/5" or "N.N / 10": "4.2/5", "7.8 / 10" → normalised %
+  const decScore = text.match(/\b(\d+\.\d+)\s*\/\s*(5|10)\b/);
+  if (decScore) {
+    const x = parseFloat(decScore[1]);
+    const base = parseFloat(decScore[2]);
+    const v = Math.round((x / base) * 100);
+    if (v > 0 && v <= 100) return { value: v, display: `${decScore[1]}/${decScore[2]}` };
+  }
+
   return null;
 }
 
-type ChartItem = { label: string; value: number };
+type ChartItem = { label: string; value: number; displayValue: string };
 
 const styles = StyleSheet.create({
   page: {
@@ -350,7 +384,7 @@ function FindingsBarChart({ items }: { items: ChartItem[] }) {
                 ry={3}
               />
             </Svg>
-            <Text style={styles.chartRowValue}>{item.value}%</Text>
+            <Text style={styles.chartRowValue}>{item.displayValue}</Text>
           </View>
         );
       })}
@@ -378,13 +412,13 @@ export function AiResponsePDF({
 
   const chartItems: ChartItem[] = findings
     .map(f => {
-      const value = extractNumericValue(f.text);
-      if (value === null || value <= 0 || value > 100) return null;
+      const extracted = extractNumericValue(f.text);
+      if (extracted === null) return null;
       const label =
         f.sourceTitle && f.sourceTitle.length < 38
           ? f.sourceTitle
           : f.text.slice(0, 30) + (f.text.length > 30 ? '\u2026' : '');
-      return { label, value } as ChartItem;
+      return { label, value: extracted.value, displayValue: extracted.display } as ChartItem;
     })
     .filter((item): item is ChartItem => item !== null)
     .slice(0, 7);
@@ -460,7 +494,7 @@ export function AiResponsePDF({
         )}
 
         {/* ── Bar chart (numeric findings only) ───────────── */}
-        {chartItems.length >= 2 && (
+        {chartItems.length >= 1 && (
           <View style={styles.chartSection}>
             <Text style={styles.chartLabel}>NUMERIC FINDINGS</Text>
             <FindingsBarChart items={chartItems} />
