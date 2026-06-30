@@ -7175,6 +7175,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         recommendations,
         reportsAnalysed,
         sectionsReviewed,
+        deepResearch: deepResearch ?? false,
       });
 
       sendEvent({ type: "done" });

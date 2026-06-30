@@ -7,6 +7,7 @@ import {
   BookOpen, FlaskConical, ExternalLink, RotateCcw,
   Brain, AlertTriangle, Lock, FileText,
   ArrowRight, Phone, FileSearch, Download, Loader2,
+  Microscope,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -107,6 +108,7 @@ interface AIMeta {
   citations: { id: string; title: string; series: string; excerpt: string; url: string; score: number }[];
   recommendations: Array<string | AIRecommendation>;
   reportsAnalysed: number;
+  deepResearch?: boolean;
 }
 
 interface TokenUsage {
@@ -504,9 +506,19 @@ function MessageBubble({ msg, isAdmin, query }: { msg: StreamMessage; isAdmin: b
           </div>
         )}
 
-        {/* Action row: token footnote + PDF download */}
+        {/* Action row: deep-research badge + token footnote + PDF download */}
         {!msg.streaming && (msg.usage || msg.meta) && (
           <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+            {msg.meta?.deepResearch && (
+              <div
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium"
+                style={{ background: "rgba(85,102,238,0.08)", color: VIO, border: "1px solid rgba(85,102,238,0.18)" }}
+                data-testid="ra-deep-research-badge"
+              >
+                <Microscope className="w-2.5 h-2.5" />
+                Deep Research
+              </div>
+            )}
             {msg.usage && (
               <div
                 className="flex items-center gap-1 text-[10px]"
@@ -877,6 +889,7 @@ export default function ResearchAssistant({
                 citations: event.citations ?? [],
                 recommendations: event.recommendations ?? [],
                 reportsAnalysed: event.reportsAnalysed ?? 0,
+                deepResearch: event.deepResearch ?? false,
               };
             } else if (event.type === "done") {
               const doneUsage: TokenUsage | null = event.usage ?? null;

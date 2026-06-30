@@ -5,7 +5,7 @@ import {
   Send, Info, X, BookOpen, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2, Lock,
-  Download, Loader2,
+  Download, Loader2, Microscope,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -53,6 +53,7 @@ interface MetaPayload {
   findings?:        Array<string | AIFinding>;
   recommendations?: Array<string | { action: string; cta?: string; ctaType?: string }>;
   citations?:       Array<{ type: string; label: string; url?: string }>;
+  deepResearch?:    boolean;
 }
 
 function findingText(f: string | AIFinding): string {
@@ -705,12 +706,12 @@ export function AskInnovatrBar({
               return copy;
             });
           } else if (event.type === "meta") {
-            const { findings, recommendations, citations } = event;
-            accMeta = { findings, recommendations, citations };
+            const { findings, recommendations, citations, deepResearch } = event;
+            accMeta = { findings, recommendations, citations, deepResearch };
             setMessages(prev => {
               const copy = [...prev];
               const last = copy[copy.length - 1];
-              if (last?.role === "ai") copy[copy.length - 1] = { ...last, meta: { findings, recommendations, citations } };
+              if (last?.role === "ai") copy[copy.length - 1] = { ...last, meta: { findings, recommendations, citations, deepResearch } };
               return copy;
             });
           } else if (event.type === "error") {
@@ -1556,6 +1557,15 @@ export function AskInnovatrBar({
                     );
                   })}
                 </ul>
+              </div>
+            )}
+            {msg.meta.deepResearch && (
+              <div className="flex items-center gap-1 self-start px-1.5 py-0.5 rounded text-[10px] font-medium"
+                style={{ background: "rgba(85,102,238,0.07)", color: "#5566EE", border: "1px solid rgba(85,102,238,0.16)" }}
+                data-testid="ask-deep-research-badge"
+              >
+                <Microscope className="w-2.5 h-2.5 flex-shrink-0" />
+                Deep Research
               </div>
             )}
           </div>
