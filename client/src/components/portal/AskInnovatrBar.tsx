@@ -5,7 +5,7 @@ import {
   Send, Info, X, BookOpen, Layers, BookMarked,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2, Lock,
-  Download, Loader2, Microscope,
+  Download, Loader2, Microscope, Copy, Check,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -393,6 +393,83 @@ function AskPdfDownloadButton({ msg, query }: { msg: ChatMessage; query: string 
         ? <Loader2 className="w-2.5 h-2.5 animate-spin" />
         : <Download className="w-2.5 h-2.5" />}
       {busy ? "Generating…" : "Download PDF"}
+    </button>
+  );
+}
+
+// ── Copy-to-clipboard button (per completed AI message) ───────────────────────
+function buildCopyText(msg: ChatMessage): string {
+  const meta = msg.meta;
+  const lines: string[] = [];
+
+  lines.push(msg.content.trim());
+
+  const findings = meta?.findings ?? [];
+  if (findings.length > 0) {
+    lines.push("");
+    lines.push("Key findings:");
+    for (const f of findings) {
+      const text  = typeof f === "string" ? f : (f as any).text ?? "";
+      const src   = typeof f !== "string" ? ((f as any).sourceTitle ?? "") : "";
+      const series = typeof f !== "string" ? ((f as any).series ?? "") : "";
+      const suffix = [src, series].filter(Boolean).join(" — ");
+      lines.push(`• ${text}${suffix ? ` (${suffix})` : ""}`);
+    }
+  }
+
+  const citations = meta?.citations ?? [];
+  if (citations.length > 0) {
+    lines.push("");
+    lines.push("Sources:");
+    for (const c of citations) {
+      const title  = (c as any).label ?? (c as any).title ?? "Source";
+      const series = (c as any).type  ?? (c as any).series ?? "";
+      lines.push(`• ${title}${series ? ` — ${series}` : ""}`);
+    }
+  }
+
+  if (meta?.deepResearch) {
+    lines.push("");
+    lines.push("(Generated via Deep Research — cross-referenced multiple reports)");
+  }
+
+  return lines.join("\n");
+}
+
+function AskCopyButton({ msg }: { msg: ChatMessage }) {
+  const [copied, setCopied] = useState(false);
+  const meta = msg.meta;
+  if (!meta) return null;
+
+  const handleClick = async () => {
+    if (copied) return;
+    try {
+      await navigator.clipboard.writeText(buildCopyText(msg));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable — silently ignore
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      title="Copy answer to clipboard"
+      data-testid="ask-copy-answer"
+      className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full transition-opacity"
+      style={{
+        background: copied ? "#16A34A14" : "#3A2FBF14",
+        color:      copied ? "#16A34A"   : "#3A2FBF",
+        border:     `1px solid ${copied ? "#16A34A25" : "#3A2FBF25"}`,
+        cursor: "pointer",
+      }}
+    >
+      {copied
+        ? <Check className="w-2.5 h-2.5" />
+        : <Copy  className="w-2.5 h-2.5" />}
+      {copied ? "Copied!" : "Copy"}
     </button>
   );
 }
@@ -1847,7 +1924,8 @@ export function AskInnovatrBar({
                       <>
                         {renderAiContent(msg)}
                         {!msg.streaming && msg.meta && (
-                          <div className="mt-2 flex justify-end">
+                          <div className="mt-2 flex justify-end gap-2">
+                            <AskCopyButton msg={msg} />
                             <AskPdfDownloadButton
                               msg={msg}
                               query={i > 0 && messages[i - 1]?.role === "user" ? messages[i - 1].content : "Research Query"}
