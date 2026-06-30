@@ -1254,7 +1254,7 @@ export const insertDataManagerDocumentSchema = createInsertSchema(dataManagerDoc
   fileType: z.string().min(1),
   mimeType: z.string().min(1),
   docType: z.enum(["trend", "client", "study"]).default("trend"),
-  extractionStatus: z.enum(["uploaded", "extracted", "analysed", "ai_ready", "failed"]).default("uploaded"),
+  extractionStatus: z.enum(["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed"]).default("uploaded"),
 });
 
 export type InsertDataManagerDocument = z.infer<typeof insertDataManagerDocumentSchema>;

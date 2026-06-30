@@ -30,7 +30,7 @@ interface DataManagerDoc {
   aiSummary: string | null;
   detectedIndustry: string | null;
   metaTags: string[] | null;
-  extractionStatus: "uploaded" | "extracted" | "analysed" | "ai_ready" | "failed";
+  extractionStatus: "uploaded" | "extracted" | "analysing" | "analysed" | "ai_ready" | "failed";
   errorMessage: string | null;
   fileUrl: string | null;
   storageKey: string | null;
@@ -83,11 +83,12 @@ interface LibraryStudy {
 }
 
 const STATUS_CONFIG = {
-  uploaded:  { label: "Uploaded",  color: "bg-gray-100 text-gray-700",   step: 1 },
-  extracted: { label: "Extracted", color: "bg-blue-100 text-blue-700",   step: 2 },
-  analysed:  { label: "Analysed",  color: "bg-violet-100 text-violet-700", step: 3 },
-  ai_ready:  { label: "AI Ready",  color: "bg-green-100 text-green-700", step: 4 },
-  failed:    { label: "Failed",    color: "bg-red-100 text-red-700",     step: 0 },
+  uploaded:  { label: "Uploaded",   color: "bg-gray-100 text-gray-700",     step: 1 },
+  extracted: { label: "Extracted",  color: "bg-blue-100 text-blue-700",     step: 2 },
+  analysing: { label: "Analysing…", color: "bg-amber-100 text-amber-700",   step: 3 },
+  analysed:  { label: "Analysed",   color: "bg-violet-100 text-violet-700", step: 3 },
+  ai_ready:  { label: "AI Ready",   color: "bg-green-100 text-green-700",   step: 4 },
+  failed:    { label: "Failed",     color: "bg-red-100 text-red-700",       step: 0 },
 };
 
 const FILE_ICONS: Record<string, typeof FileText> = {
@@ -108,24 +109,28 @@ function StatusStepper({ status }: { status: DataManagerDoc["extractionStatus"] 
   ];
   const currentStep = STATUS_CONFIG[status]?.step ?? 0;
   const isFailed = status === "failed";
+  const isAnalysing = status === "analysing";
 
   return (
     <div className="flex items-center gap-1">
       {steps.map((step, i) => {
-        const done = !isFailed && currentStep > i;
-        const active = !isFailed && currentStep === i + 1;
+        const done = !isFailed && currentStep > i + 1;
+        const active = !isFailed && currentStep === i + 1 && !isAnalysing;
+        const inProgress = isAnalysing && step.key === "analysed";
+        const prevDone = !isFailed && (isAnalysing ? i < 2 : currentStep > i);
         return (
           <div key={step.key} className="flex items-center gap-1">
             <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
-              done ? "bg-green-100 border-green-300 text-green-700" :
+              (done || prevDone) && !inProgress ? "bg-green-100 border-green-300 text-green-700" :
+              inProgress ? "bg-amber-100 border-amber-300 text-amber-700" :
               active ? "bg-violet-100 border-violet-300 text-violet-700" :
               "bg-gray-50 border-gray-200 text-gray-400"
             }`}>
-              {done ? <Check className="w-3 h-3" /> : null}
-              {step.label}
+              {inProgress ? <Loader2 className="w-3 h-3 animate-spin" /> : (done || prevDone) && !inProgress ? <Check className="w-3 h-3" /> : null}
+              {inProgress ? "Analysing…" : step.label}
             </div>
             {i < steps.length - 1 && (
-              <div className={`w-4 h-px ${done ? "bg-green-300" : "bg-gray-200"}`} />
+              <div className={`w-4 h-px ${(done || prevDone) && !inProgress ? "bg-green-300" : "bg-gray-200"}`} />
             )}
           </div>
         );
@@ -737,6 +742,10 @@ function DocDetailPanel({
   const { data: doc, isLoading, refetch } = useQuery<DataManagerDoc>({
     queryKey: ["/api/admin/data-manager", docId],
     queryFn: () => fetch(`/api/admin/data-manager/${docId}`).then(r => r.json()),
+    refetchInterval: (query) => {
+      const status = query.state.data?.extractionStatus;
+      return status === "analysing" ? 2000 : false;
+    },
   });
 
   const [localFriendlyName, setLocalFriendlyName] = useState<string>("");
@@ -851,7 +860,8 @@ function DocDetailPanel({
   }
 
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
-  const canAnalyse = doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready";
+  const isDocAnalysing = doc.extractionStatus === "analysing";
+  const canAnalyse = !isDocAnalysing && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready");
   const canPush = (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
     && !doc.pushedToLibrary;
   const pushLabel = doc.docType === "trend" ? "Add to Trend Library" : doc.docType === "study" ? "Add to Client Reports (Study)" : "Add to Client Reports";
@@ -1032,10 +1042,16 @@ function DocDetailPanel({
       </div>
 
       <div className="flex flex-wrap gap-2 pt-2 border-t">
+        {isDocAnalysing && (
+          <div className="flex items-center gap-1.5 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            AI analysis in progress…
+          </div>
+        )}
         {canAnalyse && (
           <Button size="sm" variant="outline" onClick={handleAnalyse} disabled={analysing} data-testid="button-analyse-doc">
             {analysing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
-            {analysing ? "Analysing..." : "Run AI Analysis"}
+            {analysing ? "Analysing..." : "Re-analyse"}
           </Button>
         )}
         {canPush && (
@@ -1148,7 +1164,7 @@ export default function AdminDataManager() {
       if (result.extractionStatus === "extracted") {
         toast({
           title: "Uploaded & extracted",
-          description: `${file.name} — ${result.characterCount?.toLocaleString()} characters extracted. Ready to analyse.`,
+          description: `${file.name} — ${result.characterCount?.toLocaleString()} characters extracted. AI analysis starting automatically…`,
         });
         setSelectedDocId(result.id);
       } else if (result.extractionStatus === "failed") {
@@ -1503,7 +1519,8 @@ export default function AdminDataManager() {
                         const FileIcon = FILE_ICONS[doc.fileType] ?? File;
                         const cfg = STATUS_CONFIG[doc.extractionStatus];
                         const isSelected = selectedDocId === doc.id;
-                        const canAnalyse = doc.extractionStatus === "extracted";
+                        const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
+                        const canAnalyse = doc.extractionStatus === "extracted" && analysingId !== doc.id;
                         const company = companies.find(c => c.id === doc.companyId);
 
                         return (
@@ -1517,26 +1534,30 @@ export default function AdminDataManager() {
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
                               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
+                                {isDocAnalysing ? (
+                                  <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                    Analysingu2026
+                                  </Badge>
+                                ) : (
+                                  <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
+                                )}
                                 <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${doc.docType === "trend" ? "border-violet-300 text-violet-700" : doc.docType === "study" ? "border-blue-400 text-blue-700" : "border-blue-300 text-blue-700"}`}>
                                   {doc.docType === "trend" ? "Trend" : doc.docType === "study" ? `Study${company ? `: ${company.name}` : ""}` : `Client${company ? `: ${company.name}` : ""}`}
                                 </Badge>
                                 {doc.detectedIndustry && (
                                   <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
                                 )}
-                                {canAnalyse && (
+                                {canAnalyse && !isDocAnalysing && (
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-5 px-2 text-[11px] border-violet-300 text-violet-700"
+                                    className="h-5 px-2 text-[11px] border-violet-300 text-violet-700 hover:bg-violet-50"
                                     onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
-                                    disabled={analysingId === doc.id}
                                     data-testid={`button-analyse-${doc.id}`}
                                   >
-                                    {analysingId === doc.id
-                                      ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                      : <Sparkles className="w-3 h-3 mr-1" />}
-                                    {analysingId === doc.id ? "Running…" : "Run with AI"}
+                                    <Sparkles className="w-3 h-3 mr-1" />
+                                    Run with AI
                                   </Button>
                                 )}
                               </div>

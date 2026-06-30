@@ -8280,8 +8280,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     const doc = await storage.getDataManagerDocument(docId);
     if (!doc || !doc.extractedText) return;
 
-    // Mark as "analysed" immediately so the UI shows progress during the AI call
-    await storage.updateDataManagerDocument(docId, { extractionStatus: "analysed" });
+    // Mark as "analysing" immediately so the UI shows progress during the AI call
+    await storage.updateDataManagerDocument(docId, { extractionStatus: "analysing" });
 
     try {
       const OpenAI = (await import("openai")).default;
