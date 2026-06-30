@@ -223,3 +223,37 @@ export async function optionalAuth(
 export function apiError(res: Response, status: number, error: string, code?: string): void {
   res.status(status).json({ error, code: code || "ERROR" });
 }
+
+/**
+ * Guard for member-accessible routes that accept a companyId parameter.
+ * Returns true (safe to proceed) when:
+ *   - the supplied companyId matches the session's effective company, OR
+ *   - the caller is a platform admin (admins may operate on any company via
+ *     session-company switching — POST /api/admin/session-company).
+ * Returns false and sends a 403 response when the check fails.
+ *
+ * Usage:
+ *   if (!requireSameCompany(req, res, suppliedCompanyId)) return;
+ */
+export function requireSameCompany(
+  req: AuthenticatedRequest,
+  res: Response,
+  suppliedCompanyId: string | null | undefined,
+): boolean {
+  if (!req.user) {
+    res.status(401).json({ error: "Not authenticated", code: "AUTH_REQUIRED" });
+    return false;
+  }
+  // Admins operate via session-company impersonation — they are always permitted.
+  const isAdmin = req.user.role === "ADMIN" || isAdminUser(req.user.email);
+  if (isAdmin) return true;
+  const sessionCompanyId = req.user.companyId ?? null;
+  if (suppliedCompanyId && suppliedCompanyId !== sessionCompanyId) {
+    res.status(403).json({
+      error: "Forbidden: company scope mismatch",
+      code: "COMPANY_SCOPE_MISMATCH",
+    });
+    return false;
+  }
+  return true;
+}

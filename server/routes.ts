@@ -5450,7 +5450,26 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
       const isBasicStudy = validated.studyType.toLowerCase().includes("basic");
       let finalBasicCreditsUsed = 0;
       let finalProCreditsUsed = 0;
-      let companyIdStr: string | null = null;
+
+      // ── Resolve session context early (IDOR fix) ───────────────────────────────
+      // The session is checked BEFORE companyId is assigned so that authenticated
+      // users' company is always locked to the session value. A client-supplied
+      // companyId in the body cannot be used to bill a different company's credits.
+      let isMember = false;
+      let sessionCompanyId: string | null = null;
+      const sessionToken = req.cookies?.session;
+      if (sessionToken) {
+        try {
+          const tokenHash = hashSessionToken(sessionToken);
+          const session = await storage.getSessionByTokenHash(tokenHash);
+          if (session && !isExpired(session.expiresAt)) {
+            isMember = true;
+            sessionCompanyId = session.companyId ?? null;
+          }
+        } catch (e) {
+          // Session check failed — treat as unauthenticated
+        }
+      }
 
       // Determine credit deduction requirement
       // - "credits" payment: deduction required, reject if insufficient
@@ -5458,14 +5477,18 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
       // - "online" payment: no credit deduction
       const isOnlinePayment = validated.paymentMethod === "online";
 
-      if (validated.paymentMethod === "credits" && !validated.companyId) {
+      if (validated.paymentMethod === "credits" && !sessionCompanyId && !validated.companyId) {
         return res.status(400).json({
           success: false,
           error: "Company account required for credit payments",
         });
       }
 
-      if (validated.companyId) {
+      // Security: authenticated users' companyId is always taken from the session —
+      // the client-supplied body value is ignored to prevent cross-company billing.
+      // Unauthenticated (public brief form) submissions may still supply a companyId.
+      let companyIdStr: string | null = sessionCompanyId;
+      if (!companyIdStr && validated.companyId) {
         companyIdStr = String(validated.companyId);
       }
 
@@ -5492,21 +5515,6 @@ Rules: insights = 2–3 items. nextActions = 2–3 items. If no data, nextAction
         description: `Brief launch${isInvoicePayment ? " (invoice billing)" : ""}: ${validated.studyType} study (${creditsRequired} concept${creditsRequired > 1 ? 's' : ''})`,
         userId: validated.userId || null,
       } : null;
-
-      // Check if user is logged in to determine pricing tier
-      let isMember = false;
-      const sessionToken = req.cookies?.session;
-      if (sessionToken) {
-        try {
-          const tokenHash = hashSessionToken(sessionToken);
-          const session = await storage.getSessionByTokenHash(tokenHash);
-          if (session && !isExpired(session.expiresAt)) {
-            isMember = true;
-          }
-        } catch (e) {
-          // Session check failed, treat as non-member
-        }
-      }
       
       // Calculate price for online payments - member vs standard pricing
       const BASIC_PRICE_STANDARD = 5500;  // R5,500 for non-members
@@ -7380,12 +7388,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   });
 
   // Admin-only: list archived threads for a company
-  app.get("/api/member/ask/threads/archived", requireAuth, async (req: AuthenticatedRequest, res) => {
+  // requireAdmin: only platform admins can view archived Ask threads.
+  // To view a specific company's archived threads, switch the admin's active company
+  // first via POST /api/admin/session-company, then call this endpoint.
+  // The ?companyId query param was removed to prevent IDOR — company scope is always
+  // derived from the session's effective company.
+  app.get("/api/member/ask/threads/archived", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
-      const sessionUser = req.user!;
-      const adminUser = isAdminUser(sessionUser.email) || sessionUser.role === "ADMIN";
-      if (!adminUser) return res.status(403).json({ error: "Admins only" });
-      const companyId = (req.query.companyId as string) ?? sessionUser.companyId ?? null;
+      const companyId = req.user!.companyId ?? null;
       if (!companyId) return res.json([]);
       const threads = await storage.getArchivedRaThreadsForCompany(companyId);
       res.json(threads.filter(t => t.sources.startsWith("ask_")));
