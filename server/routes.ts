@@ -8865,6 +8865,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           dmAiSummary: (r as any).dmAiSummary ?? null,
           dmAiIndustry: (r as any).dmAiIndustry ?? null,
           dmMetaTags: (r as any).dmMetaTags ?? [],
+          pdfUrl: r.pdfUrl ?? null,
         })));
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
@@ -8892,6 +8893,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           dmAiSummary: (s as any).dmAiSummary ?? null,
           dmAiIndustry: (s as any).dmAiIndustry ?? null,
           dmMetaTags: (s as any).dmMetaTags ?? [],
+          briefId: s.briefId ?? null,
         })));
     } catch (err: any) {
       res.status(500).json({ error: err?.message });

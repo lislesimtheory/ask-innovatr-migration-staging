@@ -65,6 +65,7 @@ interface LibraryReport {
   dmAiSummary: string | null;
   dmAiIndustry: string | null;
   dmMetaTags: string[];
+  pdfUrl: string | null;
 }
 
 interface LibraryStudy {
@@ -1784,6 +1785,15 @@ export default function AdminDataManager() {
                                   </Button>
                                 )}
                               </div>
+                              {(doc.storageKey || doc.fileUrl) && (
+                                <p
+                                  className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
+                                  title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}
+                                >
+                                  <span className="text-gray-400">{doc.storageLocation === "object-storage" ? "obj" : "disk"}:</span>{" "}
+                                  {doc.storageKey || doc.fileUrl}
+                                </p>
+                              )}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <Button
@@ -1849,6 +1859,15 @@ export default function AdminDataManager() {
                                   <span className="text-[11px] text-amber-600">No text</span>
                                 )}
                               </div>
+                              {(doc.storageKey || doc.fileUrl) && (
+                                <p
+                                  className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
+                                  title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}
+                                >
+                                  <span className="text-gray-400">{doc.storageLocation === "object-storage" ? "obj" : "disk"}:</span>{" "}
+                                  {doc.storageKey || doc.fileUrl}
+                                </p>
+                              )}
                             </div>
                             <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
                           </div>
