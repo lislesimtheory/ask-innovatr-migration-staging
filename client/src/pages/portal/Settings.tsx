@@ -748,7 +748,7 @@ export default function Settings() {
                       </Link>
                     </div>
                     <p className="text-sm text-violet-800/80 leading-relaxed">
-                      The Ask Innovatr AI research assistant is designed around strict data isolation. Your company's research data, uploaded documents, and conversation history are never visible to other organisations on the platform and are never used to train AI models. This page explains exactly what happens to your data when you use the AI assistant.
+                      Ask Innovatr is designed around strict data isolation. Your company's research data, uploaded documents, and conversation history are never visible to other organisations on the platform and are never used to train AI models. This page explains exactly what happens to your data when you use the AI assistant.
                     </p>
                   </div>
                 </div>
@@ -898,7 +898,7 @@ export default function Settings() {
               <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
                 <p>Each AI response consumes tokens — a measure of text volume. Your company has a monthly token budget that resets on the 1st of each month. This is tracked server-side and is never influenced by client data.</p>
                 <p>If your monthly budget is reached, the assistant will notify you. Access resumes automatically at the next reset. Innovatr admins can adjust budgets for enterprise accounts.</p>
-                <p>Token counts are stored per message for transparency. You can see your current usage on the <strong className="text-foreground">Research Assistant</strong> page.</p>
+                <p>Token counts are stored per message for transparency. You can see your current usage on the <strong className="text-foreground">Ask Innovatr</strong> page.</p>
               </CardContent>
             </Card>
 
@@ -916,7 +916,7 @@ export default function Settings() {
               <CardContent>
                 <div className="space-y-3">
                   {[
-                    { icon: Eye,    label: "Your company admins",     can: "View thread titles and conversation history for all users in your organisation via the Research Assistant admin dashboard. This supports quality assurance and usage reviews." },
+                    { icon: Eye,    label: "Your company admins",     can: "View thread titles and conversation history for all users in your organisation via the Ask Innovatr admin dashboard. This supports quality assurance and usage reviews." },
                     { icon: Shield, label: "Innovatr administrators", can: "Access platform-wide threads and uploaded documents for support and platform integrity purposes only. Innovatr staff operate under confidentiality obligations and do not share client data between organisations." },
                     { icon: EyeOff, label: "Other companies",         can: "Cannot see your threads, documents, study data, or any context injected into your AI sessions — ever." },
                   ].map(({ icon: Icon, label, can }) => (
@@ -974,7 +974,7 @@ export default function Settings() {
               <CardContent className="space-y-3">
                 <div className="grid sm:grid-cols-2 gap-3 text-sm">
                   {[
-                    { right: "Delete conversation threads", how: "Delete individual threads directly from the Research Assistant page at any time." },
+                    { right: "Delete conversation threads", how: "Delete individual threads directly from the Ask Innovatr page at any time." },
                     { right: "Remove uploaded documents", how: "Delete uploaded files from the Data Manager. Removal from the AI knowledge base takes effect immediately." },
                     { right: "Export your data", how: "Contact support@innovatr.co.za to request an export of your conversation history or uploaded documents." },
                     { right: "Opt out of AI features", how: "If your organisation does not want to use the AI assistant, contact your account manager to disable it for your account." },
@@ -986,7 +986,7 @@ export default function Settings() {
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed border-t pt-3">
-                  Last reviewed: June 2025. For questions about this policy, email <a href="mailto:support@innovatr.co.za" className="underline underline-offset-2">support@innovatr.co.za</a>. This notice applies to the Ask Innovatr AI research assistant and the Data Manager knowledge base features.
+                  Last reviewed: June 2025. For questions about this policy, email <a href="mailto:support@innovatr.co.za" className="underline underline-offset-2">support@innovatr.co.za</a>. This notice applies to Ask Innovatr and the Data Manager knowledge base features.
                 </p>
               </CardContent>
             </Card>

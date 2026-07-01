@@ -395,7 +395,7 @@ const sections = [
           <CheckLi>
             <strong>Company administrators</strong> (users with admin roles within the Client's
             organisation) can view thread titles and full conversation history for all users in
-            their organisation via the Research Assistant admin dashboard. This supports quality
+            their organisation via the Ask Innovatr admin dashboard. This supports quality
             assurance and internal usage reviews.
           </CheckLi>
           <CheckLi>
@@ -434,7 +434,7 @@ const sections = [
           </CheckLi>
           <CheckLi>
             <strong>Right to delete.</strong> Individual conversation threads can be deleted
-            directly in the Research Assistant interface. Requests for bulk deletion of conversation
+            directly in the Ask Innovatr interface. Requests for bulk deletion of conversation
             history or uploaded documents can be submitted to Innovatr support and will be
             completed within 5 business days.
           </CheckLi>
@@ -562,8 +562,8 @@ export default function AiDataProtection() {
             AI &amp; Data Protection Policy
           </h1>
           <p style={{ color: "rgba(255,255,255,0.65)", marginTop: 16, fontSize: 16, lineHeight: 1.7 }}>
-            How Innovatr collects, processes, stores, and protects data in the Ask Innovatr AI
-            Research Assistant and Data Manager knowledge base.
+            How Innovatr collects, processes, stores, and protects data in the Ask Innovatr
+            AI assistant and Data Manager knowledge base.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 24, marginTop: 28 }}>
             <div className="ai-policy-hero-meta" style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>

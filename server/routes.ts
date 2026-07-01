@@ -7500,6 +7500,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // Uses a blended GPT-4o-mini rate: midpoint of $0.15/1M input + $0.60/1M output
       // ≈ $0.000000375 per token. Accurate enough for a budget indicator.
       const estimatedSpendUsd = tokensUsed * 0.000000375;
+      const creditMode   = (settings as any)?.creditMode ?? "queries";
+      const queriesUsed  = (settings as any)?.queriesUsed ?? 0;
+      const monthlyQueryBudget = (settings as any)?.monthlyQueryBudget ?? 25;
+      const queriesRemaining   = Math.max(0, monthlyQueryBudget - queriesUsed);
+      const queryPctUsed = monthlyQueryBudget > 0
+        ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
+        : 0;
+      const raTier = (settings as any)?.raTier ?? null;
       res.json({
         isEnabled,
         tokensUsed,
@@ -7507,6 +7515,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         pctUsed,
         budgetResetAt: settings?.budgetResetAt ?? null,
         estimatedSpendUsd,
+        creditMode,
+        queriesUsed,
+        monthlyQueryBudget,
+        queriesRemaining,
+        queryPctUsed,
+        raTier,
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });

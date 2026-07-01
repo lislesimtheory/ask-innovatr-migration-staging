@@ -1698,9 +1698,9 @@ export default function AdminCompanyDetail() {
                             </div>
 
                             {!dataFilesByReport[report.id] ? (
-                              <p className="text-xs text-muted-foreground italic">Attach CSV data, PPTX decks, PDFs, images, videos or infographics to power the AI Research Assistant.</p>
+                              <p className="text-xs text-muted-foreground italic">Attach CSV data, PPTX decks, PDFs, images, videos or infographics to power Ask Innovatr.</p>
                             ) : csvFiles.length === 0 ? (
-                              <p className="text-xs text-muted-foreground italic">No assets yet — attach files to enrich the AI Research Assistant with your study materials.</p>
+                              <p className="text-xs text-muted-foreground italic">No assets yet — attach files to enrich Ask Innovatr with your study materials.</p>
                             ) : (
                               <div className="space-y-1.5">
                                 {csvFiles.map(file => {

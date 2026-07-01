@@ -132,6 +132,12 @@ interface RaStatus {
   monthlyTokenBudget: number;
   pctUsed: number;
   budgetResetAt: string | null;
+  creditMode: "queries" | "tokens" | "usd";
+  queriesUsed: number;
+  monthlyQueryBudget: number;
+  queriesRemaining: number;
+  queryPctUsed: number;
+  raTier: string | null;
 }
 
 /* ── Starter questions (generated from studies context) ─────── */
@@ -911,7 +917,7 @@ export default function ResearchAssistant({
       }
     } catch (err: any) {
       if (err?.name !== "AbortError") {
-        toast({ title: "Error", description: "Could not reach the research assistant. Please try again.", variant: "destructive" });
+        toast({ title: "Error", description: "Could not reach Ask Innovatr. Please try again.", variant: "destructive" });
         setMessages(prev => prev.slice(0, -1));
       }
     } finally {
@@ -1034,9 +1040,16 @@ export default function ResearchAssistant({
   }
 
   /* ── Limit exhausted state ── */
-  if (raStatus && raStatus.pctUsed >= 100) {
-    const resetDate = raStatus.budgetResetAt
-      ? new Date(raStatus.budgetResetAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+  const isQueryMode = !raStatus || raStatus.creditMode === "queries";
+  const isLimitExhausted = raStatus && (
+    isQueryMode ? raStatus.queriesUsed >= raStatus.monthlyQueryBudget : raStatus.pctUsed >= 100
+  );
+  if (isLimitExhausted) {
+    const resetDate = raStatus!.budgetResetAt
+      ? new Date(raStatus!.budgetResetAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      : null;
+    const tierLabel = raStatus!.raTier
+      ? { STARTER: "Starter", GROWTH: "Growth", SCALE: "Scale", ENTERPRISE: "Enterprise" }[raStatus!.raTier] ?? raStatus!.raTier
       : null;
     return (
       <div className="flex items-center justify-center min-h-[420px]">
@@ -1047,24 +1060,36 @@ export default function ResearchAssistant({
           >
             <AlertTriangle className="w-8 h-8" style={{ color: AMBER_DK }} />
           </div>
-          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Monthly limit reached</div>
-          <p className="text-sm leading-relaxed mb-3" style={{ color: N500 }}>
-            Your account has used {raStatus.tokensUsed.toLocaleString()} of {raStatus.monthlyTokenBudget.toLocaleString()} monthly tokens.
-            {resetDate ? ` Budget resets on ${resetDate}.` : " Contact your account manager to increase your budget."}
+          <div className="text-base font-semibold mb-2" style={{ color: VDK }}>Monthly query limit reached</div>
+          {tierLabel && (
+            <div className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full mb-3"
+              style={{ background: `${VIO}15`, color: VIO }}>
+              {tierLabel} plan
+            </div>
+          )}
+          <p className="text-sm leading-relaxed mb-1" style={{ color: VDK }}>
+            <strong>{raStatus!.queriesUsed} of {raStatus!.monthlyQueryBudget} queries used</strong> this month
+          </p>
+          <p className="text-sm leading-relaxed mb-4" style={{ color: N500 }}>
+            {resetDate ? `Your limit resets on ${resetDate}.` : "Contact your account manager to increase your query allowance."}
           </p>
           <a
             href="mailto:hannah@innovatr.co.za"
             className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg text-white"
             style={{ background: CORAL }}
           >
-            Contact us
+            Contact us to upgrade
           </a>
         </div>
       </div>
     );
   }
 
-  const isNearLimit = raStatus && raStatus.pctUsed >= 80 && raStatus.pctUsed < 100;
+  const isNearLimit = raStatus && (
+    isQueryMode
+      ? raStatus.queriesRemaining <= Math.max(2, Math.ceil(raStatus.monthlyQueryBudget * 0.2)) && raStatus.queriesUsed > 0
+      : raStatus.pctUsed >= 80 && raStatus.pctUsed < 100
+  );
 
   return (
     <div className="flex gap-5 min-h-[560px]">
@@ -1125,7 +1150,7 @@ export default function ResearchAssistant({
         </div>
 
         {/* Near-limit warning banner */}
-        {isNearLimit && (
+        {isNearLimit && raStatus && (
           <div
             className="px-5 py-2.5 flex items-center gap-2 text-xs flex-shrink-0"
             style={{ background: AMBER_LT, borderBottom: `1px solid rgba(184,145,26,0.2)` }}
@@ -1133,15 +1158,19 @@ export default function ResearchAssistant({
           >
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: AMBER_DK }} />
             <span style={{ color: AMBER_DK }}>
-              {(() => {
-                const remaining = raStatus.monthlyTokenBudget - raStatus.tokensUsed;
-                const queriesLeft = Math.max(0, Math.floor(remaining / 500));
-                return (
-                  <>
-                    <strong>{queriesLeft} {queriesLeft === 1 ? "query" : "queries"} remaining</strong> this month — you've used {raStatus.pctUsed}% of your budget.
-                  </>
-                );
-              })()}
+              {isQueryMode ? (
+                <>
+                  <strong>{raStatus.queriesRemaining} {raStatus.queriesRemaining === 1 ? "query" : "queries"} left</strong> this month
+                  {" "}({raStatus.queriesUsed} of {raStatus.monthlyQueryBudget} used)
+                  {raStatus.raTier ? ` · ${raStatus.raTier} plan` : ""}
+                </>
+              ) : (
+                <>
+                  <strong>{raStatus.monthlyTokenBudget - raStatus.tokensUsed > 0
+                    ? `${Math.max(0, Math.floor((raStatus.monthlyTokenBudget - raStatus.tokensUsed) / 500))} queries left`
+                    : "Budget nearly full"}</strong> — {raStatus.pctUsed}% of monthly budget used
+                </>
+              )}
             </span>
           </div>
         )}
