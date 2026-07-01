@@ -287,7 +287,7 @@ type PillKey = (typeof PILLS)[number]["key"];
 // Short description shown below active source pills
 const PILL_DESC: Record<PillKey, string> = {
   trends:   "IRL, Insights & Launch trend reports",
-  research: "Your proprietary docs, past studies, and knowledge base",
+  research: "Your research docs, uploaded files & past studies",
   deep:     "Broad market knowledge beyond your library",
 };
 
@@ -597,12 +597,20 @@ export function AskInnovatrBar({
   const [showTrendList,       setShowTrendList]       = useState(false);
   const [showDataManagerList, setShowDataManagerList] = useState(false);
   const [showStudyDmList,     setShowStudyDmList]     = useState(false);
+  const [showMyDocsList,      setShowMyDocsList]      = useState(false);
   const [expandedReportId,    setExpandedReportId]    = useState<string | null>(null);
   const [expandedDmDocId,     setExpandedDmDocId]     = useState<string | null>(null);
+  const [expandedMyDocId,     setExpandedMyDocId]     = useState<string | null>(null);
   const [selectedTrendIds,    setSelectedTrendIds]    = useState<Set<string>>(new Set());
   const [selectedDmDocIds,       setSelectedDmDocIds]       = useState<Set<string>>(new Set());
+  const [selectedMyDocIds,       setSelectedMyDocIds]       = useState<Set<string>>(new Set());
   const [autoSelected,           setAutoSelected]           = useState(false);
   const [autoDmSelected,         setAutoDmSelected]         = useState(false);
+  const [autoMyDocsSelected,     setAutoMyDocsSelected]     = useState(false);
+  // Trends Library filters
+  const [trendFilterRecommended, setTrendFilterRecommended] = useState(false);
+  const [trendFilterIndustry,    setTrendFilterIndustry]    = useState<string | null>(null);
+  const [trendFilterCategory,    setTrendFilterCategory]    = useState<string | null>(null);
   const [input,              setInput]              = useState("");
   const [messages,           setMessages]           = useState<ChatMessage[]>([]);
   const [expanded,           setExpanded]           = useState(false);
@@ -672,13 +680,26 @@ export function AskInnovatrBar({
     staleTime: 60_000,
   });
   // DM docs with docType "trend" go into the Trends Library section.
-  // DM docs with docType "client" go into the Knowledge Base section.
+  // DM docs with docType "client" go into the My Research section.
   // DM docs with docType "study" go into the My Studies section.
   const trendTypeDmDocs = dmDocs.filter(d => d.docType === "trend");
   const clientDmDocs    = dmDocs.filter(d => d.docType === "client");
   const studyDmDocs     = dmDocs.filter(d => d.docType === "study");
   // Keep legacy alias so auto-select and context-building code keeps working unchanged
   const trendDmDocs = dmDocs;
+
+  // Member-uploaded documents (from the member documents table, separate from DM docs)
+  interface MemberDoc { id: string; title: string; filename: string; aiSummary?: string | null; aiTags?: string[] | null; status: string; isAiReady: boolean; mimeType: string }
+  const { data: myDocs = [] } = useQuery<MemberDoc[]>({
+    queryKey: ["/api/member/documents", effectiveCompanyId],
+    queryFn: async () => {
+      const r = await fetch("/api/member/documents", { credentials: "include" });
+      if (!r.ok) return [];
+      return r.json() as Promise<MemberDoc[]>;
+    },
+    staleTime: 60_000,
+  });
+  const myAiDocs = myDocs.filter(d => d.isAiReady);
 
   const { data: askThreads = [], refetch: refetchAskThreads } = useQuery<AskThread[]>({
     queryKey: ["/api/member/ask/threads/all", effectiveCompanyId],
@@ -704,13 +725,20 @@ export function AskInnovatrBar({
     setSelectedDmDocIds(new Set(trendDmDocs.map(d => d.id)));
   }, [trendDmDocs, autoDmSelected]);
 
+  // ── Auto-select all AI-ready member docs on load ──────────────────────────
+  useEffect(() => {
+    if (autoMyDocsSelected || myAiDocs.length === 0) return;
+    setAutoMyDocsSelected(true);
+    setSelectedMyDocIds(new Set(myAiDocs.map(d => d.id)));
+  }, [myAiDocs, autoMyDocsSelected]);
+
   // ── Derived ───────────────────────────────────────────────────────────────
   const researchOn   = studiesOn || reportsOn;
   const sources      = deriveSource(trendsOn, studiesOn);
   const noneSelected = !trendsOn && !researchOn && !deepOn;
   // True when My Research is the only active source but contains no documents
   const emptyReportSource = researchOn && !trendsOn &&
-    clientDmDocs.length === 0 && studyDmDocs.length === 0;
+    clientDmDocs.length === 0 && studyDmDocs.length === 0 && myAiDocs.length === 0;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -835,6 +863,9 @@ export function AskInnovatrBar({
           }),
           ...(reportsOn && selectedDmDocIds.size > 0 && {
             dataManagerDocIds: Array.from(selectedDmDocIds),
+          }),
+          ...(reportsOn && selectedMyDocIds.size > 0 && {
+            memberDocIds: Array.from(selectedMyDocIds),
           }),
         }),
         signal: controller.signal,
@@ -975,9 +1006,14 @@ export function AskInnovatrBar({
     setExpanded(false);
     setShowTrendList(false);
     setShowDataManagerList(false);
+    setShowStudyDmList(false);
+    setShowMyDocsList(false);
     setSelectedTrendIds(new Set());
     setSelectedDmDocIds(new Set());
+    setSelectedMyDocIds(new Set());
     setAutoSelected(false);
+    setAutoDmSelected(false);
+    setAutoMyDocsSelected(false);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
@@ -987,7 +1023,7 @@ export function AskInnovatrBar({
     const totalTrends = trendReports.length + trendTypeDmDocs.length;
     if (key === "trends")   return totalTrends > 0 ? String(totalTrends) : null;
     if (key === "research") {
-      const total = myStudies.length + clientDmDocs.length + studyDmDocs.length;
+      const total = myStudies.length + clientDmDocs.length + studyDmDocs.length + myAiDocs.length;
       return total > 0 ? String(total) : null;
     }
     return null;
@@ -1100,13 +1136,101 @@ export function AskInnovatrBar({
         </button>
 
         {/* Expandable list */}
-        {showTrendList && (
-          <div className="max-h-64 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
-            {totalCount === 0 ? (
-              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No trend reports available.</p>
-            ) : (
-              <>
-                {trendReports.map(report => {
+        {showTrendList && (() => {
+          // ── Compute unique industries for filter pill row ──
+          const uniqueIndustries = Array.from(new Set(
+            trendReports
+              .map(r => r.industryTag ?? r.industry)
+              .filter((x): x is string => !!x)
+          )).sort();
+          const CATEGORIES = ["IRL", "Insights", "Launch", "Inside"];
+
+          // ── Apply active filters ──
+          const filteredTrendReports = trendReports.filter(r => {
+            if (trendFilterRecommended && !isRecommended(r)) return false;
+            if (trendFilterIndustry) {
+              const ri = (r.industryTag ?? r.industry ?? "").toLowerCase();
+              if (ri !== trendFilterIndustry.toLowerCase()) return false;
+            }
+            if (trendFilterCategory && r.category?.toLowerCase() !== trendFilterCategory.toLowerCase()) return false;
+            return true;
+          });
+          const filteredTrendDmDocs = trendTypeDmDocs.filter(d => {
+            if (trendFilterRecommended && !isDmRecommended(d)) return false;
+            if (trendFilterCategory && d.reportCategory?.toLowerCase() !== trendFilterCategory.toLowerCase()) return false;
+            return true;
+          });
+          const filteredTotal = filteredTrendReports.length + filteredTrendDmDocs.length;
+          const hasAnyFilter = trendFilterRecommended || !!trendFilterIndustry || !!trendFilterCategory;
+
+          const chipBase = (active: boolean) => ({
+            padding: "1px 7px",
+            borderRadius: 999,
+            fontSize: 9,
+            fontWeight: 700,
+            cursor: "pointer",
+            border: `1px solid ${active ? accentColor : N200}`,
+            background: active ? accentColor : "transparent",
+            color: active ? "#fff" : N500,
+            textTransform: "uppercase" as const,
+            letterSpacing: "0.05em",
+            lineHeight: "1.6",
+          });
+
+          return (
+            <>
+              {/* Filter chips row */}
+              <div
+                className="flex items-center gap-1.5 px-3 py-2 flex-wrap"
+                style={{ borderTop: `1px solid ${N200}`, background: accentColor + "04" }}
+              >
+                <span className="text-[9px] font-semibold uppercase tracking-widest flex-shrink-0" style={{ color: N400 }}>Filter:</span>
+                <button
+                  onClick={() => setTrendFilterRecommended(p => !p)}
+                  style={chipBase(trendFilterRecommended)}
+                  data-testid={`${testIdPrefix}-filter-recommended`}
+                >
+                  Recommended
+                </button>
+                {CATEGORIES.map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setTrendFilterCategory(p => p?.toLowerCase() === cat.toLowerCase() ? null : cat)}
+                    style={chipBase(trendFilterCategory?.toLowerCase() === cat.toLowerCase())}
+                    data-testid={`${testIdPrefix}-filter-cat-${cat.toLowerCase()}`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+                {uniqueIndustries.slice(0, 6).map(ind => (
+                  <button
+                    key={ind}
+                    onClick={() => setTrendFilterIndustry(p => p?.toLowerCase() === ind.toLowerCase() ? null : ind)}
+                    style={chipBase(trendFilterIndustry?.toLowerCase() === ind.toLowerCase())}
+                    data-testid={`${testIdPrefix}-filter-ind-${ind.toLowerCase()}`}
+                  >
+                    {ind}
+                  </button>
+                ))}
+                {hasAnyFilter && (
+                  <button
+                    onClick={() => { setTrendFilterRecommended(false); setTrendFilterIndustry(null); setTrendFilterCategory(null); }}
+                    style={{ ...chipBase(false), color: CORAL, borderColor: CORAL + "50" }}
+                    data-testid={`${testIdPrefix}-filter-clear`}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-64 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
+                {filteredTotal === 0 ? (
+                  <p className="text-xs px-4 py-3" style={{ color: N400 }}>
+                    {hasAnyFilter ? "No reports match the selected filters." : "No trend reports available."}
+                  </p>
+                ) : (
+                  <>
+                    {filteredTrendReports.map(report => {
                   const rid        = String(report.id);
                   const isOpen     = expandedReportId === rid;
                   const isSelected = selectedTrendIds.has(rid);
@@ -1194,7 +1318,7 @@ export function AskInnovatrBar({
                 })}
 
                 {/* DM trend documents shown inline in Trends Library */}
-                {trendTypeDmDocs.map(doc => {
+                {filteredTrendDmDocs.map(doc => {
                   const isOpen = expandedDmDocId === doc.id;
                   const isSel  = selectedDmDocIds.has(doc.id);
                   const name   = (doc.friendlyName || doc.originalName).replace(/\.[^.]+$/, "");
@@ -1272,7 +1396,9 @@ export function AskInnovatrBar({
               </>
             )}
           </div>
-        )}
+            </>
+          );
+        })()}
       </div>
     );
   }
@@ -1292,7 +1418,7 @@ export function AskInnovatrBar({
         >
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: DM_COLOR }}>
-              Knowledge Base — {clientDmDocs.length} doc{clientDmDocs.length !== 1 ? "s" : ""}
+              My Research — {clientDmDocs.length} report{clientDmDocs.length !== 1 ? "s" : ""}
             </span>
             {selCount > 0 && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: DM_COLOR, color: "#fff" }}>
@@ -1329,7 +1455,7 @@ export function AskInnovatrBar({
         {showDataManagerList && (
           <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
             {clientDmDocs.length === 0 ? (
-              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No knowledge base documents available.</p>
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No research documents available.</p>
             ) : (
               clientDmDocs.map(doc => {
                 const isOpen = expandedDmDocId === doc.id;
@@ -1520,6 +1646,130 @@ export function AskInnovatrBar({
                           <div className="flex flex-wrap gap-1 mt-1">
                             {doc.aiTags.slice(0, 5).map(tag => (
                               <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: STUDY_COLOR + "12", color: STUDY_COLOR }}>
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── My Documents (member-uploaded docs) list ──────────────────────────────
+  function renderMyDocsList() {
+    const DOC_COLOR = "#7C3AED"; // purple — distinct from teal (research) and blue (studies)
+    const selCount = myAiDocs.filter(d => selectedMyDocIds.has(d.id)).length;
+    return (
+      <div style={{ borderTop: `1px solid ${N200}` }}>
+        <button
+          onClick={() => setShowMyDocsList(s => !s)}
+          className="w-full flex items-center justify-between px-4 py-2.5 text-left transition-colors"
+          style={{ background: DOC_COLOR + "06" }}
+          data-testid={`${testIdPrefix}-my-docs-toggle`}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: DOC_COLOR }}>
+              My Documents — {myAiDocs.length} file{myAiDocs.length !== 1 ? "s" : ""}
+            </span>
+            {selCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: DOC_COLOR, color: "#fff" }}>
+                {selCount} added
+              </span>
+            )}
+            {myAiDocs.length > 0 && selCount < myAiDocs.length && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedMyDocIds(new Set(myAiDocs.map(d => d.id))); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: DOC_COLOR + "20", color: DOC_COLOR }}
+                data-testid={`${testIdPrefix}-my-docs-select-all`}
+              >
+                Select all
+              </button>
+            )}
+            {selCount > 0 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedMyDocIds(new Set()); }}
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-opacity hover:opacity-80"
+                style={{ background: DOC_COLOR + "20", color: DOC_COLOR }}
+                data-testid={`${testIdPrefix}-my-docs-deselect-all`}
+              >
+                Deselect all
+              </button>
+            )}
+          </div>
+          {showMyDocsList
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" style={{ color: DOC_COLOR }} />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: DOC_COLOR }} />
+          }
+        </button>
+
+        {showMyDocsList && (
+          <div className="max-h-56 overflow-y-auto" style={{ borderTop: `1px solid ${N200}` }}>
+            {myAiDocs.length === 0 ? (
+              <p className="text-xs px-4 py-3" style={{ color: N400 }}>No uploaded documents ready for AI use.</p>
+            ) : (
+              myAiDocs.map(doc => {
+                const isOpen = expandedMyDocId === doc.id;
+                const isSel  = selectedMyDocIds.has(doc.id);
+                const ext    = doc.filename.split(".").pop()?.toLowerCase() ?? "doc";
+                return (
+                  <div key={doc.id} style={{ borderBottom: `1px solid ${N200}` }}>
+                    <div
+                      className="flex items-center gap-2 px-4 py-2"
+                      style={{ background: isOpen ? DOC_COLOR + "06" : isSel ? DOC_COLOR + "04" : "transparent" }}
+                    >
+                      <button
+                        onClick={() => setExpandedMyDocId(isOpen ? null : doc.id)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        data-testid={`${testIdPrefix}-my-doc-${doc.id}`}
+                      >
+                        <span
+                          className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                          style={{ background: DOC_COLOR + "15", color: DOC_COLOR }}
+                        >
+                          {ext}
+                        </span>
+                        <span className="flex-1 text-xs font-medium leading-snug line-clamp-1" style={{ color: VDK }}>
+                          {doc.title || doc.filename}
+                        </span>
+                        {isOpen
+                          ? <ChevronUp   className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                          : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
+                        }
+                      </button>
+                      <button
+                        onClick={() => setSelectedMyDocIds(prev => {
+                          const next = new Set(prev);
+                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                          return next;
+                        })}
+                        className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
+                        style={isSel
+                          ? { background: DOC_COLOR, color: "#fff" }
+                          : { background: DOC_COLOR + "15", color: DOC_COLOR, border: `1px solid ${DOC_COLOR}40` }
+                        }
+                        data-testid={`${testIdPrefix}-my-doc-toggle-${doc.id}`}
+                      >
+                        {isSel ? "✓ Added" : "+ Add"}
+                      </button>
+                    </div>
+                    {isOpen && (
+                      <div className="px-4 py-2.5" style={{ background: DOC_COLOR + "04", borderTop: `1px solid ${DOC_COLOR}15` }}>
+                        {doc.aiSummary && (
+                          <p className="text-[11px] leading-relaxed mb-1" style={{ color: N500 }}>{doc.aiSummary.slice(0, 300)}{doc.aiSummary.length > 300 ? "…" : ""}</p>
+                        )}
+                        {doc.aiTags && doc.aiTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {doc.aiTags.slice(0, 5).map(tag => (
+                              <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: DOC_COLOR + "12", color: DOC_COLOR }}>
                                 {tag}
                               </span>
                             ))}
@@ -2147,11 +2397,14 @@ export function AskInnovatrBar({
         {/* ── Trend reports list (below input when Trends Library is active) ── */}
         {trendsOn && (trendReports.length > 0 || trendTypeDmDocs.length > 0) && renderTrendList()}
 
-        {/* ── Knowledge Base (Data Manager docs) — visible when My Research is on ── */}
+        {/* ── My Research (Data Manager client docs) — visible when My Research is on ── */}
         {researchOn && clientDmDocs.length > 0 && renderDataManagerList()}
 
         {/* ── My Studies (Data Manager study docs) — visible when My Research is on ── */}
         {researchOn && studyDmDocs.length > 0 && renderStudyDmList()}
+
+        {/* ── My Documents (member-uploaded docs) — visible when My Research is on ── */}
+        {researchOn && myAiDocs.length > 0 && renderMyDocsList()}
       </div>
     </TooltipProvider>
   );

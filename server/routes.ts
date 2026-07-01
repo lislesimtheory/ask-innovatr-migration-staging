@@ -6953,6 +6953,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     phase: z.enum(["explore", "test", "act", "dashboard"]).optional(),
     deepResearch: z.boolean().optional(),
     skipKnowledgeBase: z.boolean().optional(),
+    // memberDocIds: optional list of member-uploaded document IDs to include as AI context.
+    // Only honoured for the authenticated member who owns the company's documents.
+    memberDocIds: z.array(z.string()).optional(),
   });
 
   app.post("/api/ai/query", optionalAuth, async (req: AuthenticatedRequest, res) => {
@@ -6962,7 +6965,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         return res.status(400).json({ error: "Invalid request", details: parsed.error.flatten() });
       }
 
-      const { query, sources, reportFilter, skipTrends, dataManagerDocIds, libraryReportIds, libraryStudyIds, history, phase, deepResearch, skipKnowledgeBase } = parsed.data;
+      const { query, sources, reportFilter, skipTrends, dataManagerDocIds, libraryReportIds, libraryStudyIds, history, phase, deepResearch, skipKnowledgeBase, memberDocIds } = parsed.data;
       const companyId = req.user?.companyId;
 
       // Switch to Server-Sent Events immediately so the client can start rendering
@@ -7227,17 +7230,44 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
+      // Fetch member-uploaded documents by explicit IDs, scoped to the authenticated user's company.
+      // Only honoured when the requester is an authenticated member and the IDs belong to their company.
+      const memberDocContextPromise: Promise<CsvDataSummary[]> =
+        (isAuthenticated && !isAdmin && companyId && memberDocIds && memberDocIds.length > 0)
+          ? (async (): Promise<CsvDataSummary[]> => {
+              try {
+                const companyDocs = await storage.getMemberDocumentsByCompanyId(companyId!);
+                const aiReadyIds  = new Set(companyDocs.filter(d => d.isAiReady).map(d => d.id));
+                const requested   = memberDocIds!.filter(id => aiReadyIds.has(id));
+                const docs        = companyDocs.filter(d => requested.includes(d.id));
+                return docs.map(d => ({
+                  filename:         d.title || d.filename,
+                  reportTitle:      d.title || d.filename,
+                  rowCount:         0,
+                  columns:          [],
+                  numericStats:     {},
+                  categoricalStats: {},
+                  extractedText:    (d.extractedText ?? d.aiSummary ?? "").slice(0, 5000),
+                  aiSummary:        d.aiSummary ?? null,
+                } as CsvDataSummary));
+              } catch {
+                return [];
+              }
+            })()
+          : Promise.resolve([] as CsvDataSummary[]);
+
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext, industryReportContext] = await Promise.all([
+      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext, industryReportContext, memberDocContext] = await Promise.all([
         pdfSearchPromise,
         libraryExtractPromise,
         dataManagerDocsPromise,
         explicitLibraryContextPromise,
         industryReportContextPromise,
+        memberDocContextPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext]);
+      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext, ...memberDocContext]);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
