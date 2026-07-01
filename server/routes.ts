@@ -9133,7 +9133,27 @@ ${snippet}`;
         // Try library report (reports table)
         const libraryReport = await storage.getReport(req.params.id);
         if (libraryReport) {
-          if (!libraryReport.pdfUrl) return res.status(400).json({ error: "This report has no PDF — use body text for analysis" });
+          if (!libraryReport.pdfUrl) {
+            // Body-text report: re-commit body to report_extracts
+            if (!libraryReport.body || libraryReport.body.trim().length < 10) {
+              return res.status(400).json({ error: "This report has no PDF and no body text to extract" });
+            }
+            const wordCount = libraryReport.body.split(/\s+/).filter(Boolean).length;
+            await storage.upsertReportExtract({
+              sourceType: "report",
+              sourceId: libraryReport.id,
+              storagePath: "",
+              fileName: libraryReport.title,
+              status: "extracted",
+              extractedText: libraryReport.body,
+              pageCount: null,
+              wordCount,
+              errorMessage: null,
+              extractedAt: new Date(),
+              extractionMethod: "text-layer",
+            } as any);
+            return res.json({ id: libraryReport.id, source: "report", extractionStatus: "extracted" });
+          }
           const { extractAndStore: extractAndStoreRpt } = await import("./pdf-extractor");
           await extractAndStoreRpt("report", libraryReport.id, libraryReport.pdfUrl, libraryReport.title);
           const updatedExtract = await storage.getReportExtract("report", libraryReport.id);

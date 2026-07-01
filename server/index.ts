@@ -176,7 +176,10 @@ app.use((req, res, next) => {
         }
       }
 
-      // Sweep Trend Library reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract
+      // ── Phase 0: Sweep Trend Library reports ──────────────────────────────
+      // Step A — body-text reports: commit body to report_extracts if missing/failed
+      // Step B — PDF reports: trigger extractAndStore if no/failed extract row
+      // Step C — AI analysis: run for any report with extracted text but no dmAnalysedAt
       const { extractAndStore } = await import("./pdf-extractor");
       const allLibraryReports = await storage.getAllReports();
       const allExtractsForSweep = await storage.listReportExtracts();
@@ -185,6 +188,44 @@ app.use((req, res, next) => {
           .filter(e => e.sourceType === "report")
           .map(e => [e.sourceId, e])
       );
+
+      // Step A: body-text reports without an extracted row
+      const bodyReportsNeedingExtract = allLibraryReports.filter(r => {
+        if ((r as any).isArchived) return false;
+        if (!r.body || r.body.trim().length < 10) return false;
+        if (r.pdfUrl) return false; // handled by Step B
+        const ext = rptExtractMapSweep.get(r.id);
+        return !ext || ext.status === "pending" || ext.status === "failed";
+      });
+      if (bodyReportsNeedingExtract.length > 0) {
+        log(`[readiness-sweep] Found ${bodyReportsNeedingExtract.length} body-text report(s) needing extract commit.`);
+        for (const r of bodyReportsNeedingExtract) {
+          try {
+            const wordCount = r.body!.split(/\s+/).filter(Boolean).length;
+            await storage.upsertReportExtract({
+              sourceType: "report",
+              sourceId: r.id,
+              storagePath: "",
+              fileName: r.title,
+              status: "extracted",
+              extractedText: r.body!,
+              pageCount: null,
+              wordCount,
+              errorMessage: null,
+              extractedAt: new Date(),
+              extractionMethod: "text-layer",
+            } as any);
+            // Refresh the map so Step C sees this entry
+            rptExtractMapSweep.set(r.id, { sourceId: r.id, status: "extracted", extractedText: r.body, extractedAt: new Date() } as any);
+            log(`[readiness-sweep] Committed body text (${wordCount} words) for library report "${r.title}"`);
+            await new Promise(resolve => setTimeout(resolve, 200));
+          } catch (rptErr: any) {
+            log(`[readiness-sweep] Error committing body text for report ${r.id}: ${rptErr?.message}`);
+          }
+        }
+      }
+
+      // Step B: PDF reports without an extracted row
       const rptNeedsExtraction = allLibraryReports.filter(r => {
         if ((r as any).isArchived) return false;
         if (!r.pdfUrl) return false;
@@ -196,6 +237,9 @@ app.use((req, res, next) => {
         for (const r of rptNeedsExtraction) {
           try {
             await extractAndStore("report", r.id, r.pdfUrl!, r.title);
+            // Refresh map so Step C sees it
+            const freshExtract = await storage.getReportExtract("report", r.id);
+            if (freshExtract) rptExtractMapSweep.set(r.id, freshExtract as any);
             log(`[readiness-sweep] Extracted text from library report "${r.title}"`);
             await new Promise(resolve => setTimeout(resolve, 500));
           } catch (rptErr: any) {
@@ -204,6 +248,47 @@ app.use((req, res, next) => {
         }
       } else {
         log("[readiness-sweep] All library reports with PDFs have extracted text.");
+      }
+
+      // Step C: run AI analysis for any report with extracted text but no dmAnalysedAt
+      const OpenAI = (await import("openai")).default;
+      const oaiForSweep = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const rptNeedsAnalysis = allLibraryReports.filter(r => {
+        if ((r as any).isArchived) return false;
+        if ((r as any).dmAnalysedAt) return false; // already done
+        const ext = rptExtractMapSweep.get(r.id);
+        return ext && (ext as any).status === "extracted" && (ext as any).extractedText;
+      });
+      if (rptNeedsAnalysis.length > 0) {
+        log(`[readiness-sweep] Found ${rptNeedsAnalysis.length} library report(s) needing AI analysis.`);
+        for (const r of rptNeedsAnalysis) {
+          try {
+            const ext = rptExtractMapSweep.get(r.id) as any;
+            const text = [r.title, r.teaser, ext?.extractedText ?? r.body].filter(Boolean).join("\n\n");
+            const snippet = text.slice(0, 8000);
+            const prompt = `Analyse the following report text and return a JSON object with these exact fields:\n- "summary": A 2–3 sentence summary.\n- "industry": The primary industry (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").\n- "tags": An array of 5–10 short, relevant meta tags.\n\nRespond with only valid JSON, no markdown.\n\nReport text:\n${snippet}`;
+            const completion = await oaiForSweep.chat.completions.create({
+              model: "gpt-4o-mini",
+              messages: [{ role: "user", content: prompt }],
+              max_completion_tokens: 600,
+            });
+            const raw = completion.choices[0]?.message?.content ?? "{}";
+            let parsed: any = {};
+            try { const m = raw.match(/\{[\s\S]*\}/); parsed = JSON.parse(m?.[0] ?? "{}"); } catch { parsed = {}; }
+            await storage.updateReport(r.id, {
+              dmAiSummary: parsed.summary ?? null,
+              dmAiIndustry: parsed.industry ?? null,
+              dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+              dmAnalysedAt: new Date(),
+            } as any);
+            log(`[readiness-sweep] AI analysis complete for library report "${r.title}" (${parsed.industry ?? "?"})`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          } catch (rptErr: any) {
+            log(`[readiness-sweep] Error analysing library report ${r.id}: ${rptErr?.message}`);
+          }
+        }
+      } else {
+        log("[readiness-sweep] All library reports with text are already AI-analysed.");
       }
 
       // Sweep client_reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract

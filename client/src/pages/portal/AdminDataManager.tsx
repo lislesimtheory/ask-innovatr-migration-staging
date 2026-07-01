@@ -901,7 +901,7 @@ function DocDetailPanel({
     : doc.source === "client_report"
     ? doc.fileUrl != null
     : doc.source === "report"
-    ? doc.fileUrl != null
+    ? (doc.fileUrl != null || doc.fileType === "body")
     : doc.storageKey != null;
   const canReExtract = !isDocAnalysing && !reExtracting && hasReExtractableFile && doc.extractionStatus !== "scanned_pdf";
   const canPush = !isLibraryReport
