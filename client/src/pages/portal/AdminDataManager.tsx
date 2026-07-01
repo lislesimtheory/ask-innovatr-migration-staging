@@ -1140,7 +1140,7 @@ function DocDetailPanel({
             {pushing ? "Publishing…" : pushLabel}
           </Button>
         )}
-        {doc.pushedToLibrary && (
+        {doc.pushedToLibrary && !isLibraryReport && (
           <Button size="sm" variant="outline" onClick={handleRemoveFromLibrary} disabled={removing} data-testid="button-remove-library"
             className="text-amber-700 border-amber-200">
             {removing ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <X className="w-3.5 h-3.5 mr-1" />}
