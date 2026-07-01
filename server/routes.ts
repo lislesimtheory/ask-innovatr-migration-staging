@@ -6223,6 +6223,57 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
+  // GET /api/admin/documents/all — unified view of all documents (data_manager + member_documents)
+  app.get("/api/admin/documents/all", requireAdmin, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const [dmDocs, memberDocs, allCompanies] = await Promise.all([
+        storage.listDataManagerDocuments(),
+        storage.getAllMemberDocuments(),
+        storage.getAllCompanies(),
+      ]);
+
+      const companyMap = new Map(allCompanies.map(c => [c.id, c.name]));
+
+      const unified: any[] = [
+        ...dmDocs.map(d => ({
+          id: d.id,
+          name: d.friendlyName || d.originalName,
+          sourceType: "data_manager" as const,
+          docType: d.docType,
+          companyId: d.companyId,
+          companyName: d.companyId ? (companyMap.get(d.companyId) ?? "Unknown") : "All Companies",
+          storageLocation: d.storageLocation === "object-storage"
+            ? "object-storage"
+            : d.storageKey
+              ? `disk: ${d.storageKey}`
+              : "disk",
+          aiStatus: d.extractionStatus,
+          isAiReady: d.extractionStatus === "ai_ready",
+          uploadedAt: d.uploadedAt,
+        })),
+        ...memberDocs.map(d => ({
+          id: d.id,
+          name: d.title || d.filename,
+          sourceType: "member_upload" as const,
+          docType: "member" as const,
+          companyId: d.companyId,
+          companyName: companyMap.get(d.companyId) ?? "Unknown",
+          storageLocation: d.storagePath,
+          aiStatus: d.isAiReady ? "ai_ready" : d.status,
+          isAiReady: d.isAiReady,
+          uploadedAt: d.createdAt,
+          filename: d.filename,
+          memberStatus: d.status,
+        })),
+      ];
+
+      unified.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+      res.json(unified);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
   // Get all studies (admin only)
   app.get("/api/admin/studies", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {

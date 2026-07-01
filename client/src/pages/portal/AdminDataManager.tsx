@@ -13,7 +13,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, MessageSquare, Send,
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
-  Clock, Plus, History, FlaskConical, Download,
+  Clock, Plus, History, FlaskConical, Download, Users, Layers,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -82,6 +82,21 @@ interface LibraryStudy {
   dmAiSummary: string | null;
   dmAiIndustry: string | null;
   dmMetaTags: string[];
+}
+
+interface UnifiedDoc {
+  id: string;
+  name: string;
+  sourceType: "data_manager" | "member_upload";
+  docType: string;
+  companyId: string | null;
+  companyName: string;
+  storageLocation: string;
+  aiStatus: string;
+  isAiReady: boolean;
+  uploadedAt: string;
+  filename?: string;
+  memberStatus?: string;
 }
 
 const STATUS_CONFIG = {
@@ -1183,7 +1198,10 @@ export default function AdminDataManager() {
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
-  const [docTab, setDocTab] = useState<"uploaded" | "trends" | "library">("uploaded");
+  const [docTab, setDocTab] = useState<"all_docs" | "uploaded" | "trends" | "library" | "member_docs">("all_docs");
+  const [allDocsCompanyFilter, setAllDocsCompanyFilter] = useState<string>("__all__");
+  const [allDocsSourceFilter, setAllDocsSourceFilter] = useState<string>("__all__");
+  const [allDocsAiFilter, setAllDocsAiFilter] = useState<string>("__all__");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [analysingReportId, setAnalysingReportId] = useState<string | null>(null);
@@ -1219,6 +1237,10 @@ export default function AdminDataManager() {
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/admin/companies"],
     select: (data: any[]) => data.map(c => ({ id: c.id, name: c.name })),
+  });
+
+  const { data: unifiedDocs = [], isLoading: unifiedLoading } = useQuery<UnifiedDoc[]>({
+    queryKey: ["/api/admin/documents/all"],
   });
 
   const handleUpload = useCallback(async (file: File) => {
@@ -1564,22 +1586,25 @@ export default function AdminDataManager() {
               </CardHeader>
 
               {/* Tab switcher */}
-              <div className="flex items-center gap-0 px-3 pt-2 border-b">
+              <div className="flex items-center gap-0 px-3 pt-2 border-b overflow-x-auto">
                 {([
-                  { key: "uploaded" as const, label: "Uploaded",                    count: docs.filter(d => !d.pushedToLibrary).length },
-                  { key: "trends"   as const, label: "Trend Library",               count: docs.filter(d => d.source === "report").length },
-                  { key: "library"  as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length },
-                ]).map(({ key, label, count }) => (
+                  { key: "all_docs"  as const, label: "All Docs",                    count: unifiedDocs.length,                                      icon: Layers },
+                  { key: "uploaded"  as const, label: "Uploaded",                    count: docs.filter(d => !d.pushedToLibrary).length,              icon: Upload },
+                  { key: "trends"    as const, label: "Trend Library",               count: docs.filter(d => d.source === "report").length,           icon: TrendingUp },
+                  { key: "library"   as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length,      icon: Library },
+                  { key: "member_docs" as const, label: "Member Docs",               count: unifiedDocs.filter(d => d.sourceType === "member_upload").length, icon: Users },
+                ]).map(({ key, label, count, icon: Icon }) => (
                   <button
                     key={key}
                     onClick={() => { setDocTab(key); setSelectedDocId(null); }}
                     data-testid={`button-doc-tab-${key}`}
-                    className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
+                    className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
                       docTab === key
                         ? "border-violet-500 text-violet-700"
                         : "border-transparent text-muted-foreground hover:text-gray-700"
                     }`}
                   >
+                    <Icon className="w-3 h-3" />
                     {label}
                     <span className="text-[10px] bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">{count}</span>
                   </button>
@@ -1587,6 +1612,124 @@ export default function AdminDataManager() {
               </div>
 
               <CardContent className="p-0">
+                {/* All Docs — unified view */}
+                {(docTab === "all_docs" || docTab === "member_docs") && (() => {
+                  const source = docTab === "member_docs" ? "member_upload" : allDocsSourceFilter;
+                  const filtered = unifiedDocs.filter(d => {
+                    if (docTab === "member_docs" || source !== "__all__") {
+                      if (d.sourceType !== (docTab === "member_docs" ? "member_upload" : source)) return false;
+                    }
+                    if (allDocsCompanyFilter !== "__all__" && (d.companyId ?? "__null__") !== allDocsCompanyFilter) return false;
+                    if (allDocsAiFilter === "ready" && !d.isAiReady) return false;
+                    if (allDocsAiFilter === "not_ready" && d.isAiReady) return false;
+                    return true;
+                  });
+
+                  const uniqueCompanies = Array.from(
+                    new Map(unifiedDocs.map(d => [d.companyId ?? "__null__", d.companyName])).entries()
+                  ).sort((a, b) => a[1].localeCompare(b[1]));
+
+                  return (
+                    <div>
+                      {/* Filters */}
+                      <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b bg-gray-50/50">
+                        {docTab === "all_docs" && (
+                          <Select value={allDocsSourceFilter} onValueChange={setAllDocsSourceFilter}>
+                            <SelectTrigger className="h-7 text-xs w-44" data-testid="select-source-filter">
+                              <SelectValue placeholder="Source type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__all__">All Sources</SelectItem>
+                              <SelectItem value="data_manager">Data Manager</SelectItem>
+                              <SelectItem value="member_upload">Member Uploads</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <Select value={allDocsCompanyFilter} onValueChange={setAllDocsCompanyFilter}>
+                          <SelectTrigger className="h-7 text-xs w-44" data-testid="select-company-filter">
+                            <SelectValue placeholder="Company" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">All Companies</SelectItem>
+                            {uniqueCompanies.map(([id, name]) => (
+                              <SelectItem key={id} value={id === "__null__" ? "__null__" : id}>{name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select value={allDocsAiFilter} onValueChange={setAllDocsAiFilter}>
+                          <SelectTrigger className="h-7 text-xs w-36" data-testid="select-ai-filter">
+                            <SelectValue placeholder="AI Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">All Statuses</SelectItem>
+                            <SelectItem value="ready">AI Ready</SelectItem>
+                            <SelectItem value="not_ready">Not Ready</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          {filtered.length} document{filtered.length !== 1 ? "s" : ""}
+                        </span>
+                      </div>
+
+                      {unifiedLoading ? (
+                        <div className="flex items-center justify-center py-10 gap-2 text-muted-foreground text-sm">
+                          <Loader2 className="w-4 h-4 animate-spin" /> Loading…
+                        </div>
+                      ) : filtered.length === 0 ? (
+                        <p className="text-sm text-muted-foreground text-center py-8">No documents found.</p>
+                      ) : (
+                        <div className="divide-y">
+                          {filtered.map(doc => {
+                            const isDataManager = doc.sourceType === "data_manager";
+                            const statusCfg = STATUS_CONFIG[doc.aiStatus as keyof typeof STATUS_CONFIG];
+                            const statusLabel = statusCfg?.label ?? doc.aiStatus;
+                            const statusColor = statusCfg?.color ?? "bg-gray-100 text-gray-700";
+                            const date = new Date(doc.uploadedAt);
+                            const dateStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
+
+                            return (
+                              <div
+                                key={doc.id}
+                                data-testid={`row-unified-doc-${doc.id}`}
+                                className="flex items-start gap-3 px-4 py-3"
+                              >
+                                <div className="mt-0.5 shrink-0">
+                                  {isDataManager
+                                    ? <FileText className="w-4 h-4 text-violet-400" />
+                                    : <Users className="w-4 h-4 text-blue-400" />
+                                  }
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{doc.name}</p>
+                                  {doc.filename && doc.filename !== doc.name && (
+                                    <p className="text-[11px] text-muted-foreground truncate">{doc.filename}</p>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                    <Badge className={`text-[10px] px-1.5 py-0 ${statusColor}`}>{statusLabel}</Badge>
+                                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${isDataManager ? "border-violet-300 text-violet-700" : "border-blue-300 text-blue-700"}`}>
+                                      {isDataManager ? "Data Manager" : "Member Upload"}
+                                    </Badge>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-gray-300 text-gray-600">
+                                      <Building2 className="w-2.5 h-2.5 mr-1 inline-block" />
+                                      {doc.companyName}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-[10px] text-muted-foreground mt-1 font-mono truncate" title={doc.storageLocation}>
+                                    {doc.storageLocation}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right text-[10px] text-muted-foreground whitespace-nowrap mt-0.5">
+                                  {dateStr}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Uploaded docs */}
                 {docTab === "uploaded" && (
                   unpushedDocs.length === 0 ? (

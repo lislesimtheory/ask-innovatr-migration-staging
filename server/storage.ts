@@ -326,6 +326,7 @@ export interface IStorage {
   createMemberDocument(data: InsertMemberDocument): Promise<MemberDocument>;
   getMemberDocument(id: string): Promise<MemberDocument | undefined>;
   getMemberDocumentsByCompanyId(companyId: string): Promise<MemberDocument[]>;
+  getAllMemberDocuments(): Promise<MemberDocument[]>;
   updateMemberDocument(id: string, data: Partial<MemberDocument>): Promise<MemberDocument>;
   deleteMemberDocument(id: string): Promise<void>;
   listAiReadyMemberDocuments(companyId: string): Promise<MemberDocument[]>;
@@ -2983,6 +2984,13 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(memberDocuments)
       .where(eq(memberDocuments.companyId, companyId))
+      .orderBy(desc(memberDocuments.createdAt));
+  }
+
+  async getAllMemberDocuments(): Promise<MemberDocument[]> {
+    return db
+      .select()
+      .from(memberDocuments)
       .orderBy(desc(memberDocuments.createdAt));
   }
 
