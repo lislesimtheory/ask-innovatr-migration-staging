@@ -1963,6 +1963,12 @@ export default function AdminDataManager() {
                             </div>
                             {isExpanded && (
                               <div className="bg-violet-50/30 border-t px-4 py-3 space-y-3">
+                                <div>
+                                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Storage Location</p>
+                                  <p className="text-[11px] font-mono text-gray-600 truncate">
+                                    {r.pdfUrl ? <><span className="text-gray-400">disk:</span> {r.pdfUrl}</> : <span className="text-gray-400">body text only (no file)</span>}
+                                  </p>
+                                </div>
                                 {r.dmAiSummary && (
                                   <div>
                                     <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
