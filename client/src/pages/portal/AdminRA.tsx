@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2 } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User } from "lucide-react";
 import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -1459,6 +1459,7 @@ function UsageBarChart({ rows }: { rows: ChartRow[] }) {
 export default function AdminRA() {
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [viewingCompanyId, setViewingCompanyId] = useState<string | null>(null);
+  const [analyticsCompanyId, setAnalyticsCompanyId] = useState<string | null>(null);
 
   const { data: allSettings = [], isLoading: settingsLoading } = useQuery<RaSettings[]>({
     queryKey: ["/api/admin/ra/settings"],
@@ -1494,7 +1495,9 @@ export default function AdminRA() {
       ? (companyMap.get(editingCompanyId) ?? "Company")
       : "";
 
-  const viewingCompanyName = viewingCompanyId ? (companyMap.get(viewingCompanyId) ?? "Company") : "";
+  const viewingCompanyName   = viewingCompanyId   ? (companyMap.get(viewingCompanyId)   ?? "Company") : "";
+  const analyticsCompanyName = analyticsCompanyId ? (companyMap.get(analyticsCompanyId) ?? "Company") : "";
+  const analyticsSettings    = analyticsCompanyId ? (settingsMap.get(analyticsCompanyId) ?? null) : null;
 
   // Merged rows: global first, then one row per company
   type TableRow = { key: string; label: string; isGlobal: boolean; settings: RaSettings | null };
@@ -1552,13 +1555,14 @@ export default function AdminRA() {
             <thead>
               <tr style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
                 <th className="px-6 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Company</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Tier</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Status</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Messages</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Last Active</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Declined</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Est. Spend</th>
-                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Usage</th>
-                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Budget</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Queries</th>
+                <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Tokens</th>
                 <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Reset</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -1566,7 +1570,9 @@ export default function AdminRA() {
             <tbody>
               {tableRows.map((row, i) => {
                 const s = row.settings;
-                const pct = s && s.monthlyTokenBudget > 0 ? Math.round((s.tokensUsed / s.monthlyTokenBudget) * 100) : 0;
+                const tokenPct = s && s.monthlyTokenBudget > 0 ? Math.round((s.tokensUsed / s.monthlyTokenBudget) * 100) : 0;
+                const queryPct = s && s.monthlyQueryBudget > 0 ? Math.round(((s.queriesUsed ?? 0) / s.monthlyQueryBudget) * 100) : 0;
+                const queriesRemaining = s && s.monthlyQueryBudget > 0 ? Math.max(0, s.monthlyQueryBudget - (s.queriesUsed ?? 0)) : null;
                 const resetDate = s?.budgetResetAt
                   ? new Date(s.budgetResetAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
                   : "—";
@@ -1583,6 +1589,7 @@ export default function AdminRA() {
                     className={isGlobalRow ? undefined : "hover-elevate"}
                     data-testid={`ra-row-${row.key}`}
                   >
+                    {/* Company name + AI provider */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2 flex-wrap">
                         <div className="text-sm font-medium" style={{ color: VDK }}>{row.label}</div>
@@ -1611,6 +1618,23 @@ export default function AdminRA() {
                         <div className="text-[10px] mt-0.5" style={{ color: N400 }}>Custom prompt active</div>
                       )}
                     </td>
+
+                    {/* Tier badge */}
+                    <td className="px-4 py-4">
+                      {!isGlobalRow && s?.raTier ? (
+                        <span
+                          className="text-[9px] font-bold px-2 py-1 rounded-full whitespace-nowrap"
+                          style={{ background: `${VIO}18`, color: VIO }}
+                          data-testid={`ra-tier-${row.key}`}
+                        >
+                          {s.raTier}
+                        </span>
+                      ) : (
+                        <span className="text-xs" style={{ color: N400 }}>—</span>
+                      )}
+                    </td>
+
+                    {/* Status */}
                     <td className="px-4 py-4">
                       <span
                         className="text-[10px] font-bold px-2 py-1 rounded-full"
@@ -1623,45 +1647,64 @@ export default function AdminRA() {
                         {(s?.isEnabled ?? true) ? "Enabled" : "Disabled"}
                       </span>
                     </td>
+
+                    {/* Messages */}
                     <td className="px-4 py-4">
-                      {isGlobalRow ? (
+                      {isGlobalRow ? <span className="text-xs" style={{ color: N400 }}>—</span>
+                        : <MsgStatsCell companyId={row.key} field="messages" />}
+                    </td>
+
+                    {/* Last Active */}
+                    <td className="px-4 py-4">
+                      {isGlobalRow ? <span className="text-xs" style={{ color: N400 }}>—</span>
+                        : <MsgStatsCell companyId={row.key} field="lastActive" />}
+                    </td>
+
+                    {/* Declined */}
+                    <td className="px-4 py-4">
+                      {isGlobalRow ? <span className="text-xs" style={{ color: N400 }}>—</span>
+                        : <MsgStatsCell companyId={row.key} field="declined" />}
+                    </td>
+
+                    {/* Est. Spend */}
+                    <td className="px-4 py-4">
+                      {isGlobalRow ? <span className="text-xs" style={{ color: N400 }}>—</span>
+                        : <MsgStatsCell companyId={row.key} field="spend" />}
+                    </td>
+
+                    {/* Queries used / remaining */}
+                    <td className="px-4 py-4">
+                      {isGlobalRow || !s ? (
                         <span className="text-xs" style={{ color: N400 }}>—</span>
+                      ) : s.monthlyQueryBudget > 0 ? (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-14 h-1.5 rounded-full overflow-hidden" style={{ background: N200 }}>
+                              <div className="h-full rounded-full" style={{ width: `${Math.min(queryPct, 100)}%`, background: usageColor(queryPct) }} />
+                            </div>
+                            <span className="text-[10px] font-semibold" style={{ color: usageColor(queryPct) }}>{queryPct}%</span>
+                          </div>
+                          <div className="text-[10px] mt-0.5" style={{ color: N400 }}>
+                            {(s.queriesUsed ?? 0).toLocaleString()} used ·{" "}
+                            <span style={{ color: queriesRemaining === 0 ? CORAL : N500, fontWeight: queriesRemaining === 0 ? 700 : 400 }}>
+                              {queriesRemaining} left
+                            </span>
+                          </div>
+                        </>
                       ) : (
-                        <MsgStatsCell companyId={row.key} field="messages" />
+                        <div className="text-xs" style={{ color: VDK }}>{(s.queriesUsed ?? 0).toLocaleString()} used</div>
                       )}
                     </td>
-                    <td className="px-4 py-4">
-                      {isGlobalRow ? (
-                        <span className="text-xs" style={{ color: N400 }}>—</span>
-                      ) : (
-                        <MsgStatsCell companyId={row.key} field="lastActive" />
-                      )}
-                    </td>
-                    <td className="px-4 py-4">
-                      {isGlobalRow ? (
-                        <span className="text-xs" style={{ color: N400 }}>—</span>
-                      ) : (
-                        <MsgStatsCell companyId={row.key} field="declined" />
-                      )}
-                    </td>
-                    <td className="px-4 py-4">
-                      {isGlobalRow ? (
-                        <span className="text-xs" style={{ color: N400 }}>—</span>
-                      ) : (
-                        <MsgStatsCell companyId={row.key} field="spend" />
-                      )}
-                    </td>
+
+                    {/* Token usage */}
                     <td className="px-4 py-4">
                       {s ? (
                         <>
-                          <div className="flex items-center gap-2">
-                            <div className="w-20 h-2 rounded-full overflow-hidden" style={{ background: N200 }}>
-                              <div
-                                className="h-full rounded-full transition-all"
-                                style={{ width: `${Math.min(pct, 100)}%`, background: usageColor(pct) }}
-                              />
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-14 h-1.5 rounded-full overflow-hidden" style={{ background: N200 }}>
+                              <div className="h-full rounded-full" style={{ width: `${Math.min(tokenPct, 100)}%`, background: usageColor(tokenPct) }} />
                             </div>
-                            <span className="text-xs font-semibold" style={{ color: usageColor(pct) }}>{pct}%</span>
+                            <span className="text-[10px] font-semibold" style={{ color: usageColor(tokenPct) }}>{tokenPct}%</span>
                           </div>
                           <div className="text-[10px] mt-0.5" style={{ color: N400 }}>
                             {s.tokensUsed.toLocaleString()} / {s.monthlyTokenBudget.toLocaleString()}
@@ -1671,29 +1714,38 @@ export default function AdminRA() {
                         <span className="text-xs" style={{ color: N400 }}>—</span>
                       )}
                     </td>
-                    <td className="px-4 py-4">
-                      <span className="text-xs" style={{ color: VDK }}>
-                        {s ? s.monthlyTokenBudget.toLocaleString() : "—"}
-                      </span>
-                    </td>
+
+                    {/* Reset date */}
                     <td className="px-4 py-4">
                       <span className="text-xs" style={{ color: N500 }}>{s ? resetDate : "—"}</span>
                     </td>
+
+                    {/* Actions */}
                     <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         {!isGlobalRow && (
-                          <button
-                            onClick={() => setViewingCompanyId(row.key)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                            style={{ background: "#EEF2FF", color: "#4F46E5", border: `1px solid #C7D2FE` }}
-                            data-testid={`ra-view-conversations-${row.key}`}
-                          >
-                            <MessageSquare className="w-3 h-3" /> Conversations
-                          </button>
+                          <>
+                            <button
+                              onClick={() => setAnalyticsCompanyId(row.key)}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                              style={{ background: `${CORAL}12`, color: CORAL, border: `1px solid ${CORAL}25` }}
+                              data-testid={`ra-analytics-${row.key}`}
+                            >
+                              <BarChart2 className="w-3 h-3" /> Analytics
+                            </button>
+                            <button
+                              onClick={() => setViewingCompanyId(row.key)}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                              style={{ background: "#EEF2FF", color: "#4F46E5", border: `1px solid #C7D2FE` }}
+                              data-testid={`ra-view-conversations-${row.key}`}
+                            >
+                              <MessageSquare className="w-3 h-3" /> Chats
+                            </button>
+                          </>
                         )}
                         <button
                           onClick={() => setEditingCompanyId(row.key)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                           style={{ background: VIO_LT, color: VIO, border: `1px solid rgba(85,102,238,0.15)` }}
                           data-testid={`ra-edit-${row.key}`}
                         >
@@ -1733,6 +1785,353 @@ export default function AdminRA() {
           onClose={() => setViewingCompanyId(null)}
         />
       )}
+
+      {/* Analytics panel */}
+      {analyticsCompanyId && (
+        <AnalyticsPanel
+          companyId={analyticsCompanyId}
+          companyName={analyticsCompanyName}
+          settings={analyticsSettings}
+          onClose={() => setAnalyticsCompanyId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── Analytics Panel interfaces ─────────────────────────────── */
+interface RaAnalyticsUser {
+  userId: string;
+  email: string | null;
+  displayName: string | null;
+  threadCount: number;
+  messageCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedSpendUsd: number;
+  lastActiveAt: string | null;
+}
+
+interface RaAnalyticsThread {
+  threadId: string;
+  title: string | null;
+  userId: string;
+  userEmail: string | null;
+  sources: string;
+  messageCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedSpendUsd: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface RaAnalyticsData {
+  users: RaAnalyticsUser[];
+  threads: RaAnalyticsThread[];
+}
+
+function fmtTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return n.toLocaleString();
+}
+
+function fmtSpend(usd: number): string {
+  if (usd === 0) return "$0.00";
+  if (usd < 0.001) return `$${usd.toFixed(5)}`;
+  if (usd < 0.01) return `$${usd.toFixed(4)}`;
+  return `$${usd.toFixed(3)}`;
+}
+
+function statColor(spend: number) {
+  if (spend > 5) return CORAL;
+  if (spend > 1) return AMBER_DK;
+  return SUCCESS;
+}
+
+/* ── Analytics Panel ─────────────────────────────────────────── */
+function AnalyticsPanel({
+  companyId,
+  companyName,
+  settings,
+  onClose,
+}: {
+  companyId: string;
+  companyName: string;
+  settings: RaSettings | null;
+  onClose: () => void;
+}) {
+  const [view, setView] = useState<"users" | "threads">("users");
+
+  const { data, isLoading } = useQuery<RaAnalyticsData>({
+    queryKey: ["/api/admin/ra/analytics", companyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/analytics/${companyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+
+  const totalInputTokens  = data?.threads.reduce((s, t) => s + t.inputTokens, 0) ?? 0;
+  const totalOutputTokens = data?.threads.reduce((s, t) => s + t.outputTokens, 0) ?? 0;
+  const totalSpend        = data?.threads.reduce((s, t) => s + t.estimatedSpendUsd, 0) ?? 0;
+  const totalMsgs         = data?.threads.reduce((s, t) => s + t.messageCount, 0) ?? 0;
+
+  const queriesUsed      = settings?.queriesUsed ?? 0;
+  const queryBudget      = settings?.monthlyQueryBudget ?? 0;
+  const queriesRemaining = queryBudget > 0 ? Math.max(0, queryBudget - queriesUsed) : null;
+  const queryPct         = queryBudget > 0 ? Math.min(100, Math.round((queriesUsed / queryBudget) * 100)) : 0;
+  const tokensUsed       = settings?.tokensUsed ?? 0;
+  const tokenBudget      = settings?.monthlyTokenBudget ?? 0;
+  const tokenPct         = tokenBudget > 0 ? Math.min(100, Math.round((tokensUsed / tokenBudget) * 100)) : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      style={{ background: "rgba(0,0,0,0.35)" }}
+    >
+      <div
+        className="ml-auto flex flex-col h-full w-full sm:max-w-[640px] overflow-hidden"
+        style={{ background: "#fff", boxShadow: "-4px 0 32px rgba(0,0,0,0.14)" }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 flex-shrink-0" style={{ borderBottom: `1px solid ${N200}` }}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${VIO}15` }}>
+              <BarChart2 className="w-4 h-4" style={{ color: VIO }} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold truncate" style={{ color: VDK }}>Usage Analytics — {companyName}</div>
+              <div className="text-[10px]" style={{ color: N400 }}>Per-user · per-conversation · token costs</div>
+            </div>
+          </div>
+          <button onClick={onClose} data-testid="ra-analytics-close">
+            <X className="w-5 h-5" style={{ color: N400 }} />
+          </button>
+        </div>
+
+        {/* Summary cards */}
+        <div className="flex-shrink-0 px-4 pt-4 pb-3 grid grid-cols-2 gap-2.5" style={{ borderBottom: `1px solid ${N200}` }}>
+          {/* Query budget */}
+          <div className="rounded-xl p-3 space-y-1" style={{ background: "#F8F7FF", border: `1px solid ${VIO}22` }}>
+            <div className="flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5" style={{ color: VIO }} />
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: VIO }}>Queries This Month</span>
+            </div>
+            {queryBudget > 0 ? (
+              <>
+                <div className="text-xl font-bold" style={{ color: VDK }}>{queriesUsed.toLocaleString()}</div>
+                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: N200 }}>
+                  <div className="h-full rounded-full" style={{ width: `${queryPct}%`, background: usageColor(queryPct) }} />
+                </div>
+                <div className="text-[10px]" style={{ color: N400 }}>
+                  <span style={{ color: usageColor(queryPct), fontWeight: 600 }}>{queriesRemaining ?? "?"} remaining</span>
+                  {" · "}of {queryBudget.toLocaleString()} budget
+                </div>
+              </>
+            ) : (
+              <div className="text-xl font-bold" style={{ color: VDK }}>{queriesUsed.toLocaleString()}</div>
+            )}
+          </div>
+
+          {/* Token budget */}
+          <div className="rounded-xl p-3 space-y-1" style={{ background: "#FFF8F6", border: `1px solid ${CORAL}22` }}>
+            <div className="flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5" style={{ color: CORAL }} />
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: CORAL }}>Tokens This Month</span>
+            </div>
+            <div className="text-xl font-bold" style={{ color: VDK }}>{fmtTokens(tokensUsed)}</div>
+            {tokenBudget > 0 && (
+              <>
+                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: N200 }}>
+                  <div className="h-full rounded-full" style={{ width: `${tokenPct}%`, background: usageColor(tokenPct) }} />
+                </div>
+                <div className="text-[10px]" style={{ color: N400 }}>
+                  {tokenPct}% of {fmtTokens(tokenBudget)} budget
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Input / Output token split */}
+          <div className="rounded-xl p-3 space-y-1" style={{ background: "#F5F5F5" }}>
+            <div className="flex items-center gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5" style={{ color: N400 }} />
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: N500 }}>Token Breakdown</span>
+            </div>
+            <div className="text-sm" style={{ color: VDK }}>
+              <span className="font-bold">{fmtTokens(totalInputTokens)}</span>
+              <span className="text-[10px] ml-1" style={{ color: N400 }}>in</span>
+              <span className="mx-1.5" style={{ color: N200 }}>·</span>
+              <span className="font-bold">{fmtTokens(totalOutputTokens)}</span>
+              <span className="text-[10px] ml-1" style={{ color: N400 }}>out</span>
+            </div>
+            <div className="text-[10px]" style={{ color: N400 }}>{totalMsgs} total messages</div>
+          </div>
+
+          {/* Est. spend */}
+          <div className="rounded-xl p-3 space-y-1" style={{ background: "#F5F5F5" }}>
+            <div className="flex items-center gap-1.5">
+              <DollarSign className="w-3.5 h-3.5" style={{ color: N400 }} />
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: N500 }}>Est. Spend (All Time)</span>
+            </div>
+            <div className="text-xl font-bold" style={{ color: statColor(totalSpend) }}>{fmtSpend(totalSpend)}</div>
+            <div className="text-[10px]" style={{ color: N400 }}>{data?.threads.length ?? 0} conversations · {data?.users.length ?? 0} users</div>
+          </div>
+        </div>
+
+        {/* Tab bar */}
+        <div className="flex px-4 pt-3 pb-0 gap-1 flex-shrink-0" style={{ borderBottom: `1px solid ${N200}` }}>
+          {[
+            { key: "users" as const, label: "By User", icon: <Users className="w-3 h-3" />, count: data?.users.length },
+            { key: "threads" as const, label: "By Conversation", icon: <MessageSquare className="w-3 h-3" />, count: data?.threads.length },
+          ].map(t => (
+            <button
+              key={t.key}
+              onClick={() => setView(t.key)}
+              className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold rounded-t-lg"
+              style={{
+                background: view === t.key ? "#fff" : "transparent",
+                color: view === t.key ? VIO : N400,
+                borderBottom: view === t.key ? `2px solid ${VIO}` : "2px solid transparent",
+                marginBottom: -1,
+              }}
+              data-testid={`ra-analytics-tab-${t.key}`}
+            >
+              {t.icon}
+              {t.label}
+              {t.count != null && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: VIO_LT, color: VIO }}>
+                  {t.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <div className="p-5 space-y-3">
+              {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-14 w-full" />)}
+            </div>
+          ) : view === "users" ? (
+            /* Per-user table */
+            data?.users.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
+                <Users className="w-8 h-8" style={{ color: N200 }} />
+                <p className="text-sm" style={{ color: N400 }}>No user activity recorded yet.</p>
+              </div>
+            ) : (
+              <div>
+                {/* Column headers */}
+                <div className="grid px-4 py-2" style={{ gridTemplateColumns: "1fr 60px 60px 72px 60px", borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
+                  {["User", "Threads", "Msgs", "Tokens", "Spend"].map(h => (
+                    <div key={h} className="text-[9px] font-bold uppercase tracking-widest" style={{ color: N400 }}>{h}</div>
+                  ))}
+                </div>
+                {data!.users.map((u, i) => {
+                  const label = u.displayName || (u.email ? u.email.split("@")[0] : u.userId.slice(0, 8) + "…");
+                  const email = u.email ?? u.userId.slice(0, 16) + "…";
+                  const daysSince = u.lastActiveAt
+                    ? Math.floor((Date.now() - new Date(u.lastActiveAt).getTime()) / 86400000)
+                    : null;
+                  const lastStr = daysSince === null ? "—" : daysSince === 0 ? "Today" : daysSince === 1 ? "Yesterday" : `${daysSince}d ago`;
+                  return (
+                    <div
+                      key={u.userId}
+                      className="grid items-center px-4 py-3"
+                      style={{
+                        gridTemplateColumns: "1fr 60px 60px 72px 60px",
+                        borderBottom: i < data!.users.length - 1 ? `1px solid ${N200}` : undefined,
+                      }}
+                      data-testid={`ra-analytics-user-${u.userId}`}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `${VIO}15` }}>
+                            <User className="w-3 h-3" style={{ color: VIO }} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate" style={{ color: VDK }}>{label}</div>
+                            <div className="text-[10px] truncate" style={{ color: N400 }}>{email} · {lastStr}</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-xs font-medium" style={{ color: VDK }}>{u.threadCount}</div>
+                      <div className="text-xs" style={{ color: N500 }}>{u.messageCount}</div>
+                      <div>
+                        <div className="text-xs font-medium" style={{ color: VDK }}>{fmtTokens(u.inputTokens + u.outputTokens)}</div>
+                        <div className="text-[9px]" style={{ color: N400 }}>
+                          {fmtTokens(u.inputTokens)} in · {fmtTokens(u.outputTokens)} out
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold" style={{ color: statColor(u.estimatedSpendUsd) }}>
+                        {fmtSpend(u.estimatedSpendUsd)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            /* Per-thread table */
+            data?.threads.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full py-16 gap-3">
+                <MessageSquare className="w-8 h-8" style={{ color: N200 }} />
+                <p className="text-sm" style={{ color: N400 }}>No conversations recorded yet.</p>
+              </div>
+            ) : (
+              <div>
+                {/* Column headers */}
+                <div className="grid px-4 py-2" style={{ gridTemplateColumns: "1fr 48px 72px 64px", borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
+                  {["Conversation", "Msgs", "Tokens", "Spend"].map(h => (
+                    <div key={h} className="text-[9px] font-bold uppercase tracking-widest" style={{ color: N400 }}>{h}</div>
+                  ))}
+                </div>
+                {data!.threads.map((t, i) => {
+                  const dateStr = new Date(t.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+                  const userLabel = t.userEmail ? t.userEmail.split("@")[0] : t.userId.slice(0, 8) + "…";
+                  const srcLabel = SOURCE_LABELS[t.sources] ?? t.sources;
+                  return (
+                    <div
+                      key={t.threadId}
+                      className="grid items-center px-4 py-3"
+                      style={{
+                        gridTemplateColumns: "1fr 48px 72px 64px",
+                        borderBottom: i < data!.threads.length - 1 ? `1px solid ${N200}` : undefined,
+                      }}
+                      data-testid={`ra-analytics-thread-${t.threadId}`}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="text-xs font-medium truncate" style={{ color: VDK }}>{t.title || "Untitled"}</div>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span className="text-[9px] font-bold px-1 py-0.5 rounded" style={{ background: VIO_LT, color: VIO }}>{srcLabel}</span>
+                          <span className="text-[10px]" style={{ color: N400 }}>{userLabel} · {dateStr}</span>
+                        </div>
+                      </div>
+                      <div className="text-xs font-medium" style={{ color: VDK }}>{t.messageCount}</div>
+                      <div>
+                        <div className="text-xs font-medium" style={{ color: VDK }}>{fmtTokens(t.inputTokens + t.outputTokens)}</div>
+                        <div className="text-[9px]" style={{ color: N400 }}>
+                          {fmtTokens(t.inputTokens)} in · {fmtTokens(t.outputTokens)} out
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold" style={{ color: statColor(t.estimatedSpendUsd) }}>
+                        {fmtSpend(t.estimatedSpendUsd)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          )}
+        </div>
+      </div>
     </div>
   );
 }

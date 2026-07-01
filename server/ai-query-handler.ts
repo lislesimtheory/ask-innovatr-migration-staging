@@ -319,7 +319,7 @@ export const fetchAndSummarizeCsv = fetchAndSummarizeAsset;
  */
 export function capAggregateExtractedText(
   summaries: CsvDataSummary[],
-  maxTotalChars = 80000
+  maxTotalChars = 300000
 ): CsvDataSummary[] {
   const totalExtracted = summaries.reduce((sum, s) => sum + (s.extractedText?.length ?? 0), 0);
   if (totalExtracted <= maxTotalChars) return summaries;

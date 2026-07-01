@@ -8047,6 +8047,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     }
   });
 
+  // Per-company deep analytics: per-user and per-thread token breakdown
+  app.get("/api/admin/ra/analytics/:companyId", requireAdmin, async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      const data = await storage.getCompanyRaAnalytics(companyId);
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Stream a reply — saves user + assistant messages to DB, streams tokens via SSE
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {

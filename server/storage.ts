@@ -361,7 +361,10 @@ export interface IStorage {
   getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
   getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
   getDeclinedRaEventsByCompany(companyId: string): Promise<Array<{ id: string; userId: string; userEmail: string | null; query: string; createdAt: Date }>>;
-
+  getCompanyRaAnalytics(companyId: string): Promise<{
+    users: Array<{ userId: string; email: string | null; displayName: string | null; threadCount: number; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; lastActiveAt: Date | null }>;
+    threads: Array<{ threadId: string; title: string | null; userId: string; userEmail: string | null; sources: string; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; createdAt: Date; updatedAt: Date }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2853,6 +2856,121 @@ export class DatabaseStorage implements IStorage {
       }));
     } catch {
       return [];
+    }
+  }
+
+  async getCompanyRaAnalytics(companyId: string): Promise<{
+    users: Array<{ userId: string; email: string | null; displayName: string | null; threadCount: number; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; lastActiveAt: Date | null }>;
+    threads: Array<{ threadId: string; title: string | null; userId: string; userEmail: string | null; sources: string; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; createdAt: Date; updatedAt: Date }>;
+  }> {
+    try {
+      const threadRows = await db.select({
+        id: raThreads.id,
+        title: raThreads.title,
+        userId: raThreads.userId,
+        sources: raThreads.sources,
+        createdAt: raThreads.createdAt,
+        updatedAt: raThreads.updatedAt,
+        userEmail: users.email,
+        userName: users.name,
+        userSurname: users.surname,
+      })
+      .from(raThreads)
+      .leftJoin(users, eq(raThreads.userId, users.id))
+      .where(eq(raThreads.companyId, companyId))
+      .orderBy(desc(raThreads.updatedAt))
+      .limit(200);
+
+      if (threadRows.length === 0) return { users: [], threads: [] };
+
+      const threadIds = threadRows.map(t => t.id);
+      const msgs = await db.select({
+        threadId: raMessages.threadId,
+        role: raMessages.role,
+        tokenCount: raMessages.tokenCount,
+        createdAt: raMessages.createdAt,
+      })
+      .from(raMessages)
+      .where(inArray(raMessages.threadId, threadIds));
+
+      // Group messages by threadId
+      const msgsByThread = new Map<string, typeof msgs>();
+      for (const m of msgs) {
+        if (!msgsByThread.has(m.threadId)) msgsByThread.set(m.threadId, []);
+        msgsByThread.get(m.threadId)!.push(m);
+      }
+
+      // Per-thread result
+      const threads = threadRows.map(t => {
+        const tMsgs = msgsByThread.get(t.id) ?? [];
+        const inputTokens = tMsgs.filter(m => m.role === "user").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+        const outputTokens = tMsgs.filter(m => m.role === "assistant").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+        return {
+          threadId: t.id,
+          title: t.title ?? null,
+          userId: t.userId,
+          userEmail: t.userEmail ?? null,
+          sources: t.sources ?? "combined",
+          messageCount: tMsgs.length,
+          inputTokens,
+          outputTokens,
+          estimatedSpendUsd: (inputTokens * 0.00000015) + (outputTokens * 0.0000006),
+          createdAt: t.createdAt,
+          updatedAt: t.updatedAt,
+        };
+      });
+
+      // Aggregate per-user
+      const userAgg = new Map<string, {
+        email: string | null; displayName: string | null;
+        threadCount: number; messageCount: number;
+        inputTokens: number; outputTokens: number;
+        lastActiveAt: Date | null;
+      }>();
+
+      for (const t of threadRows) {
+        const tMsgs = msgsByThread.get(t.id) ?? [];
+        const inTok = tMsgs.filter(m => m.role === "user").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+        const outTok = tMsgs.filter(m => m.role === "assistant").reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+        const latestMsg = [...tMsgs].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+        const fullName = [t.userName, t.userSurname].filter(Boolean).join(" ") || null;
+
+        if (!userAgg.has(t.userId)) {
+          userAgg.set(t.userId, {
+            email: t.userEmail ?? null,
+            displayName: fullName,
+            threadCount: 0, messageCount: 0,
+            inputTokens: 0, outputTokens: 0,
+            lastActiveAt: null,
+          });
+        }
+        const u = userAgg.get(t.userId)!;
+        u.threadCount++;
+        u.messageCount += tMsgs.length;
+        u.inputTokens += inTok;
+        u.outputTokens += outTok;
+        if (latestMsg && (!u.lastActiveAt || latestMsg.createdAt > u.lastActiveAt)) {
+          u.lastActiveAt = latestMsg.createdAt;
+        }
+      }
+
+      const userResults = Array.from(userAgg.entries())
+        .map(([userId, u]) => ({
+          userId,
+          email: u.email,
+          displayName: u.displayName,
+          threadCount: u.threadCount,
+          messageCount: u.messageCount,
+          inputTokens: u.inputTokens,
+          outputTokens: u.outputTokens,
+          estimatedSpendUsd: (u.inputTokens * 0.00000015) + (u.outputTokens * 0.0000006),
+          lastActiveAt: u.lastActiveAt,
+        }))
+        .sort((a, b) => (b.lastActiveAt?.getTime() ?? 0) - (a.lastActiveAt?.getTime() ?? 0));
+
+      return { users: userResults, threads };
+    } catch {
+      return { users: [], threads: [] };
     }
   }
 
