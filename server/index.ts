@@ -176,8 +176,37 @@ app.use((req, res, next) => {
         }
       }
 
-      // Sweep client_reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract
+      // Sweep Trend Library reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract
       const { extractAndStore } = await import("./pdf-extractor");
+      const allLibraryReports = await storage.getAllReports();
+      const allExtractsForSweep = await storage.listReportExtracts();
+      const rptExtractMapSweep = new Map(
+        allExtractsForSweep
+          .filter(e => e.sourceType === "report")
+          .map(e => [e.sourceId, e])
+      );
+      const rptNeedsExtraction = allLibraryReports.filter(r => {
+        if ((r as any).isArchived) return false;
+        if (!r.pdfUrl) return false;
+        const ext = rptExtractMapSweep.get(r.id);
+        return !ext || ext.status === "pending" || ext.status === "failed";
+      });
+      if (rptNeedsExtraction.length > 0) {
+        log(`[readiness-sweep] Found ${rptNeedsExtraction.length} library report(s) needing PDF extraction.`);
+        for (const r of rptNeedsExtraction) {
+          try {
+            await extractAndStore("report", r.id, r.pdfUrl!, r.title);
+            log(`[readiness-sweep] Extracted text from library report "${r.title}"`);
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } catch (rptErr: any) {
+            log(`[readiness-sweep] Error extracting library report ${r.id}: ${rptErr?.message}`);
+          }
+        }
+      } else {
+        log("[readiness-sweep] All library reports with PDFs have extracted text.");
+      }
+
+      // Sweep client_reports — re-trigger extractAndStore for any with pdfUrl but no/failed extract
       const allClientReports = await storage.getAllClientReports();
       const allExtracts = await storage.listReportExtracts();
       const crExtractMap = new Map(

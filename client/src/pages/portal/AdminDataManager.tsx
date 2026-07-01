@@ -43,7 +43,7 @@ interface DataManagerDoc {
   uploadedAt: string;
   extractedAt: string | null;
   analysedAt: string | null;
-  source?: "data_manager" | "data_file" | "client_report";
+  source?: "data_manager" | "data_file" | "client_report" | "report";
 }
 
 interface Company { id: string; name: string; }
@@ -895,13 +895,17 @@ function DocDetailPanel({
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const isDocAnalysing = doc.extractionStatus === "analysing";
   const canAnalyse = !isDocAnalysing && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready");
+  const isLibraryReport = doc.source === "report";
   const hasReExtractableFile = doc.source === "data_file"
     ? doc.fileUrl != null
     : doc.source === "client_report"
     ? doc.fileUrl != null
+    : doc.source === "report"
+    ? doc.fileUrl != null
     : doc.storageKey != null;
   const canReExtract = !isDocAnalysing && !reExtracting && hasReExtractableFile && doc.extractionStatus !== "scanned_pdf";
-  const canPush = (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
+  const canPush = !isLibraryReport
+    && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready")
     && !doc.pushedToLibrary;
   const pushLabel = doc.docType === "trend" ? "Add to Trend Library" : doc.docType === "study" ? "Add to Client Reports (Study)" : "Add to Client Reports";
 
@@ -979,6 +983,7 @@ function DocDetailPanel({
       )}
 
       <div className="space-y-3">
+        {!isLibraryReport && (
         <div>
           <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Friendly Name</label>
           <Input
@@ -990,81 +995,84 @@ function DocDetailPanel({
           />
           <p className="text-[11px] text-muted-foreground mt-1">Display name shown in the UI and RA sources. Leave blank to use the filename.</p>
         </div>
-        <div>
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Document Type</label>
-          <div className="flex gap-2 mt-1 flex-wrap">
-            <button
-              onClick={() => setLocalDocType("trend")}
-              data-testid="button-type-trend"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "trend" ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
-            >
-              <TrendingUp className="w-3.5 h-3.5" /> Trend (all companies)
-            </button>
-            <button
-              onClick={() => setLocalDocType("client")}
-              data-testid="button-type-client"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "client" ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
-            >
-              <Building2 className="w-3.5 h-3.5" /> Client (specific company)
-            </button>
-            <button
-              onClick={() => setLocalDocType("study")}
-              data-testid="button-type-study"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "study" ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
-            >
-              <FlaskConical className="w-3.5 h-3.5" /> My Studies (specific company)
-            </button>
-          </div>
-        </div>
-
-        {localDocType === "trend" && (
+        )}
+        {!isLibraryReport && (<>
           <div>
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Report Category</label>
-            <div className="flex flex-wrap gap-2 mt-1">
-              {(["IRL", "INSIGHTS", "LAUNCH", "INSIDE"] as const).map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setLocalReportCategory(localReportCategory === cat ? "" : cat)}
-                  data-testid={`button-category-${cat.toLowerCase()}`}
-                  className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${
-                    localReportCategory === cat
-                      ? "bg-violet-50 border-violet-400 text-violet-800"
-                      : "bg-white border-gray-200 text-gray-600 hover-elevate"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-              {localReportCategory && (
-                <button
-                  type="button"
-                  onClick={() => setLocalReportCategory("")}
-                  className="text-xs text-muted-foreground underline underline-offset-2"
-                  data-testid="button-clear-category"
-                >
-                  Clear
-                </button>
-              )}
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Document Type</label>
+            <div className="flex gap-2 mt-1 flex-wrap">
+              <button
+                onClick={() => setLocalDocType("trend")}
+                data-testid="button-type-trend"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "trend" ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" /> Trend (all companies)
+              </button>
+              <button
+                onClick={() => setLocalDocType("client")}
+                data-testid="button-type-client"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "client" ? "bg-violet-50 border-violet-400 text-violet-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
+              >
+                <Building2 className="w-3.5 h-3.5" /> Client (specific company)
+              </button>
+              <button
+                onClick={() => setLocalDocType("study")}
+                data-testid="button-type-study"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "study" ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
+              >
+                <FlaskConical className="w-3.5 h-3.5" /> My Studies (specific company)
+              </button>
             </div>
           </div>
-        )}
 
-        {(localDocType === "client" || localDocType === "study") && (
-          <div>
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Company</label>
-            <Select value={localCompanyId} onValueChange={setLocalCompanyId}>
-              <SelectTrigger className="mt-1" data-testid="select-company">
-                <SelectValue placeholder="Select company..." />
-              </SelectTrigger>
-              <SelectContent>
-                {companies.map(c => (
-                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+          {localDocType === "trend" && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Report Category</label>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {(["IRL", "INSIGHTS", "LAUNCH", "INSIDE"] as const).map(cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setLocalReportCategory(localReportCategory === cat ? "" : cat)}
+                    data-testid={`button-category-${cat.toLowerCase()}`}
+                    className={`px-3 py-1.5 rounded-md text-sm border transition-colors ${
+                      localReportCategory === cat
+                        ? "bg-violet-50 border-violet-400 text-violet-800"
+                        : "bg-white border-gray-200 text-gray-600 hover-elevate"
+                    }`}
+                  >
+                    {cat}
+                  </button>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+                {localReportCategory && (
+                  <button
+                    type="button"
+                    onClick={() => setLocalReportCategory("")}
+                    className="text-xs text-muted-foreground underline underline-offset-2"
+                    data-testid="button-clear-category"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {(localDocType === "client" || localDocType === "study") && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Company</label>
+              <Select value={localCompanyId} onValueChange={setLocalCompanyId}>
+                <SelectTrigger className="mt-1" data-testid="select-company">
+                  <SelectValue placeholder="Select company..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {companies.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </>)}
 
         <div>
           <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">AI Summary</label>
@@ -1559,7 +1567,7 @@ export default function AdminDataManager() {
               <div className="flex items-center gap-0 px-3 pt-2 border-b">
                 {([
                   { key: "uploaded" as const, label: "Uploaded",                    count: docs.filter(d => !d.pushedToLibrary).length },
-                  { key: "trends"   as const, label: "Trend Library",               count: trendLibraryReports.length },
+                  { key: "trends"   as const, label: "Trend Library",               count: docs.filter(d => d.source === "report").length },
                   { key: "library"  as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length },
                 ]).map(({ key, label, count }) => (
                   <button
@@ -1656,112 +1664,57 @@ export default function AdminDataManager() {
                   )
                 )}
 
-                {/* Trend Library */}
-                {docTab === "trends" && (
-                  trendLibraryReports.length === 0 ? (
+                {/* Trend Library — now driven by unified docs (source==="report") */}
+                {docTab === "trends" && (() => {
+                  const trendDocs = docs.filter(d => d.source === "report");
+                  return trendDocs.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">No trend library reports found.</p>
                   ) : (
                     <div className="divide-y">
-                      {trendLibraryReports.map(r => {
-                        const isExpanded = expandedReportId === r.id;
-                        const isAnalysing = analysingReportId === r.id;
-                        const isToggling = togglingReportId === r.id;
-                        const hasAnalysis = !!r.dmAnalysedAt;
+                      {trendDocs.map(doc => {
+                        const cfg = STATUS_CONFIG[doc.extractionStatus] ?? STATUS_CONFIG.uploaded;
+                        const isSelected = selectedDocId === doc.id;
+                        const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
                         return (
-                          <div key={r.id} data-testid={`row-trend-report-${r.id}`}>
-                            <div
-                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-violet-50/40" : ""}`}
-                              onClick={() => {
-                                if (isExpanded) {
-                                  setExpandedReportId(null);
-                                } else {
-                                  setExpandedReportId(r.id);
-                                  setEditReportIndustry(r.dmAiIndustry ?? "");
-                                  setEditReportTags((r.dmMetaTags ?? []).join(", "));
-                                }
-                              }}
-                            >
-                              <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{r.title}</p>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
-                                  {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
-                                  <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" || r.accessLevel === "public" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                                    {r.accessLevel}
+                          <div
+                            key={doc.id}
+                            data-testid={`row-trend-report-${doc.id}`}
+                            className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
+                            onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
+                          >
+                            <Library className="w-5 h-5 text-violet-400 shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{doc.originalName}</p>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {isDocAnalysing ? (
+                                  <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                    Analysing…
                                   </Badge>
-                                  {r.hasBody ? (
-                                    <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
-                                  ) : (
-                                    <span className="text-[11px] text-amber-600">No body text</span>
-                                  )}
-                                  {hasAnalysis && r.dmAiIndustry && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
-                                  )}
-                                  {hasAnalysis && (
-                                    <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
-                                      {r.dmAvailable ? "Available" : "Unavailable"}
-                                    </Badge>
-                                  )}
-                                  {!hasAnalysis && r.hasBody && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
-                                  )}
-                                </div>
-                                {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
-                                {r.hasBody && (
-                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700" onClick={() => handleAnalyseReport(r.id)} disabled={isAnalysing} data-testid={`button-analyse-report-${r.id}`} title="Run AI analysis">
-                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
-                                  </Button>
+                                ) : (
+                                  <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
                                 )}
-                                <Button size="sm" variant="outline" className={`h-6 px-2 text-[11px] ${r.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`} onClick={() => handleToggleReportAvailable(r)} disabled={isToggling} data-testid={`button-toggle-report-${r.id}`} title={r.dmAvailable ? "Disable for AI context" : "Enable for AI context"}>
-                                  {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
-                                  <span className="ml-1">{r.dmAvailable ? "On" : "Off"}</span>
-                                </Button>
-                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                                {doc.reportCategory && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{doc.reportCategory}</Badge>
+                                )}
+                                {doc.detectedIndustry && (
+                                  <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
+                                )}
+                                {doc.characterCount ? (
+                                  <span className="text-[11px] text-green-600">{Math.round(doc.characterCount / 1000)}k chars</span>
+                                ) : (
+                                  <span className="text-[11px] text-amber-600">No text</span>
+                                )}
                               </div>
                             </div>
-                            {isExpanded && (
-                              <div className="bg-violet-50/30 border-t px-4 py-3 space-y-3">
-                                {r.dmAiSummary && (
-                                  <div>
-                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
-                                    <p className="text-xs text-gray-700">{r.dmAiSummary}</p>
-                                  </div>
-                                )}
-                                <div className="flex flex-wrap gap-3">
-                                  <div className="flex-1 min-w-[140px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
-                                    <Input className="mt-1 h-7 text-xs" placeholder="e.g. FMCG" value={editReportIndustry} onChange={e => setEditReportIndustry(e.target.value)} data-testid={`input-report-industry-${r.id}`} />
-                                  </div>
-                                  <div className="flex-[2] min-w-[200px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
-                                    <Input className="mt-1 h-7 text-xs" placeholder="e.g. consumer, FMCG, South Africa" value={editReportTags} onChange={e => setEditReportTags(e.target.value)} data-testid={`input-report-tags-${r.id}`} />
-                                  </div>
-                                </div>
-                                {(r.dmMetaTags ?? []).length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {r.dmMetaTags.map(tag => (
-                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-violet-200 text-violet-700">{tag}</Badge>
-                                    ))}
-                                  </div>
-                                )}
-                                <div className="flex gap-2 pt-1">
-                                  <Button size="sm" onClick={() => handleSaveReportMeta(r.id)} disabled={savingReportMeta} data-testid={`button-save-report-meta-${r.id}`}>
-                                    {savingReportMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-                                    Save
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
+                            <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
                           </div>
                         );
                       })}
                     </div>
-                  )
-                )}
+                  );
+                })()}
+
 
                 {/* Client Reports & Studies */}
                 {docTab === "library" && (

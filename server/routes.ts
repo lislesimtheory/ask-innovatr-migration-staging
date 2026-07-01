@@ -8379,12 +8379,16 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       })));
 
       // Normalise client_reports via their report_extracts
-      const [allClientReports, allExtracts] = await Promise.all([
+      const [allClientReports, allExtracts, allLibraryReports] = await Promise.all([
         storage.getAllClientReports(),
         storage.listReportExtracts(),
+        storage.getAllReports(),
       ]);
       const crExtractMap = new Map(
         allExtracts.filter(e => e.sourceType === "client_report").map(e => [e.sourceId, e])
+      );
+      const rptExtractMap = new Map(
+        allExtracts.filter(e => e.sourceType === "report").map(e => [e.sourceId, e])
       );
       const crItems = allClientReports
         .filter(cr => !cr.isArchived)
@@ -8461,7 +8465,65 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         };
       });
 
-      res.json([...dmItems, ...crItems, ...dfItems]);
+      // Normalise Trend Library reports (reports table) — use report_extracts for PDF status,
+      // or body text status for body-only reports.
+      const rptItems = allLibraryReports
+        .filter(r => !(r as any).isArchived)
+        .map(r => {
+          const extract = rptExtractMap.get(r.id);
+          const hasPdf = !!r.pdfUrl;
+          const hasBody = !!(r.body && r.body.length > 0);
+          const dmAnalysedAt = (r as any).dmAnalysedAt as Date | null | undefined;
+
+          let extractionStatus: string;
+          if (hasPdf) {
+            // PDF-backed report — status driven by report_extracts
+            if (!extract || extract.status === "pending") extractionStatus = "uploaded";
+            else if (extract.status === "failed") extractionStatus = "failed";
+            else if (extract.status === "extracted" && dmAnalysedAt) extractionStatus = "ai_ready";
+            else extractionStatus = "extracted";
+          } else if (hasBody) {
+            // Body-only — text is already available, AI analysis drives status
+            extractionStatus = dmAnalysedAt ? "ai_ready" : "extracted";
+          } else {
+            extractionStatus = "uploaded";
+          }
+
+          const extractCharCount = extract?.extractedText?.length ?? 0;
+          const bodyCharCount = r.body?.length ?? 0;
+          const charCount = extractCharCount || bodyCharCount;
+
+          return {
+            id: r.id,
+            originalName: r.title,
+            friendlyName: null,
+            fileType: hasPdf ? "pdf" : "body",
+            mimeType: "application/pdf",
+            fileSizeBytes: null,
+            extractedText: charCount ? `[${charCount} chars]` : null,
+            pageCount: extract?.pageCount ?? null,
+            characterCount: charCount || null,
+            aiSummary: (r as any).dmAiSummary ?? null,
+            detectedIndustry: (r as any).dmAiIndustry ?? null,
+            metaTags: (r as any).dmMetaTags ?? null,
+            extractionStatus,
+            storageLocation: "disk" as const,
+            errorMessage: extract?.errorMessage ?? null,
+            fileUrl: r.pdfUrl ?? null,
+            storageKey: null,
+            docType: "trend" as const,
+            reportCategory: r.category ?? null,
+            companyId: null,
+            pushedToLibrary: true,
+            pushedReportId: r.id,
+            uploadedAt: r.date ? new Date(r.date).toISOString() : new Date().toISOString(),
+            extractedAt: extract?.extractedAt?.toISOString() ?? null,
+            analysedAt: dmAnalysedAt ? dmAnalysedAt.toISOString() : null,
+            source: "report" as const,
+          };
+        });
+
+      res.json([...dmItems, ...crItems, ...dfItems, ...rptItems]);
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8688,8 +8750,58 @@ ${snippet}`;
   app.get("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
-      if (!doc) return res.status(404).json({ error: "Not found" });
-      res.json({ ...doc, storageLocation: await getStorageLocation((doc as any).storageKey), source: "data_manager" });
+      if (doc) {
+        return res.json({ ...doc, storageLocation: await getStorageLocation((doc as any).storageKey), source: "data_manager" });
+      }
+      // Fallback: check reports table
+      const report = await storage.getReport(req.params.id);
+      if (report) {
+        const extract = await storage.getReportExtract("report", report.id);
+        const hasPdf = !!report.pdfUrl;
+        const hasBody = !!(report.body && report.body.length > 0);
+        const dmAnalysedAt = (report as any).dmAnalysedAt as Date | null | undefined;
+        let extractionStatus: string;
+        if (hasPdf) {
+          if (!extract || extract.status === "pending") extractionStatus = "uploaded";
+          else if (extract.status === "failed") extractionStatus = "failed";
+          else if (extract.status === "extracted" && dmAnalysedAt) extractionStatus = "ai_ready";
+          else extractionStatus = "extracted";
+        } else if (hasBody) {
+          extractionStatus = dmAnalysedAt ? "ai_ready" : "extracted";
+        } else {
+          extractionStatus = "uploaded";
+        }
+        const charCount = extract?.extractedText?.length ?? report.body?.length ?? 0;
+        return res.json({
+          id: report.id,
+          originalName: report.title,
+          friendlyName: null,
+          fileType: hasPdf ? "pdf" : "body",
+          mimeType: "application/pdf",
+          fileSizeBytes: null,
+          extractedText: charCount ? extract?.extractedText ?? report.body ?? null : null,
+          pageCount: extract?.pageCount ?? null,
+          characterCount: charCount || null,
+          aiSummary: (report as any).dmAiSummary ?? null,
+          detectedIndustry: (report as any).dmAiIndustry ?? null,
+          metaTags: (report as any).dmMetaTags ?? null,
+          extractionStatus,
+          storageLocation: "disk",
+          errorMessage: extract?.errorMessage ?? null,
+          fileUrl: report.pdfUrl ?? null,
+          storageKey: null,
+          docType: "trend",
+          reportCategory: report.category ?? null,
+          companyId: null,
+          pushedToLibrary: true,
+          pushedReportId: report.id,
+          uploadedAt: report.date ? new Date(report.date).toISOString() : new Date().toISOString(),
+          extractedAt: extract?.extractedAt?.toISOString() ?? null,
+          analysedAt: dmAnalysedAt ? dmAnalysedAt.toISOString() : null,
+          source: "report",
+        });
+      }
+      return res.status(404).json({ error: "Not found" });
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8699,16 +8811,28 @@ ${snippet}`;
   app.patch("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
     try {
       const doc = await storage.getDataManagerDocument(req.params.id);
-      if (!doc) return res.status(404).json({ error: "Not found" });
-      const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true, reportCategory: true, friendlyName: true };
-      const updates: Record<string, any> = {};
-      for (const key of Object.keys(req.body)) {
-        if (allowed[key]) updates[key] = req.body[key];
+      if (doc) {
+        const allowed: Record<string, true> = { docType: true, companyId: true, metaTags: true, aiSummary: true, detectedIndustry: true, reportCategory: true, friendlyName: true };
+        const updates: Record<string, any> = {};
+        for (const key of Object.keys(req.body)) {
+          if (allowed[key]) updates[key] = req.body[key];
+        }
+        if (updates.docType === "trend") updates.companyId = null;
+        const updated = await storage.updateDataManagerDocument(req.params.id, updates);
+        return res.json(updated);
       }
-      if (updates.docType === "trend") updates.companyId = null;
-      if (updates.docType === "study" || updates.docType === "client") { /* keep companyId */ }
-      const updated = await storage.updateDataManagerDocument(req.params.id, updates);
-      res.json(updated);
+      // Fallback: handle reports table (update dm AI metadata)
+      const report = await storage.getReport(req.params.id);
+      if (report) {
+        const allowedRpt = { metaTags: "dmMetaTags", aiSummary: "dmAiSummary", detectedIndustry: "dmAiIndustry" } as Record<string, string>;
+        const updates: Record<string, any> = {};
+        for (const [key, col] of Object.entries(allowedRpt)) {
+          if (key in req.body) updates[col] = req.body[key];
+        }
+        if (Object.keys(updates).length > 0) await storage.updateReport(req.params.id, updates as any);
+        return res.json({ ok: true });
+      }
+      return res.status(404).json({ error: "Not found" });
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
     }
@@ -8728,14 +8852,30 @@ ${snippet}`;
 
   // Manual re-analysis: runs the shared helper synchronously and returns updated doc
   app.post("/api/admin/data-manager/:id/analyse", requireAdmin, async (req, res) => {
-    const doc = await storage.getDataManagerDocument(req.params.id);
-    if (!doc) return res.status(404).json({ error: "Not found" });
-    if (!doc.extractedText) return res.status(400).json({ error: "Document has no extracted text" });
-
     try {
-      await runDataManagerAnalysis(req.params.id);
-      const updated = await storage.getDataManagerDocument(req.params.id);
-      res.json(updated);
+      const doc = await storage.getDataManagerDocument(req.params.id);
+      if (doc) {
+        if (!doc.extractedText) return res.status(400).json({ error: "Document has no extracted text" });
+        await runDataManagerAnalysis(req.params.id);
+        const updated = await storage.getDataManagerDocument(req.params.id);
+        return res.json(updated);
+      }
+      // Fallback: report analysis (reuse the /reports/:id/analyse logic inline)
+      const report = await storage.getReport(req.params.id);
+      if (!report) return res.status(404).json({ error: "Not found" });
+      const extract = await storage.getReportExtract("report", report.id);
+      const text = extract?.extractedText ?? [report.title, report.teaser, report.body].filter(Boolean).join("\n\n");
+      if (!text || text.trim().length < 10) return res.status(422).json({ error: "Report has no usable text content to analyse" });
+      const OpenAI = (await import("openai")).default;
+      const oaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const snippet = text.slice(0, 8000);
+      const prompt = `Analyse the following report text and return a JSON object with these exact fields:\n- "summary": A 2–3 sentence summary.\n- "industry": The primary industry (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").\n- "tags": An array of 5–10 short, relevant meta tags.\n\nRespond with only valid JSON, no markdown.\n\nReport text:\n${snippet}`;
+      const completion = await oaiClient.chat.completions.create({ model: "gpt-4o-mini", messages: [{ role: "user", content: prompt }], max_completion_tokens: 600 });
+      const raw = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: any = {};
+      try { const m = raw.match(/\{[\s\S]*\}/); parsed = JSON.parse(m?.[0] ?? "{}"); } catch { parsed = {}; }
+      await storage.updateReport(req.params.id, { dmAiSummary: parsed.summary ?? null, dmAiIndustry: parsed.industry ?? null, dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [], dmAnalysedAt: new Date() } as any);
+      return res.json({ ok: true, dmAiSummary: parsed.summary, dmAiIndustry: parsed.industry, dmMetaTags: parsed.tags });
     } catch (err: any) {
       console.error("[data-manager] Analysis error:", err);
       res.status(500).json({ error: err?.message ?? "Analysis failed" });
@@ -8758,6 +8898,16 @@ ${snippet}`;
           await extractAndStore("client_report", clientReport.id, clientReport.pdfUrl, clientReport.title);
           const updatedExtract = await storage.getReportExtract("client_report", clientReport.id);
           return res.json({ id: clientReport.id, source: "client_report", extractionStatus: updatedExtract?.status ?? "extracted" });
+        }
+
+        // Try library report (reports table)
+        const libraryReport = await storage.getReport(req.params.id);
+        if (libraryReport) {
+          if (!libraryReport.pdfUrl) return res.status(400).json({ error: "This report has no PDF — use body text for analysis" });
+          const { extractAndStore: extractAndStoreRpt } = await import("./pdf-extractor");
+          await extractAndStoreRpt("report", libraryReport.id, libraryReport.pdfUrl, libraryReport.title);
+          const updatedExtract = await storage.getReportExtract("report", libraryReport.id);
+          return res.json({ id: libraryReport.id, source: "report", extractionStatus: updatedExtract?.status ?? "extracted" });
         }
 
         // Try client_report_data_file
