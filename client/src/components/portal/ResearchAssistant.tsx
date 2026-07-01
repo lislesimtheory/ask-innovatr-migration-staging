@@ -167,16 +167,19 @@ interface SourcePillsProps {
   trendsOn: boolean; setTrendsOn: (v: boolean) => void; trendsCount: number;
   studiesOn: boolean; setStudiesOn: (v: boolean) => void; studiesCount: number;
   clientReportsOn: boolean; setClientReportsOn: (v: boolean) => void; clientReportsCount: number;
+  memberDocsOn: boolean; setMemberDocsOn: (v: boolean) => void; memberDocsCount: number;
 }
 function RaSourcePills({
   trendsOn, setTrendsOn, trendsCount,
   studiesOn, setStudiesOn, studiesCount,
   clientReportsOn, setClientReportsOn, clientReportsCount,
+  memberDocsOn, setMemberDocsOn, memberDocsCount,
 }: SourcePillsProps) {
   const pills = [
     { key: "trends",         label: "Trend Library",  Icon: BookOpen,     on: trendsOn,        toggle: () => setTrendsOn(!trendsOn),               count: trendsCount },
     { key: "studies",        label: "My Studies",     Icon: FlaskConical, on: studiesOn,       toggle: () => setStudiesOn(!studiesOn),             count: studiesCount },
     { key: "client_reports", label: "Client Reports", Icon: FileText,     on: clientReportsOn, toggle: () => setClientReportsOn(!clientReportsOn), count: clientReportsCount },
+    { key: "member_docs",    label: "My Documents",   Icon: FileText,     on: memberDocsOn,    toggle: () => setMemberDocsOn(!memberDocsOn),       count: memberDocsCount },
   ] as const;
   return (
     <div className="flex items-center gap-1">
@@ -714,6 +717,7 @@ export default function ResearchAssistant({
   const [trendsOn, setTrendsOn] = useState(defaultSource === "combined" || defaultSource === "trends");
   const [studiesOn, setStudiesOn] = useState(defaultSource === "combined" || defaultSource === "studies");
   const [clientReportsOn, setClientReportsOn] = useState(defaultSource === "combined" || defaultSource === "client_reports");
+  const [memberDocsOn, setMemberDocsOn] = useState(true);
   const source: Source = deriveRaSource(trendsOn, studiesOn, clientReportsOn);
   const [deepOn, setDeepOn] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -841,7 +845,7 @@ export default function ResearchAssistant({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ message: msg, sources: source, systemPromptHint, deepResearch: deepOn }),
+        body: JSON.stringify({ message: msg, sources: source, systemPromptHint, deepResearch: deepOn, includeMemberDocs: memberDocsOn }),
         signal: controller.signal,
       });
 
@@ -955,10 +959,22 @@ export default function ResearchAssistant({
     queryKey: ["/api/reports"],
     enabled: !!user,
   });
+  const { data: memberDocs = [] } = useQuery<{ id: string; title: string; status: string; isAiReady: boolean }[]>({
+    queryKey: ["/api/member/documents", user?.companyId],
+    queryFn: async () => {
+      const res = await fetch("/api/member/documents", { credentials: "include" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    enabled: !!user,
+    placeholderData: keepPreviousData,
+  });
+  const aiReadyMemberDocs = memberDocs.filter(d => d.isAiReady);
   const contextCount =
-    (trendsOn        ? trendReports.length   : 0) +
-    (studiesOn       ? studies.length        : 0) +
-    (clientReportsOn ? clientReports.length  : 0);
+    (trendsOn        ? trendReports.length       : 0) +
+    (studiesOn       ? studies.length            : 0) +
+    (clientReportsOn ? clientReports.length      : 0) +
+    (memberDocsOn    ? aiReadyMemberDocs.length  : 0);
 
   /* ── Disabled state ── */
   if (raStatus && !raStatus.isEnabled) {
@@ -1135,6 +1151,7 @@ export default function ResearchAssistant({
               trendsOn={trendsOn}           setTrendsOn={setTrendsOn}           trendsCount={trendReports.length}
               studiesOn={studiesOn}         setStudiesOn={setStudiesOn}         studiesCount={studies.length}
               clientReportsOn={clientReportsOn} setClientReportsOn={setClientReportsOn} clientReportsCount={clientReports.length}
+              memberDocsOn={memberDocsOn}   setMemberDocsOn={setMemberDocsOn}   memberDocsCount={aiReadyMemberDocs.length}
             />
             {isStreaming && (
               <button

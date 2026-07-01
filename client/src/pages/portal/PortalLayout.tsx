@@ -37,6 +37,7 @@ import {
   Loader2,
   MessageSquare,
   History,
+  FolderOpen,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -294,6 +295,17 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                     C
                   </span>
                   <span>Company</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={location.startsWith("/portal/documents")}
+                  tooltip="My Documents"
+                  onClick={() => setLocation("/portal/documents")}
+                  data-testid="menu-item-documents"
+                >
+                  <FolderOpen />
+                  <span>My Documents</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

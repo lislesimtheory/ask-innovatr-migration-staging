@@ -83,6 +83,9 @@ import {
   Video,
   Presentation,
   FileSpreadsheet,
+  FolderOpen,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -238,6 +241,7 @@ export default function AdminCompanyDetail() {
   const [users, setUsers] = useState<CompanyUser[]>([]);
   const [reports, setReports] = useState<ClientReport[]>([]);
   const [briefs, setBriefs] = useState<BriefSubmission[]>([]);
+  const [memberDocs, setMemberDocs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -388,6 +392,18 @@ export default function AdminCompanyDetail() {
     }
   };
 
+  const fetchMemberDocs = async () => {
+    if (!companyId) return;
+    try {
+      const res = await fetch(`/api/admin/companies/${companyId}/member-documents`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setMemberDocs(data);
+    } catch (err) {
+      console.error("Failed to fetch member docs:", err);
+    }
+  };
+
   const fetchBriefs = async () => {
     if (!companyId) return;
     try {
@@ -519,7 +535,7 @@ export default function AdminCompanyDetail() {
   const fetchAllData = async () => {
     setLoading(true);
     setError(null);
-    await Promise.all([fetchCompany(), fetchUsers(), fetchReports(), fetchBriefs(), fetchExtractStatuses()]);
+    await Promise.all([fetchCompany(), fetchUsers(), fetchReports(), fetchBriefs(), fetchExtractStatuses(), fetchMemberDocs()]);
     setLoading(false);
   };
 
@@ -1847,6 +1863,56 @@ export default function AdminCompanyDetail() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Member Uploads Section */}
+            <Card data-testid="card-company-member-docs">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FolderOpen className="w-5 h-5" />
+                  Member Uploads
+                </CardTitle>
+                <CardDescription>
+                  Documents uploaded by company members ({memberDocs.length} total, {memberDocs.filter(d => d.isAiReady).length} AI-ready)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {memberDocs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No documents uploaded yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {memberDocs.map((doc: any) => (
+                      <div key={doc.id} className="flex items-center justify-between p-3 rounded-lg border" data-testid={`card-member-doc-${doc.id}`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{doc.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {doc.filename} · {doc.fileSize ? `${(doc.fileSize / 1024).toFixed(0)} KB` : "—"}
+                              {doc.pageCount ? ` · ${doc.pageCount} pages` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {doc.isAiReady ? (
+                            <Badge className="text-xs bg-green-50 text-green-700 border-green-200 border">
+                              <CheckCircle2 className="w-3 h-3 mr-1" />Ready
+                            </Badge>
+                          ) : doc.status === "failed" ? (
+                            <Badge variant="destructive" className="text-xs">
+                              <XCircle className="w-3 h-3 mr-1" />Failed
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs">
+                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />Processing
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             {/* Activity Section */}
             <Card data-testid="card-company-activity">

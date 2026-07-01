@@ -97,6 +97,7 @@ import {
   raNotificationLog,
   reportExtracts,
   dataManagerDocuments,
+  memberDocuments,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
@@ -108,6 +109,8 @@ import {
   type InsertReportExtract,
   type DataManagerDocument,
   type InsertDataManagerDocument,
+  type MemberDocument,
+  type InsertMemberDocument,
 } from "@shared/schema";
 import { eq, and, lte, gte, desc, sql, or, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "./db";
@@ -318,6 +321,14 @@ export interface IStorage {
   deleteDataManagerDocument(id: string): Promise<void>;
   getDataManagerDocumentsByIds(ids: string[]): Promise<DataManagerDocument[]>;
   listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]>;
+
+  // Member Documents (member self-service uploads)
+  createMemberDocument(data: InsertMemberDocument): Promise<MemberDocument>;
+  getMemberDocument(id: string): Promise<MemberDocument | undefined>;
+  getMemberDocumentsByCompanyId(companyId: string): Promise<MemberDocument[]>;
+  updateMemberDocument(id: string, data: Partial<MemberDocument>): Promise<MemberDocument>;
+  deleteMemberDocument(id: string): Promise<void>;
+  listAiReadyMemberDocuments(companyId: string): Promise<MemberDocument[]>;
 
   // Research Assistant threads + messages
   createRaThread(thread: InsertRaThread): Promise<RaThread>;
@@ -2953,6 +2964,50 @@ export class DatabaseStorage implements IStorage {
       if (doc.docType === "study")  return companyId != null && doc.companyId === companyId;
       return false;
     });
+  }
+
+  // ── Member Documents ───────────────────────────────────────────────────────
+
+  async createMemberDocument(data: InsertMemberDocument): Promise<MemberDocument> {
+    const [row] = await db.insert(memberDocuments).values(data as any).returning();
+    return row;
+  }
+
+  async getMemberDocument(id: string): Promise<MemberDocument | undefined> {
+    const [row] = await db.select().from(memberDocuments).where(eq(memberDocuments.id, id));
+    return row;
+  }
+
+  async getMemberDocumentsByCompanyId(companyId: string): Promise<MemberDocument[]> {
+    return db
+      .select()
+      .from(memberDocuments)
+      .where(eq(memberDocuments.companyId, companyId))
+      .orderBy(desc(memberDocuments.createdAt));
+  }
+
+  async updateMemberDocument(id: string, data: Partial<MemberDocument>): Promise<MemberDocument> {
+    const [row] = await db
+      .update(memberDocuments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(memberDocuments.id, id))
+      .returning();
+    return row;
+  }
+
+  async deleteMemberDocument(id: string): Promise<void> {
+    await db.delete(memberDocuments).where(eq(memberDocuments.id, id));
+  }
+
+  async listAiReadyMemberDocuments(companyId: string): Promise<MemberDocument[]> {
+    return db
+      .select()
+      .from(memberDocuments)
+      .where(and(
+        eq(memberDocuments.companyId, companyId),
+        eq(memberDocuments.isAiReady, true),
+      ))
+      .orderBy(desc(memberDocuments.createdAt));
   }
 
 }

@@ -1259,3 +1259,43 @@ export const insertDataManagerDocumentSchema = createInsertSchema(dataManagerDoc
 
 export type InsertDataManagerDocument = z.infer<typeof insertDataManagerDocumentSchema>;
 export type DataManagerDocument = typeof dataManagerDocuments.$inferSelect;
+
+// ── Member Documents ──────────────────────────────────────────────────────────
+// Self-service document library for members. Members upload PDFs, DOCX, and CSV
+// files which are processed via the same extraction pipeline as the Data Manager
+// and made available as AI context in Research Assistant — strictly company-scoped.
+// Status progression: pending → extracting → extracted → analysing → ai_ready | failed
+export const memberDocuments = pgTable("member_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  filename: text("filename").notNull(),
+  fileSize: integer("file_size"),
+  mimeType: text("mime_type").notNull(),
+  storagePath: text("storage_path").notNull(),
+  extractedText: text("extracted_text"),
+  pageCount: integer("page_count"),
+  extractionMethod: varchar("extraction_method", { length: 20 }),
+  aiSummary: text("ai_summary"),
+  aiTags: text("ai_tags").array().default([]),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  isAiReady: boolean("is_ai_ready").notNull().default(false),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertMemberDocumentSchema = createInsertSchema(memberDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  title: z.string().min(1),
+  filename: z.string().min(1),
+  mimeType: z.string().min(1),
+  status: z.enum(["pending", "extracting", "extracted", "analysing", "ai_ready", "failed"]).default("pending"),
+});
+
+export type InsertMemberDocument = z.infer<typeof insertMemberDocumentSchema>;
+export type MemberDocument = typeof memberDocuments.$inferSelect;

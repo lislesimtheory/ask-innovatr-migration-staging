@@ -122,6 +122,28 @@ const reportAssetUpload = multer({
   },
 });
 
+// Multer for member document uploads (PDF, DOCX, CSV only — 25 MB max)
+const MEMBER_DOC_ALLOWED_TYPES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/csv",
+  "application/csv",
+  "text/plain",
+]);
+const MEMBER_DOC_ALLOWED_EXTS = new Set([".pdf", ".docx", ".csv"]);
+const memberDocUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max
+  fileFilter: (_req, file, cb) => {
+    const ext = (file.originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "");
+    if (MEMBER_DOC_ALLOWED_TYPES.has(file.mimetype) || MEMBER_DOC_ALLOWED_EXTS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type "${ext}" is not supported. Accepted: PDF, DOCX, CSV.`));
+    }
+  },
+});
+
 // Multer for Data Manager document uploads (PDF, PPTX, DOCX, DOC, CSV)
 const DATA_MANAGER_ALLOWED_TYPES = new Set([
   "application/pdf",
@@ -6009,6 +6031,198 @@ Income: ${(incomes || []).join(", ") || "All"} · Region: ${(regions || []).join
     }
   });
 
+  // ── Member Document Upload (self-service document library) ──────────────────
+
+  // Helper: run full extraction + AI analysis on a member document buffer
+  async function processMemberDocument(docId: string, buffer: Buffer, fileType: string, originalName: string): Promise<void> {
+    try {
+      await storage.updateMemberDocument(docId, { status: "extracting", errorMessage: null });
+
+      const { extractDocumentText, mimeToFileType } = await import("./data-manager-extractor");
+      const ext = mimeToFileType("", originalName);
+      const result = await extractDocumentText(buffer, fileType || ext, originalName, docId);
+
+      if (result.error && (!result.text || result.text.length < 10)) {
+        await storage.updateMemberDocument(docId, {
+          status: "failed",
+          errorMessage: result.error,
+          extractionMethod: result.extractionMethod,
+          pageCount: result.pageCount ?? undefined,
+        });
+        return;
+      }
+
+      await storage.updateMemberDocument(docId, {
+        status: "analysing",
+        extractedText: result.text,
+        extractionMethod: result.extractionMethod,
+        pageCount: result.pageCount ?? undefined,
+      });
+
+      // AI analysis: summary + tags
+      let aiSummary: string | null = null;
+      let aiTags: string[] = [];
+      try {
+        const OpenAI = (await import("openai")).default;
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const textSnippet = result.text.slice(0, 8000);
+        const analysisRes = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          max_completion_tokens: 400,
+          messages: [
+            {
+              role: "system",
+              content: "You are a research analyst. Respond with JSON only: {\"summary\": \"<2-3 sentence summary>\", \"tags\": [\"<tag1>\", \"<tag2>\", \"<tag3>\"]}",
+            },
+            {
+              role: "user",
+              content: `Analyse this document and provide a short summary and 3-5 keyword tags:\n\n${textSnippet}`,
+            },
+          ],
+          response_format: { type: "json_object" },
+        });
+        const parsed = JSON.parse(analysisRes.choices[0].message.content ?? "{}");
+        aiSummary = parsed.summary ?? null;
+        aiTags = Array.isArray(parsed.tags) ? parsed.tags.slice(0, 5) : [];
+      } catch (aiErr: any) {
+        console.warn(`[member-docs] AI analysis failed for ${docId}: ${aiErr?.message}`);
+      }
+
+      await storage.updateMemberDocument(docId, {
+        status: "ai_ready",
+        isAiReady: true,
+        aiSummary,
+        aiTags,
+      });
+    } catch (err: any) {
+      console.error(`[member-docs] Processing failed for ${docId}:`, err);
+      await storage.updateMemberDocument(docId, {
+        status: "failed",
+        errorMessage: err?.message ?? "Processing failed",
+      }).catch(() => {});
+    }
+  }
+
+  // POST /api/member/documents — upload a new document
+  app.post("/api/member/documents", requireAuth, memberDocUpload.single("file"), async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      if (!user.companyId) return res.status(400).json({ error: "No company associated with this account" });
+      if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+      const { originalname, buffer, mimetype, size } = req.file;
+      const ext = (originalname.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "");
+      const safeName = originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const storagePath = `member/${user.companyId}/${Date.now()}_${safeName}`;
+
+      // Save to disk
+      const fs = await import("fs");
+      const path = await import("path");
+      const uploadDir = path.join(process.cwd(), "server", "uploads", "member", user.companyId);
+      await fs.promises.mkdir(uploadDir, { recursive: true });
+      await fs.promises.writeFile(path.join(process.cwd(), "server", "uploads", storagePath), buffer);
+
+      const title = req.body?.title || originalname.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
+
+      const { mimeToFileType } = await import("./data-manager-extractor");
+      const fileType = mimeToFileType(mimetype, originalname);
+
+      const doc = await storage.createMemberDocument({
+        companyId: user.companyId,
+        userId: user.id,
+        title,
+        filename: originalname,
+        fileSize: size,
+        mimeType: mimetype,
+        storagePath,
+        status: "pending",
+        isAiReady: false,
+      });
+
+      // Process asynchronously — don't block the response
+      setImmediate(() => processMemberDocument(doc.id, buffer, fileType, originalname));
+
+      res.status(201).json(doc);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Upload failed" });
+    }
+  });
+
+  // GET /api/member/documents — list documents for the authenticated user's company
+  app.get("/api/member/documents", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      if (!user.companyId) return res.json([]);
+      const docs = await storage.getMemberDocumentsByCompanyId(user.companyId);
+      // Strip extractedText (too large for list view)
+      const safe = docs.map(({ extractedText, ...d }) => d);
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // DELETE /api/member/documents/:id
+  app.delete("/api/member/documents/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const doc = await storage.getMemberDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      if (doc.companyId !== user.companyId) return res.status(403).json({ error: "Access denied" });
+
+      // Delete from disk (best-effort)
+      try {
+        const fs = await import("fs");
+        const path = await import("path");
+        const fullPath = path.join(process.cwd(), "server", "uploads", doc.storagePath);
+        await fs.promises.unlink(fullPath);
+      } catch { /* ok if already gone */ }
+
+      await storage.deleteMemberDocument(doc.id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // POST /api/member/documents/:id/reanalyse — retry failed or re-process a document
+  app.post("/api/member/documents/:id/reanalyse", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const doc = await storage.getMemberDocument(req.params.id);
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      if (doc.companyId !== user.companyId) return res.status(403).json({ error: "Access denied" });
+
+      // Read file from disk
+      const fs = await import("fs");
+      const path = await import("path");
+      const fullPath = path.join(process.cwd(), "server", "uploads", doc.storagePath);
+      const buffer = await fs.promises.readFile(fullPath).catch(() => null);
+      if (!buffer) return res.status(400).json({ error: "Original file not found. Please re-upload." });
+
+      const { mimeToFileType } = await import("./data-manager-extractor");
+      const fileType = mimeToFileType(doc.mimeType, doc.filename);
+
+      await storage.updateMemberDocument(doc.id, { status: "pending", errorMessage: null, isAiReady: false });
+      setImmediate(() => processMemberDocument(doc.id, buffer, fileType, doc.filename));
+
+      res.json({ ok: true, status: "pending" });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
+  // GET /api/admin/companies/:companyId/member-documents — admin read-only view
+  app.get("/api/admin/companies/:companyId/member-documents", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const docs = await storage.getMemberDocumentsByCompanyId(req.params.companyId);
+      const safe = docs.map(({ extractedText, ...d }) => d);
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message });
+    }
+  });
+
   // Get all studies (admin only)
   app.get("/api/admin/studies", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
@@ -7763,8 +7977,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const activeCompanyId = req.user!.companyId ?? undefined;
       const activeCompanyIdOrNull = activeCompanyId ?? null;
       const { threadId } = req.params;
-      const { message, sources: sourcesParam, systemPromptHint, deepResearch: deepResearchParam } = req.body;
+      const { message, sources: sourcesParam, systemPromptHint, deepResearch: deepResearchParam, includeMemberDocs: includeMemberDocsParam } = req.body;
       const deepResearch: boolean = deepResearchParam === true;
+      const includeMemberDocs: boolean = includeMemberDocsParam !== false; // default true
 
       if (!message || typeof message !== "string") {
         return res.status(400).json({ error: "message is required" });
@@ -8006,16 +8221,31 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
       // Await ALL data before calling LLM — eliminates contradictory partial responses
-      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext2 }, libraryExtractContext2] = await Promise.all([
+      const memberDocsPromise: Promise<CsvDataSummary[]> =
+        (includeMemberDocs && activeCompanyId)
+          ? storage.listAiReadyMemberDocuments(activeCompanyId).then(docs =>
+              docs
+                .filter(d => d.extractedText && d.extractedText.length > 0)
+                .map(d => ({
+                  series: "Member Upload",
+                  title: d.title || d.filename,
+                  text: d.extractedText ?? "",
+                  characterCount: (d.extractedText ?? "").length,
+                }))
+            ).catch((): CsvDataSummary[] => [])
+          : Promise.resolve([] as CsvDataSummary[]);
+
+      const [trendResults, { clientReportContext, csvDataContext: clientCsvContext2 }, libraryExtractContext2, memberDocsContext] = await Promise.all([
         pdfSearchPromise,
         clientDataPromise,
         libraryExtractPromise2,
+        memberDocsPromise,
       ]);
       // Keep company DM docs separate from Innovatr library extracts.
       // Library extracts are Innovatr-owned shared content — they must NOT be
       // merged into csvDataContext (company data) or the LLM mislabels them as
       // "[CompanyName]'s own document".
-      const csvDataContext = capAggregateExtractedText(clientCsvContext2);
+      const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...memberDocsContext]);
       const libraryExtracts = capAggregateExtractedText(libraryExtractContext2);
 
       // ── Resolve provider config: company row → global defaults ──────────────

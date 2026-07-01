@@ -42,6 +42,7 @@ const InsightDetail = lazy(() => import("@/pages/portal/InsightDetail"));
 const LaunchBrief = lazy(() => import("@/pages/portal/LaunchBrief"));
 const CreditsAndBilling = lazy(() => import("@/pages/portal/CreditsAndBilling"));
 const MemberDeals = lazy(() => import("@/pages/portal/MemberDeals"));
+const MemberDocuments = lazy(() => import("@/pages/portal/MemberDocuments"));
 const Settings = lazy(() => import("@/pages/portal/Settings"));
 const AdminPortal = lazy(() => import("@/pages/portal/AdminPortal"));
 const AdminCompanyDetail = lazy(() => import("@/pages/portal/AdminCompanyDetail"));
@@ -123,6 +124,7 @@ function Router() {
           <Route path="/portal/conversations" component={ConversationsPage} />
           <Route path="/portal/research">{() => <Redirect to="/portal/test" />}</Route>
           <Route path="/portal/deals" component={MemberDeals} />
+          <Route path="/portal/documents" component={MemberDocuments} />
           <Route path="/portal/reports/:id" component={ReportDetailPage} />
           <Route path="/portal/admin" component={AdminPortal} />
           <Route path="/portal/admin/companies/:companyId" component={AdminCompanyDetail} />
