@@ -349,7 +349,8 @@ export interface IStorage {
   getRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
   /** Exact match only — no global fallback. Returns undefined if no row exists for this companyId. */
   getExactRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
-  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens">>): Promise<RaSettings>;
+  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden">>): Promise<RaSettings>;
+  cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride">>): Promise<void>;
   getAllRaSettings(): Promise<RaSettings[]>;
   incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
   getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined>;
@@ -2636,7 +2637,7 @@ export class DatabaseStorage implements IStorage {
 
   async upsertRaSettings(
     companyId: string | null,
-    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl">>
+    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden">>
   ): Promise<RaSettings> {
     const existing = companyId
       ? await db.select().from(raSettings).where(eq(raSettings.companyId, companyId))
@@ -2652,6 +2653,15 @@ export class DatabaseStorage implements IStorage {
       .values({ companyId: companyId ?? null, ...data, updatedAt: new Date() } as any)
       .returning();
     return created;
+  }
+
+  async cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride">>): Promise<void> {
+    if (Object.keys(data).length === 0) return;
+    // Update all company rows (companyId IS NOT NULL) with the platform-level fields.
+    // Never touch usage counters (tokensUsed, queriesUsed, budgetResetAt) or monthlyQueryBudget.
+    await db.update(raSettings)
+      .set({ ...data, updatedAt: new Date() })
+      .where(isNotNull(raSettings.companyId));
   }
 
   async getAllRaSettings(): Promise<RaSettings[]> {

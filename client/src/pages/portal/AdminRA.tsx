@@ -60,6 +60,9 @@ interface RaSettings {
   showSpend?: boolean | null;
   showTokensLeft?: boolean | null;
   showQueriesLeft?: boolean | null;
+  nonMemberQueryLimit?: number | null;
+  memberQueryLimit?: number | null;
+  queryBudgetOverridden?: boolean | null;
   updatedAt?: string;
 }
 
@@ -656,6 +659,9 @@ function EditDrawer({
   const [aiBaseUrl, setAiBaseUrl] = useState<string | null>(null);
   const [creditModeVal, setCreditModeVal] = useState<CreditMode | "">("");
   const [queryBudgetVal, setQueryBudgetVal] = useState<string>("");
+  const [queryBudgetOverriddenVal, setQueryBudgetOverriddenVal] = useState<boolean | null>(null);
+  const [nonMemberLimitVal, setNonMemberLimitVal] = useState<string>("");
+  const [memberLimitVal, setMemberLimitVal] = useState<string>("");
   const [enableMyDocsVal, setEnableMyDocsVal] = useState<boolean | null>(null);
   const [showSpendVal, setShowSpendVal] = useState<boolean | null>(null);
   const [showTokensLeftVal, setShowTokensLeftVal] = useState<boolean | null>(null);
@@ -663,6 +669,9 @@ function EditDrawer({
 
   const effectiveCreditMode = (creditModeVal !== "" ? creditModeVal : (settings?.creditMode ?? "queries")) as CreditMode;
   const effectiveQueryBudget = queryBudgetVal !== "" ? queryBudgetVal : String(settings?.monthlyQueryBudget ?? 100);
+  const effectiveQueryBudgetOverridden = queryBudgetOverriddenVal ?? (settings?.queryBudgetOverridden ?? false);
+  const effectiveNonMemberLimit = nonMemberLimitVal !== "" ? nonMemberLimitVal : String(settings?.nonMemberQueryLimit ?? 25);
+  const effectiveMemberLimit = memberLimitVal !== "" ? memberLimitVal : String(settings?.memberQueryLimit ?? 25);
   const effectiveEnableMyDocs   = enableMyDocsVal   ?? (settings?.enableMyDocs   ?? true);
   const effectiveShowSpend      = showSpendVal      ?? (settings?.showSpend      ?? true);
   const effectiveShowTokensLeft = showTokensLeftVal ?? (settings?.showTokensLeft ?? true);
@@ -707,11 +716,17 @@ function EditDrawer({
         ...(newApiKey.trim() ? { aiApiKey: newApiKey.trim() } : {}),
         aiBaseUrl: effectiveBaseUrl || null,
         creditMode: effectiveCreditMode,
-        monthlyQueryBudget: parseInt(effectiveQueryBudget, 10) || 100,
+        monthlyQueryBudget: parseInt(effectiveQueryBudget, 10) || 25,
+        queryBudgetOverridden: effectiveQueryBudgetOverridden,
         enableMyDocs: effectiveEnableMyDocs,
         showSpend: effectiveShowSpend,
         showTokensLeft: effectiveShowTokensLeft,
         showQueriesLeft: effectiveShowQueriesLeft,
+        // Global-only fields: editable per-tier base limits
+        ...(companyId === "_global" ? {
+          nonMemberQueryLimit: parseInt(effectiveNonMemberLimit, 10) || 25,
+          memberQueryLimit: parseInt(effectiveMemberLimit, 10) || 25,
+        } : {}),
       });
     },
     onSuccess: () => {
@@ -899,35 +914,110 @@ function EditDrawer({
               </div>
 
               {effectiveCreditMode === "queries" && (
-                <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
-                    Monthly query limit
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      value={effectiveQueryBudget}
-                      onChange={e => setQueryBudgetVal(e.target.value)}
-                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
-                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
-                      min={1}
-                      step={25}
-                      data-testid="ra-input-query-budget"
-                    />
-                    <span className="text-xs" style={{ color: N500 }}>queries / month</span>
-                  </div>
-                  <div className="text-xs mt-1" style={{ color: N400 }}>
-                    Current: {(settings?.queriesUsed ?? 0)} used of {settings?.monthlyQueryBudget ?? "–"} this period.
-                  </div>
+                <div className="space-y-3">
+                  {/* Global defaults: editable non-member + member base limits */}
                   {companyId === "_global" && (
-                    <div className="mt-2 pt-2 space-y-1" style={{ borderTop: `1px solid ${N200}` }}>
-                      <div className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: N500 }}>Tier defaults (applied on first use)</div>
-                      {Object.entries(TIER_QUERY_DEFAULTS).filter(([k]) => k !== "ADMIN").map(([tier, n]) => (
-                        <div key={tier} className="flex items-center justify-between text-xs">
-                          <span style={{ color: N500 }}>{tier}</span>
-                          <span className="font-semibold" style={{ color: VDK }}>{n} queries/mo</span>
+                    <div className="space-y-3 pb-3" style={{ borderBottom: `1px solid ${N200}` }}>
+                      <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N500 }}>Base limits by membership type</div>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                          Non-member limit
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            value={effectiveNonMemberLimit}
+                            onChange={e => setNonMemberLimitVal(e.target.value)}
+                            className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                            style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                            min={1}
+                            step={5}
+                            data-testid="ra-input-non-member-limit"
+                          />
+                          <span className="text-xs" style={{ color: N500 }}>queries / month</span>
                         </div>
-                      ))}
+                        <div className="text-xs mt-0.5" style={{ color: N400 }}>Applies to FREE-tier users who have no company/membership.</div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>
+                          Member limit
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            value={effectiveMemberLimit}
+                            onChange={e => setMemberLimitVal(e.target.value)}
+                            className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                            style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                            min={1}
+                            step={5}
+                            data-testid="ra-input-member-limit"
+                          />
+                          <span className="text-xs" style={{ color: N500 }}>queries / month</span>
+                        </div>
+                        <div className="text-xs mt-0.5" style={{ color: N400 }}>Applies to company users on the FREE/basic membership level.</div>
+                      </div>
+                      {/* Higher-tier reference */}
+                      <div className="pt-1 space-y-1">
+                        <div className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: N500 }}>Higher tiers (fixed)</div>
+                        {[["STARTER", 100], ["GROWTH", 300], ["SCALE", 800]].map(([tier, n]) => (
+                          <div key={String(tier)} className="flex items-center justify-between text-xs">
+                            <span style={{ color: N500 }}>{tier}</span>
+                            <span className="font-semibold" style={{ color: VDK }}>{n} queries/mo</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Per-company: show override status + manual budget */}
+                  {companyId !== "_global" && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold" style={{ color: VDK }}>
+                          Monthly query limit
+                        </label>
+                        {effectiveQueryBudgetOverridden ? (
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer"
+                            style={{ background: VIO_LT, color: VIO }}
+                            onClick={() => {
+                              setQueryBudgetOverriddenVal(false);
+                              setQueryBudgetVal("");
+                            }}
+                            title="Click to reset to tier default"
+                          >
+                            Override — click to reset
+                          </span>
+                        ) : (
+                          <span
+                            className="text-[10px] px-2 py-0.5 rounded-full"
+                            style={{ background: SUC_LT, color: SUCCESS }}
+                          >
+                            Inherited from tier
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          value={effectiveQueryBudget}
+                          onChange={e => {
+                            setQueryBudgetVal(e.target.value);
+                            setQueryBudgetOverriddenVal(true);
+                          }}
+                          className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                          style={{ border: `1.5px solid ${effectiveQueryBudgetOverridden ? VIO : N200}`, color: VDK }}
+                          min={1}
+                          step={25}
+                          data-testid="ra-input-query-budget"
+                        />
+                        <span className="text-xs" style={{ color: N500 }}>queries / month</span>
+                      </div>
+                      <div className="text-xs mt-1" style={{ color: N400 }}>
+                        Current: {(settings?.queriesUsed ?? 0)} used this period.
+                        {!effectiveQueryBudgetOverridden && " Limit is determined by company membership tier."}
+                      </div>
                     </div>
                   )}
                 </div>

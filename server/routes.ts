@@ -7846,12 +7846,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // getRaSettings falls back to the global row when no specific row exists; detect that.
       const hasOwnSettings = settings?.companyId === trackingId;
 
-      // Tier-based query defaults for all membership levels
-      const TIER_QUERY_DEFAULTS: Record<string, number> = {
-        FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
-      };
-      const tier = (req.user as any)?.membershipTier ?? "FREE";
+      // Always fetch global to read editable tier limits (nonMemberQueryLimit, memberQueryLimit)
+      const globalRow = hasOwnSettings ? await storage.getExactRaSettings(null) : settings;
 
+      const tier = (req.user as any)?.membershipTier ?? "FREE";
       const isEnabled = settings?.isEnabled ?? true;
       const tokensUsed = hasOwnSettings ? (settings?.tokensUsed ?? 0) : 0;
       const monthlyTokenBudget = settings?.monthlyTokenBudget ?? 100000;
@@ -7863,10 +7861,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const creditMode   = (settings as any)?.creditMode ?? "queries";
       // For users without their own settings row, queriesUsed is 0 (no queries yet)
       const queriesUsed  = hasOwnSettings ? ((settings as any)?.queriesUsed ?? 0) : 0;
-      // Always enforce the tier-based budget; fall back to stored value for company overrides
-      const monthlyQueryBudget = hasOwnSettings
-        ? ((settings as any)?.monthlyQueryBudget ?? TIER_QUERY_DEFAULTS[tier] ?? 25)
-        : (TIER_QUERY_DEFAULTS[tier] ?? 25);
+      // Resolve query budget: explicit company override > tier-based from global limits
+      const monthlyQueryBudget = resolveTierQueryLimit(tier, globalRow, hasOwnSettings ? settings : null);
       const queriesRemaining   = Math.max(0, monthlyQueryBudget - queriesUsed);
       const queryPctUsed = monthlyQueryBudget > 0
         ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
@@ -7905,6 +7901,29 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     res.json(PROVIDER_MODELS);
   });
 
+  // ── RA helper: resolve per-tier query limit ───────────────────────────────
+  // Priority: explicit company override (queryBudgetOverridden) → tier-based from global row → hardcoded fallback
+  function resolveTierQueryLimit(
+    tier: string,
+    globalRow: { nonMemberQueryLimit?: number | null; memberQueryLimit?: number | null } | null | undefined,
+    companyRow: { queryBudgetOverridden?: boolean | null; monthlyQueryBudget?: number | null } | null | undefined,
+  ): number {
+    // Explicit override wins
+    if (companyRow && (companyRow as any).queryBudgetOverridden === true) {
+      return (companyRow as any).monthlyQueryBudget ?? 25;
+    }
+    // Tier-based limits
+    const TIER_HARD: Record<string, number> = { STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999 };
+    if (TIER_HARD[tier] !== undefined) return TIER_HARD[tier];
+    // FREE tier — read from editable global limits
+    // Companies on FREE use memberQueryLimit; solo users (no company) use nonMemberQueryLimit.
+    // We distinguish by whether companyRow is a non-null object (company user) or null (solo user).
+    if (companyRow !== null && companyRow !== undefined) {
+      return (globalRow as any)?.memberQueryLimit ?? 25;
+    }
+    return (globalRow as any)?.nonMemberQueryLimit ?? 25;
+  }
+
   // ── Research Assistant admin routes ────────────────────
   // List all company settings
   app.get("/api/admin/ra/settings", requireAdmin, async (_req, res) => {
@@ -7940,8 +7959,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
               aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey,
-              creditMode, monthlyQueryBudget,
-              enableMyDocs, showSpend, showTokensLeft, showQueriesLeft } = req.body;
+              creditMode, monthlyQueryBudget, queryBudgetOverridden,
+              enableMyDocs, showSpend, showTokensLeft, showQueriesLeft,
+              nonMemberQueryLimit, memberQueryLimit } = req.body;
 
       // Auto-clear stored key when provider is changing and no new key is supplied —
       // a key for provider A will 401 if used against provider B's endpoint
@@ -7970,11 +7990,36 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
         ...(creditMode !== undefined ? { creditMode: creditMode || "queries" } : {}),
         ...(monthlyQueryBudget !== undefined ? { monthlyQueryBudget: Number(monthlyQueryBudget) } : {}),
+        ...(queryBudgetOverridden !== undefined ? { queryBudgetOverridden: Boolean(queryBudgetOverridden) } : {}),
         ...(enableMyDocs !== undefined ? { enableMyDocs: Boolean(enableMyDocs) } : {}),
         ...(showSpend !== undefined ? { showSpend: Boolean(showSpend) } : {}),
         ...(showTokensLeft !== undefined ? { showTokensLeft: Boolean(showTokensLeft) } : {}),
         ...(showQueriesLeft !== undefined ? { showQueriesLeft: Boolean(showQueriesLeft) } : {}),
+        ...(nonMemberQueryLimit !== undefined ? { nonMemberQueryLimit: Number(nonMemberQueryLimit) } : {}),
+        ...(memberQueryLimit !== undefined ? { memberQueryLimit: Number(memberQueryLimit) } : {}),
       });
+
+      // When saving global defaults, cascade platform-level fields to all existing company rows.
+      // This ensures that changes to provider, model, UI toggles, etc. apply to everyone immediately.
+      if (companyId === null) {
+        const cascadeData: Record<string, unknown> = {};
+        if (isEnabled !== undefined) cascadeData.isEnabled = Boolean(isEnabled);
+        if (aiProvider !== undefined) cascadeData.aiProvider = aiProvider || null;
+        if (aiModel !== undefined) cascadeData.aiModel = aiModel || null;
+        if (resolvedApiKeyPatch.aiApiKey !== undefined) cascadeData.aiApiKey = resolvedApiKeyPatch.aiApiKey;
+        if (aiBaseUrl !== undefined) cascadeData.aiBaseUrl = aiBaseUrl || null;
+        if (maxTokens !== undefined) cascadeData.maxTokens = Number(maxTokens);
+        if (creditMode !== undefined) cascadeData.creditMode = creditMode || "queries";
+        if (enableMyDocs !== undefined) cascadeData.enableMyDocs = Boolean(enableMyDocs);
+        if (showSpend !== undefined) cascadeData.showSpend = Boolean(showSpend);
+        if (showTokensLeft !== undefined) cascadeData.showTokensLeft = Boolean(showTokensLeft);
+        if (showQueriesLeft !== undefined) cascadeData.showQueriesLeft = Boolean(showQueriesLeft);
+        if (systemPromptOverride !== undefined) cascadeData.systemPromptOverride = systemPromptOverride || null;
+        if (Object.keys(cascadeData).length > 0) {
+          await storage.cascadeGlobalToCompanies(cascadeData as any);
+        }
+      }
+
       const { aiApiKey: _stripped, ...safeUpdated } = updated;
       res.json({ ...safeUpdated, hasApiKey: !!(updated as any).aiApiKey });
     } catch (err: any) {
@@ -8183,18 +8228,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       }
 
       // Auto-create per-user/per-company row with membership-tier defaults on first use
-      const TIER_QUERY_DEFAULTS: Record<string, number> = {
-        FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
-      };
       if (!hasOwnRaSettings) {
         const tier = (sessionUser as any).membershipTier ?? "FREE";
         const globalRow = hasOwnRaSettings ? null : raSet; // reuse already-fetched global fallback
         const nextReset = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+        // Determine if this is a company user or solo user for limit resolution
+        const isCompanyUser = !!(sessionUser as any).companyId;
+        const tierLimit = resolveTierQueryLimit(tier, globalRow, isCompanyUser ? {} : null);
         raSet = await storage.upsertRaSettings(trackingId, {
           isEnabled: globalRow?.isEnabled ?? true,
           monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
           creditMode: (globalRow as any)?.creditMode ?? "queries",
-          monthlyQueryBudget: TIER_QUERY_DEFAULTS[tier] ?? 25,
+          monthlyQueryBudget: tierLimit,
+          queryBudgetOverridden: false,
           queriesUsed: 0,
           tokensUsed: 0,
           budgetResetAt: nextReset,
@@ -8211,9 +8257,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const raCreditMode = (raSet as any)?.creditMode ?? "queries";
       if (raCreditMode === "queries" && raSet) {
         const queriesUsed = (raSet as any).queriesUsed ?? 0;
-        const monthlyQueryBudget = (raSet as any).monthlyQueryBudget ?? 25;
+        // Resolve the effective limit dynamically using global row tier limits
+        const isCompanyUser = !!(sessionUser as any).companyId;
+        const gRow = raSet?.companyId ? await storage.getExactRaSettings(null) : null;
+        const tier = (sessionUser as any).membershipTier ?? "FREE";
+        const monthlyQueryBudget = resolveTierQueryLimit(tier, gRow, isCompanyUser ? raSet : null);
         if (queriesUsed >= monthlyQueryBudget) {
-          const tier = (sessionUser as any).membershipTier ?? "FREE";
           const tierLabel = { FREE: "Non-Member", STARTER: "Starter", GROWTH: "Growth", SCALE: "Scale" }[tier] ?? tier;
           return res.status(429).json({
             error: `You've used all ${monthlyQueryBudget} AI queries included in your ${tierLabel} plan this month. Upgrade to continue.`,

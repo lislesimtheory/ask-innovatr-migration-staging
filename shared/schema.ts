@@ -1143,6 +1143,9 @@ export const raSettings = pgTable("ra_settings", {
   showSpend: boolean("show_spend").notNull().default(true),                        // show estimated spend in member UI
   showTokensLeft: boolean("show_tokens_left").notNull().default(true),             // show tokens remaining in member UI
   showQueriesLeft: boolean("show_queries_left").notNull().default(true),           // show queries remaining in member UI
+  nonMemberQueryLimit: integer("non_member_query_limit").notNull().default(25),    // queries/month for FREE tier users (no company)
+  memberQueryLimit: integer("member_query_limit").notNull().default(25),           // queries/month for company users on FREE/basic tier
+  queryBudgetOverridden: boolean("query_budget_overridden").notNull().default(false), // true = admin set explicit budget, ignore tier default
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
