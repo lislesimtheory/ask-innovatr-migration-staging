@@ -633,9 +633,11 @@ export function AskInnovatrBar({
   const [showHistory,        setShowHistory]        = useState(false);
   const [activeThreadId,     setActiveThreadId]     = useState<string | null>(null);
 
-  const textareaRef  = useRef<HTMLTextAreaElement>(null);
-  const abortRef     = useRef<AbortController | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const textareaRef         = useRef<HTMLTextAreaElement>(null);
+  const abortRef            = useRef<AbortController | null>(null);
+  const containerRef        = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const latestUserMsgRef    = useRef<HTMLDivElement>(null);
   const queryClient  = useQueryClient();
   const { user, activeCompany } = useAuth();
 
@@ -808,6 +810,20 @@ export function AskInnovatrBar({
       window.history.replaceState({}, "", window.location.pathname + (remaining ? `?${remaining}` : ""));
     }
   }, [activeThreadId]);
+
+  // ── Scroll to top of latest response when a new query starts ─────────────
+  // When isPending flips to true the new user message + empty AI reply have
+  // already been added to `messages`.  We want the user message to sit at the
+  // top of the scroll area so the AI answer streams into view below it.
+  useEffect(() => {
+    if (!isPending) return;
+    const el        = latestUserMsgRef.current;
+    const container = messagesContainerRef.current;
+    if (!el || !container) return;
+    const elTop        = el.getBoundingClientRect().top;
+    const containerTop = container.getBoundingClientRect().top;
+    container.scrollTop = container.scrollTop + (elTop - containerTop);
+  }, [isPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Cleanup ───────────────────────────────────────────────────────────────
   useEffect(() => { return () => { abortRef.current?.abort(); }; }, []);
@@ -2249,12 +2265,17 @@ export function AskInnovatrBar({
         )}
 
         {/* ── Conversation thread ── */}
-        {hasMessages && (
-          <div className="px-4 py-3 flex flex-col gap-4 max-h-[520px] overflow-y-auto">
+        {hasMessages && (() => {
+          // Index of the last user message — used to attach latestUserMsgRef
+          // so the scroll-to-top effect can position the container correctly.
+          const lastUserIdx = messages.reduce<number>((acc, m, i) => m.role === "user" ? i : acc, -1);
+          return (
+          <div ref={messagesContainerRef} className="px-4 py-3 flex flex-col gap-4 max-h-[520px] overflow-y-auto">
             {messages.map((msg, i) => (
               <div key={i} className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}>
                 {msg.role === "user" ? (
                   <div
+                    ref={i === lastUserIdx ? latestUserMsgRef : undefined}
                     className="text-sm px-3 py-2 rounded-xl max-w-[85%] leading-relaxed"
                     style={{ background: accentColor + "15", color: VDK, border: `1px solid ${accentColor}25` }}
                   >
@@ -2299,7 +2320,8 @@ export function AskInnovatrBar({
               </div>
             ))}
           </div>
-        )}
+          );
+        })()}
 
         {/* ── Suggested prompts ── */}
         {!hasMessages && showSuggest && (
