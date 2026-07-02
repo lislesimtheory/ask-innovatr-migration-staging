@@ -1217,6 +1217,10 @@ export default function AdminDataManager() {
   const [editStudyTags, setEditStudyTags] = useState<string>("");
   const [savingReportMeta, setSavingReportMeta] = useState(false);
   const [savingStudyMeta, setSavingStudyMeta] = useState(false);
+  const pdfUploadInputRef = useRef<HTMLInputElement>(null);
+  const [pendingTrendUploadId, setPendingTrendUploadId] = useState<string | null>(null);
+  const [uploadingTrendPdfId, setUploadingTrendPdfId] = useState<string | null>(null);
+  const [backfillingBody, setBackfillingBody] = useState(false);
 
   const { data: docs = [], isLoading, refetch } = useQuery<DataManagerDoc[]>({
     queryKey: ["/api/admin/data-manager"],
@@ -1323,6 +1327,48 @@ export default function AdminDataManager() {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleUploadTrendPdf = (reportId: string) => {
+    setPendingTrendUploadId(reportId);
+    pdfUploadInputRef.current?.click();
+  };
+
+  const handleTrendPdfFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !pendingTrendUploadId) return;
+    const reportId = pendingTrendUploadId;
+    if (pdfUploadInputRef.current) pdfUploadInputRef.current.value = "";
+    setPendingTrendUploadId(null);
+    setUploadingTrendPdfId(reportId);
+    try {
+      const formData = new FormData();
+      formData.append("pdf", file);
+      const res = await fetch(`/api/admin/reports/${reportId}/upload-pdf`, { method: "POST", body: formData });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error ?? "Upload failed");
+      toast({ title: "PDF uploaded", description: "Extraction started in the background." });
+      await refetch();
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingTrendPdfId(null);
+    }
+  };
+
+  const handleBackfillBody = async () => {
+    setBackfillingBody(true);
+    try {
+      const res = await fetch("/api/admin/reports/backfill-body", { method: "POST" });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error ?? "Backfill failed");
+      toast({ title: "Backfill queued", description: `${result.queued ?? 0} reports queued from body text.` });
+      setTimeout(() => refetch(), 2500);
+    } catch (err: any) {
+      toast({ title: "Backfill failed", description: err.message, variant: "destructive" });
+    } finally {
+      setBackfillingBody(false);
     }
   };
 
@@ -1572,6 +1618,14 @@ export default function AdminDataManager() {
                   className="hidden"
                   data-testid="input-file-upload"
                 />
+                <input
+                  ref={pdfUploadInputRef}
+                  type="file"
+                  accept=".pdf"
+                  onChange={handleTrendPdfFileChange}
+                  className="hidden"
+                  data-testid="input-trend-pdf-upload"
+                />
               </CardContent>
             </Card>
 
@@ -1817,63 +1871,103 @@ export default function AdminDataManager() {
                   )
                 )}
 
-                {/* Trend Library — now driven by unified docs (source==="report") */}
+                {/* Trend Library — driven by unified docs (source==="report") */}
                 {docTab === "trends" && (() => {
                   const trendDocs = docs.filter(d => d.source === "report");
-                  return trendDocs.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No trend library reports found.</p>
-                  ) : (
-                    <div className="divide-y">
-                      {trendDocs.map(doc => {
-                        const cfg = STATUS_CONFIG[doc.extractionStatus] ?? STATUS_CONFIG.uploaded;
-                        const isSelected = selectedDocId === doc.id;
-                        const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
-                        return (
-                          <div
-                            key={doc.id}
-                            data-testid={`row-trend-report-${doc.id}`}
-                            className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
-                            onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
-                          >
-                            <Library className="w-5 h-5 text-violet-400 shrink-0" />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{doc.originalName}</p>
-                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                {isDocAnalysing ? (
-                                  <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
-                                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                    Analysing…
-                                  </Badge>
-                                ) : (
-                                  <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
+                  const needsAttention = trendDocs.filter(d => !d.characterCount).length;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between px-4 py-2 border-b bg-gray-50/60">
+                        <p className="text-xs text-muted-foreground">
+                          {trendDocs.length} reports
+                          {needsAttention > 0 && <span className="ml-1 text-amber-600">· {needsAttention} missing text</span>}
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          disabled={backfillingBody}
+                          onClick={handleBackfillBody}
+                          data-testid="button-backfill-body"
+                        >
+                          {backfillingBody && <Loader2 className="w-3 h-3 animate-spin mr-1" />}
+                          Backfill body text
+                        </Button>
+                      </div>
+                      {trendDocs.length === 0 ? (
+                        <p className="text-sm text-muted-foreground text-center py-8">No trend library reports found.</p>
+                      ) : (
+                        <div className="divide-y">
+                          {trendDocs.map(doc => {
+                            const cfg = STATUS_CONFIG[doc.extractionStatus] ?? STATUS_CONFIG.uploaded;
+                            const isSelected = selectedDocId === doc.id;
+                            const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
+                            const isUploading = uploadingTrendPdfId === doc.id;
+                            const canUploadPdf = !doc.characterCount;
+                            return (
+                              <div
+                                key={doc.id}
+                                data-testid={`row-trend-report-${doc.id}`}
+                                className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
+                                onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
+                              >
+                                <Library className="w-5 h-5 text-violet-400 shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{doc.originalName}</p>
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                    {isDocAnalysing ? (
+                                      <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                        Analysing…
+                                      </Badge>
+                                    ) : (
+                                      <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
+                                    )}
+                                    {doc.reportCategory && (
+                                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{doc.reportCategory}</Badge>
+                                    )}
+                                    {doc.detectedIndustry && (
+                                      <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
+                                    )}
+                                    {doc.characterCount ? (
+                                      <span className="text-[11px] text-green-600">{Math.round(doc.characterCount / 1000)}k chars</span>
+                                    ) : (
+                                      <span className="text-[11px] text-amber-600">No text</span>
+                                    )}
+                                  </div>
+                                  {(doc.storageKey || doc.fileUrl) && (
+                                    <p
+                                      className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
+                                      title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}
+                                    >
+                                      <span className="text-gray-400">{doc.storageLocation === "object-storage" ? "obj" : "disk"}:</span>{" "}
+                                      {doc.storageKey || doc.fileUrl}
+                                    </p>
+                                  )}
+                                </div>
+                                {canUploadPdf && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-[11px] border-amber-300 text-amber-700 shrink-0"
+                                    disabled={isUploading}
+                                    onClick={e => { e.stopPropagation(); handleUploadTrendPdf(doc.id); }}
+                                    data-testid={`button-upload-pdf-${doc.id}`}
+                                  >
+                                    {isUploading
+                                      ? <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                                      : <Upload className="w-3 h-3 mr-1" />
+                                    }
+                                    Upload PDF
+                                  </Button>
                                 )}
-                                {doc.reportCategory && (
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{doc.reportCategory}</Badge>
-                                )}
-                                {doc.detectedIndustry && (
-                                  <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
-                                )}
-                                {doc.characterCount ? (
-                                  <span className="text-[11px] text-green-600">{Math.round(doc.characterCount / 1000)}k chars</span>
-                                ) : (
-                                  <span className="text-[11px] text-amber-600">No text</span>
-                                )}
+                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
                               </div>
-                              {(doc.storageKey || doc.fileUrl) && (
-                                <p
-                                  className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
-                                  title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}
-                                >
-                                  <span className="text-gray-400">{doc.storageLocation === "object-storage" ? "obj" : "disk"}:</span>{" "}
-                                  {doc.storageKey || doc.fileUrl}
-                                </p>
-                              )}
-                            </div>
-                            <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
-                          </div>
-                        );
-                      })}
-                    </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   );
                 })()}
 

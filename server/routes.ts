@@ -2793,6 +2793,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Upload a PDF directly to a library report and trigger extraction
+  app.post("/api/admin/reports/:id/upload-pdf", requireAdmin, reportFileUpload.single("pdf"), async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const file = req.file;
+      if (!file) return res.status(400).json({ error: "No file uploaded" });
+      const report = await storage.getReport(id);
+      if (!report) return res.status(404).json({ error: "Report not found" });
+      const storagePath = `reports/${id.slice(0, 8)}_${Date.now()}.pdf`;
+      await uploadFile(file.buffer, storagePath);
+      const pdfUrl = `/api/files/${storagePath}`;
+      await storage.updateReport(id, { pdfUrl } as any);
+      extractAndStore("report", id, storagePath, file.originalname).catch(console.error);
+      res.json({ success: true, pdfUrl });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Upload failed" });
+    }
+  });
+
+  // Backfill report_extracts from body text for reports with body content but failed/missing extraction
+  app.post("/api/admin/reports/backfill-body", requireAdmin, async (_req: AuthenticatedRequest, res) => {
+    try {
+      const [allReports, allExtracts] = await Promise.all([
+        storage.getAllReports(),
+        storage.listReportExtracts(),
+      ]);
+      const extractMap = new Map(allExtracts.filter(e => e.sourceType === "report").map(e => [e.sourceId, e]));
+      const toBackfill = allReports.filter(r => {
+        const body = (r as any).body as string | null;
+        if (!body || body.trim().length < 50) return false;
+        const extract = extractMap.get(r.id);
+        return !extract || extract.status === "failed" || !extract.extractedText;
+      });
+      if (toBackfill.length === 0) return res.json({ success: true, queued: 0 });
+      (async () => {
+        for (const report of toBackfill) {
+          try {
+            const text = [(report as any).title, (report as any).teaser, (report as any).body].filter(Boolean).join("\n\n");
+            const wordCount = text.split(/\s+/).filter(Boolean).length;
+            await storage.upsertReportExtract({
+              sourceType: "report", sourceId: report.id,
+              storagePath: "body_text", fileName: (report as any).title,
+              status: "extracted", extractedText: text,
+              pageCount: null, wordCount, errorMessage: null, extractedAt: new Date(),
+            } as any);
+          } catch (e) { console.warn(`[backfill-body] ${report.id}:`, e); }
+        }
+      })().catch(console.error);
+      res.json({ success: true, queued: toBackfill.length });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Backfill failed" });
+    }
+  });
+
   // Report Analytics Endpoints
   app.get("/api/admin/reports/:id/analytics", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
