@@ -9380,7 +9380,9 @@ ${snippet}`;
         if (clientReport) {
           if (!clientReport.pdfUrl) return res.status(400).json({ error: "Client report has no PDF URL for re-extraction" });
           const { extractAndStore } = await import("./pdf-extractor");
-          await extractAndStore("client_report", clientReport.id, clientReport.pdfUrl, clientReport.title);
+          // Strip /api/files/ prefix so the extractor doesn't double-prepend it
+          const crPath = clientReport.pdfUrl.startsWith("/api/files/") ? clientReport.pdfUrl.slice("/api/files/".length) : clientReport.pdfUrl;
+          await extractAndStore("client_report", clientReport.id, crPath, clientReport.title);
           const updatedExtract = await storage.getReportExtract("client_report", clientReport.id);
           return res.json({ id: clientReport.id, source: "client_report", extractionStatus: updatedExtract?.status ?? "extracted" });
         }
@@ -9410,9 +9412,15 @@ ${snippet}`;
             return res.json({ id: libraryReport.id, source: "report", extractionStatus: "extracted" });
           }
           const { extractAndStore: extractAndStoreRpt } = await import("./pdf-extractor");
-          await extractAndStoreRpt("report", libraryReport.id, libraryReport.pdfUrl, libraryReport.title);
+          // Strip /api/files/ prefix so the extractor doesn't double-prepend it
+          const rptPath = libraryReport.pdfUrl.startsWith("/api/files/") ? libraryReport.pdfUrl.slice("/api/files/".length) : libraryReport.pdfUrl;
+          await extractAndStoreRpt("report", libraryReport.id, rptPath, libraryReport.title);
           const updatedExtract = await storage.getReportExtract("report", libraryReport.id);
-          return res.json({ id: libraryReport.id, source: "report", extractionStatus: updatedExtract?.status ?? "extracted" });
+          const extractionStatus = updatedExtract?.status ?? "extracted";
+          if (extractionStatus === "failed") {
+            return res.status(422).json({ error: updatedExtract?.errorMessage ?? "Could not extract text — the file may be missing or unreadable.", extractionStatus });
+          }
+          return res.json({ id: libraryReport.id, source: "report", extractionStatus });
         }
 
         // Try client_report_data_file

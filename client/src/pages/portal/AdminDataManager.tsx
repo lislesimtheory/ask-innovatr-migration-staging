@@ -829,10 +829,17 @@ function DocDetailPanel({
     setReExtracting(true);
     try {
       const res = await fetch(`/api/admin/data-manager/${docId}/re-extract`, { method: "POST" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Re-extraction failed");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Re-extraction failed");
       await refetch();
       onUpdated();
-      toast({ title: "Re-extraction started", description: "Text extraction is running. AI analysis will follow automatically." });
+      if (data.extractionStatus === "extracted") {
+        toast({ title: "Text extracted", description: "Text was successfully extracted and is ready for AI analysis." });
+      } else if (data.extractionStatus === "failed") {
+        toast({ title: "Extraction failed", description: data.error ?? "Could not extract text — the file may be missing or unreadable.", variant: "destructive" });
+      } else {
+        toast({ title: "Re-extraction queued", description: "Text extraction is running in the background." });
+      }
     } catch (err: any) {
       toast({ title: "Re-extraction failed", description: err.message, variant: "destructive" });
     } finally {
@@ -954,14 +961,29 @@ function DocDetailPanel({
               </span>
             )}
             {doc.fileUrl ? (
-              <a
-                href={doc.fileUrl}
-                download={doc.originalName}
-                className="inline-flex items-center gap-1 text-[11px] text-violet-600 hover:text-violet-800 hover:underline mt-0.5"
+              <button
+                className="inline-flex items-center gap-1 text-[11px] text-violet-600 hover:text-violet-800 hover:underline mt-0.5 cursor-pointer"
                 data-testid="link-download-original"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(doc.fileUrl!);
+                    if (!res.ok) throw new Error(`File not found (${res.status})`);
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = doc.originalName || "download";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  } catch (err: any) {
+                    toast({ title: "Download failed", description: "The original file is not available on this server. It may need to be re-uploaded.", variant: "destructive" });
+                  }
+                }}
               >
                 <Download className="w-3 h-3" /> Download original
-              </a>
+              </button>
             ) : (
               <span className="text-[11px] text-muted-foreground mt-0.5 block">No stored file</span>
             )}
