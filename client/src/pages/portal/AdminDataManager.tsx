@@ -13,7 +13,7 @@ import {
   ChevronRight, ChevronLeft, Sparkles, MessageSquare, Send,
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
-  Clock, Plus, History, FlaskConical, Download, Users, Layers,
+  Clock, Plus, History, FlaskConical, Download, Users, Layers, Search,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -43,7 +43,8 @@ interface DataManagerDoc {
   uploadedAt: string;
   extractedAt: string | null;
   analysedAt: string | null;
-  source?: "data_manager" | "data_file" | "client_report" | "report";
+  source?: "data_manager" | "data_file" | "client_report" | "report" | "study" | "member";
+  accessLevel?: string | null;
 }
 
 interface Company { id: string; name: string; }
@@ -747,11 +748,13 @@ function ChatPanel({
 
 function DocDetailPanel({
   docId,
+  source: _source,
   companies,
   onClose,
   onUpdated,
 }: {
   docId: string;
+  source?: "dm" | "study" | "member";
   companies: Company[];
   onClose: () => void;
   onUpdated: () => void;
@@ -911,7 +914,8 @@ function DocDetailPanel({
   const FileIcon = FILE_ICONS[doc.fileType] ?? File;
   const isDocAnalysing = doc.extractionStatus === "analysing";
   const canAnalyse = !isDocAnalysing && (doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" || doc.extractionStatus === "ai_ready");
-  const isLibraryReport = doc.source === "report";
+  const isLibraryReport = doc.source === "report" || doc.source === "study" || doc.source === "member";
+  const isReadOnly = doc.source === "member";
   const hasReExtractableFile = doc.source === "data_file"
     ? doc.fileUrl != null
     : doc.source === "client_report"
@@ -1203,20 +1207,17 @@ export default function AdminDataManager() {
   const [allDocsCompanyFilter, setAllDocsCompanyFilter] = useState<string>("__all__");
   const [allDocsSourceFilter, setAllDocsSourceFilter] = useState<string>("__all__");
   const [allDocsAiFilter, setAllDocsAiFilter] = useState<string>("__all__");
+  const [selectedDocSource, setSelectedDocSource] = useState<"dm" | "study" | "member">("dm");
+  const [trendsSearch, setTrendsSearch] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [allDocsSearch, setAllDocsSearch] = useState("");
+  const [uploadedSearch, setUploadedSearch] = useState("");
   const [analysingId, setAnalysingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [analysingReportId, setAnalysingReportId] = useState<string | null>(null);
   const [analysingStudyId, setAnalysingStudyId] = useState<string | null>(null);
   const [togglingReportId, setTogglingReportId] = useState<string | null>(null);
   const [togglingStudyId, setTogglingStudyId] = useState<string | null>(null);
-  const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
-  const [expandedStudyId, setExpandedStudyId] = useState<string | null>(null);
-  const [editReportIndustry, setEditReportIndustry] = useState<string>("");
-  const [editReportTags, setEditReportTags] = useState<string>("");
-  const [editStudyIndustry, setEditStudyIndustry] = useState<string>("");
-  const [editStudyTags, setEditStudyTags] = useState<string>("");
-  const [savingReportMeta, setSavingReportMeta] = useState(false);
-  const [savingStudyMeta, setSavingStudyMeta] = useState(false);
   const pdfUploadInputRef = useRef<HTMLInputElement>(null);
   const [pendingTrendUploadId, setPendingTrendUploadId] = useState<string | null>(null);
   const [uploadingTrendPdfId, setUploadingTrendPdfId] = useState<string | null>(null);
@@ -1380,11 +1381,7 @@ export default function AdminDataManager() {
         const body = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(body.error ?? "Analysis failed");
       }
-      const updated = await res.json() as { dmAiIndustry?: string | null; dmMetaTags?: string[] | null };
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
-      setExpandedReportId(id);
-      setEditReportIndustry(updated.dmAiIndustry ?? "");
-      setEditReportTags((updated.dmMetaTags ?? []).join(", "));
       toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
     } catch (err: any) {
       toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
@@ -1401,11 +1398,7 @@ export default function AdminDataManager() {
         const body = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(body.error ?? "Analysis failed");
       }
-      const updated = await res.json() as { dmAiIndustry?: string | null; dmMetaTags?: string[] | null };
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
-      setExpandedStudyId(id);
-      setEditStudyIndustry(updated.dmAiIndustry ?? "");
-      setEditStudyTags((updated.dmMetaTags ?? []).join(", "));
       toast({ title: "Analysis complete", description: "AI summary, industry, and tags generated." });
     } catch (err: any) {
       toast({ title: "Analysis failed", description: err.message, variant: "destructive" });
@@ -1445,44 +1438,6 @@ export default function AdminDataManager() {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setTogglingStudyId(null);
-    }
-  };
-
-  const handleSaveReportMeta = async (id: string) => {
-    setSavingReportMeta(true);
-    try {
-      const tags = editReportTags.split(",").map(t => t.trim()).filter(Boolean);
-      const res = await fetch(`/api/admin/data-manager/reports/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dmAiIndustry: editReportIndustry || null, dmMetaTags: tags }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Save failed");
-      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] });
-      toast({ title: "Saved" });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    } finally {
-      setSavingReportMeta(false);
-    }
-  };
-
-  const handleSaveStudyMeta = async (id: string) => {
-    setSavingStudyMeta(true);
-    try {
-      const tags = editStudyTags.split(",").map(t => t.trim()).filter(Boolean);
-      const res = await fetch(`/api/admin/data-manager/studies/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dmAiIndustry: editStudyIndustry || null, dmMetaTags: tags }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Save failed");
-      await queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/studies"] });
-      toast({ title: "Saved" });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    } finally {
-      setSavingStudyMeta(false);
     }
   };
 
@@ -1545,7 +1500,7 @@ export default function AdminDataManager() {
           </CardContent>
         </Card>
       ) : (
-        <div className={`grid gap-4 ${selectedDocId ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid gap-4 items-start ${selectedDocId ? "grid-cols-1 lg:grid-cols-[1fr_420px]" : "grid-cols-1"}`}>
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
@@ -1645,7 +1600,7 @@ export default function AdminDataManager() {
                 {([
                   { key: "all_docs"  as const, label: "All Docs",                    count: unifiedDocs.length,                                      icon: Layers },
                   { key: "uploaded"  as const, label: "Uploaded",                    count: docs.filter(d => !d.pushedToLibrary).length,              icon: Upload },
-                  { key: "trends"    as const, label: "Trend Library",               count: docs.filter(d => d.source === "report").length,           icon: TrendingUp },
+                  { key: "trends"    as const, label: "Trend Library",               count: docs.filter(d => d.source === "report" && d.accessLevel !== "companyOnly").length, icon: TrendingUp },
                   { key: "library"   as const, label: "Client Reports & Studies",    count: clientLibraryReports.length + libraryStudies.length,      icon: Library },
                   { key: "member_docs" as const, label: "Member Docs",               count: unifiedDocs.filter(d => d.sourceType === "member_upload").length, icon: Users },
                 ]).map(({ key, label, count, icon: Icon }) => (
@@ -1677,6 +1632,7 @@ export default function AdminDataManager() {
                     if (allDocsCompanyFilter !== "__all__" && (d.companyId ?? "__null__") !== allDocsCompanyFilter) return false;
                     if (allDocsAiFilter === "ready" && !d.isAiReady) return false;
                     if (allDocsAiFilter === "not_ready" && d.isAiReady) return false;
+                    if (allDocsSearch && !d.name.toLowerCase().includes(allDocsSearch.toLowerCase())) return false;
                     return true;
                   });
 
@@ -1721,9 +1677,24 @@ export default function AdminDataManager() {
                             <SelectItem value="not_ready">Not Ready</SelectItem>
                           </SelectContent>
                         </Select>
-                        <span className="text-xs text-muted-foreground ml-auto">
-                          {filtered.length} document{filtered.length !== 1 ? "s" : ""}
-                        </span>
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                          <input
+                            className="text-xs bg-transparent outline-none placeholder:text-muted-foreground w-32"
+                            placeholder="Search…"
+                            value={allDocsSearch}
+                            onChange={e => setAllDocsSearch(e.target.value)}
+                            data-testid="input-all-docs-search"
+                          />
+                          {allDocsSearch && (
+                            <button onClick={() => setAllDocsSearch("")} className="text-muted-foreground hover:text-gray-600">
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                          <span className="text-xs text-muted-foreground whitespace-nowrap border-l pl-2">
+                            {filtered.length} doc{filtered.length !== 1 ? "s" : ""}
+                          </span>
+                        </div>
                       </div>
 
                       {unifiedLoading ? (
@@ -1742,11 +1713,22 @@ export default function AdminDataManager() {
                             const date = new Date(doc.uploadedAt);
                             const dateStr = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
 
+                            const isSelected = selectedDocId === doc.id;
+                            const nextStep = !doc.isAiReady ? (
+                              doc.aiStatus === "scanned_pdf" ? "Re-upload as text PDF" :
+                              doc.aiStatus === "failed" ? "Re-extract text" :
+                              doc.aiStatus === "extracted" ? "Run AI analysis" : "Process document"
+                            ) : null;
                             return (
                               <div
                                 key={doc.id}
                                 data-testid={`row-unified-doc-${doc.id}`}
-                                className="flex items-start gap-3 px-4 py-3"
+                                className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? (isDataManager ? "bg-violet-50" : "bg-blue-50") : ""}`}
+                                onClick={() => {
+                                  const src: "dm" | "study" | "member" = isDataManager ? "dm" : "member";
+                                  setSelectedDocSource(src);
+                                  setSelectedDocId(isSelected ? null : doc.id);
+                                }}
                               >
                                 <div className="mt-0.5 shrink-0">
                                   {isDataManager
@@ -1768,13 +1750,17 @@ export default function AdminDataManager() {
                                       <Building2 className="w-2.5 h-2.5 mr-1 inline-block" />
                                       {doc.companyName}
                                     </Badge>
+                                    {nextStep && (
+                                      <span className="text-[11px] text-blue-600">→ {nextStep}</span>
+                                    )}
                                   </div>
                                   <p className="text-[10px] text-muted-foreground mt-1 font-mono truncate" title={doc.storageLocation}>
                                     {doc.storageLocation}
                                   </p>
                                 </div>
-                                <div className="shrink-0 text-right text-[10px] text-muted-foreground whitespace-nowrap mt-0.5">
-                                  {dateStr}
+                                <div className="flex items-center gap-1.5 shrink-0 ml-1">
+                                  <span className="text-[10px] text-muted-foreground whitespace-nowrap">{dateStr}</span>
+                                  <ChevronRight className={`w-4 h-4 shrink-0 transition-colors ${isSelected ? (isDataManager ? "text-violet-500" : "text-blue-500") : "text-muted-foreground"}`} />
                                 </div>
                               </div>
                             );
@@ -1792,8 +1778,27 @@ export default function AdminDataManager() {
                       {docs.length > 0 ? "All documents have been published to the library." : "No documents uploaded yet."}
                     </p>
                   ) : (
+                    <>
+                      <div className="flex items-center gap-2 px-4 py-2 border-b bg-gray-50/50">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <input
+                          className="flex-1 text-xs bg-transparent outline-none placeholder:text-muted-foreground"
+                          placeholder="Search uploaded documents…"
+                          value={uploadedSearch}
+                          onChange={e => setUploadedSearch(e.target.value)}
+                          data-testid="input-uploaded-search"
+                        />
+                        {uploadedSearch && (
+                          <button onClick={() => setUploadedSearch("")} className="text-muted-foreground hover:text-gray-600">
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                        <span className="text-xs text-muted-foreground whitespace-nowrap border-l pl-2">
+                          {unpushedDocs.filter(d => !uploadedSearch || (d.friendlyName || d.originalName).toLowerCase().includes(uploadedSearch.toLowerCase())).length} docs
+                        </span>
+                      </div>
                     <div className="divide-y">
-                      {unpushedDocs.map(doc => {
+                      {unpushedDocs.filter(d => !uploadedSearch || (d.friendlyName || d.originalName).toLowerCase().includes(uploadedSearch.toLowerCase())).map(doc => {
                         const FileIcon = FILE_ICONS[doc.fileType] ?? File;
                         const cfg = STATUS_CONFIG[doc.extractionStatus];
                         const isSelected = selectedDocId === doc.id;
@@ -1806,7 +1811,7 @@ export default function AdminDataManager() {
                             key={doc.id}
                             data-testid={`row-doc-${doc.id}`}
                             className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
-                            onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
+                            onClick={() => { setSelectedDocSource("dm"); setSelectedDocId(isSelected ? null : doc.id); }}
                           >
                             <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
                             <div className="flex-1 min-w-0">
@@ -1868,34 +1873,43 @@ export default function AdminDataManager() {
                         );
                       })}
                     </div>
+                    </>
                   )
                 )}
 
-                {/* Trend Library — driven by unified docs (source==="report") */}
+                {/* Trend Library — driven by unified docs (source==="report", non-companyOnly) */}
                 {docTab === "trends" && (() => {
-                  const trendDocs = docs.filter(d => d.source === "report");
-                  const needsAttention = trendDocs.filter(d => !d.characterCount).length;
+                  const allTrendDocs = docs.filter(d => d.source === "report" && d.accessLevel !== "companyOnly");
+                  const trendDocs = allTrendDocs.filter(d => !trendsSearch || d.originalName.toLowerCase().includes(trendsSearch.toLowerCase()));
+                  const needsAttention = allTrendDocs.filter(d => !d.characterCount).length;
                   return (
                     <>
-                      <div className="flex items-center justify-between px-4 py-2 border-b bg-gray-50/60">
-                        <p className="text-xs text-muted-foreground">
-                          {trendDocs.length} reports
+                      <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b bg-gray-50/60">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <input
+                          className="flex-1 min-w-[120px] text-xs bg-transparent outline-none placeholder:text-muted-foreground"
+                          placeholder="Search trend library…"
+                          value={trendsSearch}
+                          onChange={e => setTrendsSearch(e.target.value)}
+                          data-testid="input-trends-search"
+                        />
+                        {trendsSearch && (
+                          <button onClick={() => setTrendsSearch("")} className="text-muted-foreground hover:text-gray-600">
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">
+                          {allTrendDocs.length} reports
                           {needsAttention > 0 && <span className="ml-1 text-amber-600">· {needsAttention} missing text</span>}
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 px-2 text-[11px]"
-                          disabled={backfillingBody}
-                          onClick={handleBackfillBody}
-                          data-testid="button-backfill-body"
-                        >
+                        </span>
+                        <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] shrink-0"
+                          disabled={backfillingBody} onClick={handleBackfillBody} data-testid="button-backfill-body">
                           {backfillingBody && <Loader2 className="w-3 h-3 animate-spin mr-1" />}
                           Backfill body text
                         </Button>
                       </div>
                       {trendDocs.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-8">No trend library reports found.</p>
+                        <p className="text-sm text-muted-foreground text-center py-8">{trendsSearch ? "No results found." : "No trend library reports found."}</p>
                       ) : (
                         <div className="divide-y">
                           {trendDocs.map(doc => {
@@ -1904,21 +1918,24 @@ export default function AdminDataManager() {
                             const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
                             const isUploading = uploadingTrendPdfId === doc.id;
                             const canUploadPdf = !doc.characterCount;
+                            const hasFile = !!(doc.fileUrl || doc.storageKey);
+                            const nextStep = doc.extractionStatus !== "ai_ready" ? (
+                              doc.extractionStatus === "scanned_pdf" ? "Re-upload as text PDF" :
+                              doc.extractionStatus === "failed" ? (hasFile ? "Re-extract text" : "Upload a PDF") :
+                              doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" ? "Run AI analysis" :
+                              hasFile ? "Extract text" : "Add a PDF"
+                            ) : null;
                             return (
-                              <div
-                                key={doc.id}
-                                data-testid={`row-trend-report-${doc.id}`}
+                              <div key={doc.id} data-testid={`row-trend-report-${doc.id}`}
                                 className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
-                                onClick={() => setSelectedDocId(isSelected ? null : doc.id)}
-                              >
+                                onClick={() => { setSelectedDocSource("dm"); setSelectedDocId(isSelected ? null : doc.id); }}>
                                 <Library className="w-5 h-5 text-violet-400 shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-sm font-medium truncate">{doc.originalName}</p>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                     {isDocAnalysing ? (
                                       <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
-                                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                        Analysing…
+                                        <Loader2 className="w-2.5 h-2.5 animate-spin" /> Analysing…
                                       </Badge>
                                     ) : (
                                       <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
@@ -1934,30 +1951,23 @@ export default function AdminDataManager() {
                                     ) : (
                                       <span className="text-[11px] text-amber-600">No text</span>
                                     )}
+                                    {nextStep && (
+                                      <span className={`text-[11px] ${doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf" ? "text-red-600" : "text-blue-600"}`}>→ {nextStep}</span>
+                                    )}
                                   </div>
                                   {(doc.storageKey || doc.fileUrl) && (
-                                    <p
-                                      className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
-                                      title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}
-                                    >
+                                    <p className="text-[10px] font-mono text-muted-foreground mt-1 truncate"
+                                      title={`${doc.storageLocation === "object-storage" ? "obj" : "disk"}: ${doc.storageKey || doc.fileUrl}`}>
                                       <span className="text-gray-400">{doc.storageLocation === "object-storage" ? "obj" : "disk"}:</span>{" "}
                                       {doc.storageKey || doc.fileUrl}
                                     </p>
                                   )}
                                 </div>
                                 {canUploadPdf && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-[11px] border-amber-300 text-amber-700 shrink-0"
-                                    disabled={isUploading}
-                                    onClick={e => { e.stopPropagation(); handleUploadTrendPdf(doc.id); }}
-                                    data-testid={`button-upload-pdf-${doc.id}`}
-                                  >
-                                    {isUploading
-                                      ? <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                                      : <Upload className="w-3 h-3 mr-1" />
-                                    }
+                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700 shrink-0"
+                                    disabled={isUploading} onClick={e => { e.stopPropagation(); handleUploadTrendPdf(doc.id); }}
+                                    data-testid={`button-upload-pdf-${doc.id}`}>
+                                    {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
                                     Upload PDF
                                   </Button>
                                 )}
@@ -1974,282 +1984,167 @@ export default function AdminDataManager() {
 
                 {/* Client Reports & Studies */}
                 {docTab === "library" && (
-                  clientLibraryReports.length === 0 && libraryStudies.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">No client reports or studies found.</p>
-                  ) : (
-                    <div className="divide-y">
-                      {clientLibraryReports.map(r => {
-                        const isExpanded = expandedReportId === r.id;
-                        const isAnalysing = analysingReportId === r.id;
-                        const isToggling = togglingReportId === r.id;
-                        const hasAnalysis = !!r.dmAnalysedAt;
-                        return (
-                          <div key={r.id} data-testid={`row-report-${r.id}`}>
-                            <div
-                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-violet-50/40" : ""}`}
-                              onClick={() => {
-                                if (isExpanded) {
-                                  setExpandedReportId(null);
-                                } else {
-                                  setExpandedReportId(r.id);
-                                  setEditReportIndustry(r.dmAiIndustry ?? "");
-                                  setEditReportTags((r.dmMetaTags ?? []).join(", "));
-                                }
-                              }}
-                            >
-                              <Library className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{r.title}</p>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
-                                  {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
-                                  <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                                    {r.accessLevel}
-                                  </Badge>
-                                  {r.hasBody ? (
-                                    <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
-                                  ) : (
-                                    <span className="text-[11px] text-amber-600">No body text</span>
-                                  )}
-                                  {hasAnalysis && r.dmAiIndustry && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
-                                  )}
-                                  {hasAnalysis && (
+                  <>
+                    <div className="flex items-center gap-2 px-4 py-2 border-b bg-gray-50/50">
+                      <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <input
+                        className="flex-1 text-xs bg-transparent outline-none placeholder:text-muted-foreground"
+                        placeholder="Search client reports and studies…"
+                        value={librarySearch}
+                        onChange={e => setLibrarySearch(e.target.value)}
+                        data-testid="input-library-search"
+                      />
+                      {librarySearch && (
+                        <button onClick={() => setLibrarySearch("")} className="text-muted-foreground hover:text-gray-600">
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                    {(() => {
+                      const filteredReports = clientLibraryReports.filter(r => !librarySearch || r.title.toLowerCase().includes(librarySearch.toLowerCase()));
+                      const filteredStudies = libraryStudies.filter(s => !librarySearch || s.title.toLowerCase().includes(librarySearch.toLowerCase()));
+                      if (filteredReports.length === 0 && filteredStudies.length === 0) {
+                        return <p className="text-sm text-muted-foreground text-center py-8">{librarySearch ? "No results found." : "No client reports or studies found."}</p>;
+                      }
+                      return (
+                        <div className="divide-y">
+                          {filteredReports.map(r => {
+                            const isSelected = selectedDocId === r.id;
+                            const isAnalysing = analysingReportId === r.id;
+                            const isToggling = togglingReportId === r.id;
+                            const hasAnalysis = !!r.dmAnalysedAt;
+                            const nextStep = !hasAnalysis ? (r.hasBody ? "Run AI analysis" : "Add body text") : null;
+                            return (
+                              <div
+                                key={r.id}
+                                data-testid={`row-report-${r.id}`}
+                                className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-violet-50" : ""}`}
+                                onClick={() => { setSelectedDocSource("dm"); setSelectedDocId(isSelected ? null : r.id); }}
+                              >
+                                <Library className="w-4 h-4 text-violet-400 shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{r.title}</p>
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{r.category}</Badge>
+                                    {r.industry && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{r.industry}</Badge>}
+                                    <Badge className={`text-[10px] px-1.5 py-0 ${r.accessLevel === "free" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{r.accessLevel}</Badge>
+                                    {r.hasBody ? (
+                                      <span className="text-[11px] text-green-600">{Math.round(r.bodyLength / 1000)}k chars</span>
+                                    ) : (
+                                      <span className="text-[11px] text-amber-600">No body text</span>
+                                    )}
+                                    {hasAnalysis && r.dmAiIndustry && (
+                                      <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
+                                    )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
                                       {r.dmAvailable ? "Available" : "Unavailable"}
                                     </Badge>
-                                  )}
-                                  {!hasAnalysis && r.hasBody && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
-                                  )}
+                                    {nextStep && <span className="text-[11px] text-blue-600">→ {nextStep}</span>}
+                                  </div>
                                 </div>
-                                {r.teaser && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{r.teaser}</p>}
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
-                                {r.hasBody && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
-                                    onClick={() => handleAnalyseReport(r.id)}
-                                    disabled={isAnalysing}
-                                    data-testid={`button-analyse-report-${r.id}`}
-                                    title="Run AI analysis"
-                                  >
-                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
-                                  </Button>
-                                )}
-                                <Button
-                                    size="sm"
-                                    variant="outline"
+                                <div className="flex items-center gap-1 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                  {r.hasBody && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
+                                      onClick={() => handleAnalyseReport(r.id)} disabled={isAnalysing}
+                                      data-testid={`button-analyse-report-${r.id}`} title="Run AI analysis">
+                                      {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                                      <span className="ml-1 hidden sm:inline">{isAnalysing ? "Running…" : hasAnalysis ? "Re-run" : "Analyse"}</span>
+                                    </Button>
+                                  )}
+                                  <Button size="sm" variant="outline"
                                     className={`h-6 px-2 text-[11px] ${r.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
-                                    onClick={() => handleToggleReportAvailable(r)}
-                                    disabled={isToggling}
-                                    data-testid={`button-toggle-report-${r.id}`}
-                                    title={r.dmAvailable ? "Disable for AI context" : "Enable for AI context"}
-                                  >
+                                    onClick={() => handleToggleReportAvailable(r)} disabled={isToggling}
+                                    data-testid={`button-toggle-report-${r.id}`} title={r.dmAvailable ? "Disable for AI context" : "Enable for AI context"}>
                                     {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
-                                    <span className="ml-1">{r.dmAvailable ? "On" : "Off"}</span>
-                                  </Button>
-                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-                              </div>
-                            </div>
-                            {isExpanded && (
-                              <div className="bg-violet-50/30 border-t px-4 py-3 space-y-3">
-                                <div>
-                                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Storage Location</p>
-                                  <p className="text-[11px] font-mono text-gray-600 truncate">
-                                    {r.pdfUrl ? <><span className="text-gray-400">disk:</span> {r.pdfUrl}</> : <span className="text-gray-400">body text only (no file)</span>}
-                                  </p>
-                                </div>
-                                {r.dmAiSummary && (
-                                  <div>
-                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
-                                    <p className="text-xs text-gray-700">{r.dmAiSummary}</p>
-                                  </div>
-                                )}
-                                <div className="flex flex-wrap gap-3">
-                                  <div className="flex-1 min-w-[140px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
-                                    <Input
-                                      className="mt-1 h-7 text-xs"
-                                      placeholder="e.g. FMCG"
-                                      value={editReportIndustry}
-                                      onChange={e => setEditReportIndustry(e.target.value)}
-                                      data-testid={`input-report-industry-${r.id}`}
-                                    />
-                                  </div>
-                                  <div className="flex-[2] min-w-[200px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
-                                    <Input
-                                      className="mt-1 h-7 text-xs"
-                                      placeholder="e.g. consumer, FMCG, South Africa"
-                                      value={editReportTags}
-                                      onChange={e => setEditReportTags(e.target.value)}
-                                      data-testid={`input-report-tags-${r.id}`}
-                                    />
-                                  </div>
-                                </div>
-                                {(r.dmMetaTags ?? []).length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {r.dmMetaTags.map(tag => (
-                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-violet-200 text-violet-700">{tag}</Badge>
-                                    ))}
-                                  </div>
-                                )}
-                                <div className="flex gap-2 pt-1">
-                                  <Button size="sm" onClick={() => handleSaveReportMeta(r.id)} disabled={savingReportMeta} data-testid={`button-save-report-meta-${r.id}`}>
-                                    {savingReportMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-                                    Save
+                                    <span className="ml-1 hidden sm:inline">{r.dmAvailable ? "On" : "Off"}</span>
                                   </Button>
                                 </div>
+                                <ChevronRight className={`w-4 h-4 shrink-0 transition-colors ${isSelected ? "text-violet-500" : "text-muted-foreground"}`} />
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {libraryStudies.map(s => {
-                        const isExpanded = expandedStudyId === s.id;
-                        const isAnalysing = analysingStudyId === s.id;
-                        const isToggling = togglingStudyId === s.id;
-                        const hasAnalysis = !!s.dmAnalysedAt;
-                        const hasText = !!(s.description && s.description.length > 0);
-                        return (
-                          <div key={s.id} data-testid={`row-study-${s.id}`}>
-                            <div
-                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isExpanded ? "bg-blue-50/40" : ""}`}
-                              onClick={() => {
-                                if (isExpanded) {
-                                  setExpandedStudyId(null);
-                                } else {
-                                  setExpandedStudyId(s.id);
-                                  setEditStudyIndustry(s.dmAiIndustry ?? "");
-                                  setEditStudyTags((s.dmMetaTags ?? []).join(", "));
-                                }
-                              }}
-                            >
-                              <FlaskConical className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{s.title}</p>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
-                                  <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
-                                  {hasAnalysis && s.dmAiIndustry && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
-                                  )}
-                                  {hasAnalysis && (
+                            );
+                          })}
+                          {filteredStudies.map(s => {
+                            const isSelected = selectedDocId === s.id;
+                            const isAnalysing = analysingStudyId === s.id;
+                            const isToggling = togglingStudyId === s.id;
+                            const hasAnalysis = !!s.dmAnalysedAt;
+                            const hasText = !!(s.description && s.description.length > 0);
+                            const nextStep = !hasAnalysis ? (hasText ? "Run AI analysis" : "No description yet") : null;
+                            return (
+                              <div
+                                key={s.id}
+                                data-testid={`row-study-${s.id}`}
+                                className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover-elevate ${isSelected ? "bg-blue-50" : ""}`}
+                                onClick={() => { setSelectedDocSource("study"); setSelectedDocId(isSelected ? null : s.id); }}
+                              >
+                                <FlaskConical className="w-4 h-4 text-blue-400 shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{s.title}</p>
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
+                                    <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
+                                    {hasAnalysis && s.dmAiIndustry && (
+                                      <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
+                                    )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${s.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
                                       {s.dmAvailable ? "Available" : "Unavailable"}
                                     </Badge>
-                                  )}
-                                  {!hasAnalysis && hasText && (
-                                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Not analysed</Badge>
-                                  )}
+                                    {nextStep && <span className={`text-[11px] ${hasText ? "text-blue-600" : "text-muted-foreground"}`}>→ {nextStep}</span>}
+                                  </div>
                                 </div>
-                                {s.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{s.description}</p>}
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
-                                {hasText && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-[11px] border-blue-300 text-blue-700"
-                                    onClick={() => handleAnalyseStudy(s.id)}
-                                    disabled={isAnalysing}
-                                    data-testid={`button-analyse-study-${s.id}`}
-                                    title="Run AI analysis"
-                                  >
-                                    {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                                    <span className="ml-1">{isAnalysing ? "Running…" : hasAnalysis ? "Re-analyse" : "Analyse"}</span>
-                                  </Button>
-                                )}
-                                <Button
-                                    size="sm"
-                                    variant="outline"
+                                <div className="flex items-center gap-1 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                  {hasText && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-blue-300 text-blue-700"
+                                      onClick={() => handleAnalyseStudy(s.id)} disabled={isAnalysing}
+                                      data-testid={`button-analyse-study-${s.id}`} title="Run AI analysis">
+                                      {isAnalysing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                                      <span className="ml-1 hidden sm:inline">{isAnalysing ? "Running…" : hasAnalysis ? "Re-run" : "Analyse"}</span>
+                                    </Button>
+                                  )}
+                                  <Button size="sm" variant="outline"
                                     className={`h-6 px-2 text-[11px] ${s.dmAvailable ? "border-green-300 text-green-700" : "border-gray-300 text-gray-500"}`}
-                                    onClick={() => handleToggleStudyAvailable(s)}
-                                    disabled={isToggling}
-                                    data-testid={`button-toggle-study-${s.id}`}
-                                    title={s.dmAvailable ? "Disable for AI context" : "Enable for AI context"}
-                                  >
+                                    onClick={() => handleToggleStudyAvailable(s)} disabled={isToggling}
+                                    data-testid={`button-toggle-study-${s.id}`} title={s.dmAvailable ? "Disable for AI context" : "Enable for AI context"}>
                                     {isToggling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
-                                    <span className="ml-1">{s.dmAvailable ? "On" : "Off"}</span>
-                                  </Button>
-                                <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-                              </div>
-                            </div>
-                            {isExpanded && (
-                              <div className="bg-blue-50/30 border-t px-4 py-3 space-y-3">
-                                {s.dmAiSummary && (
-                                  <div>
-                                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">AI Summary</p>
-                                    <p className="text-xs text-gray-700">{s.dmAiSummary}</p>
-                                  </div>
-                                )}
-                                <div className="flex flex-wrap gap-3">
-                                  <div className="flex-1 min-w-[140px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Industry</label>
-                                    <Input
-                                      className="mt-1 h-7 text-xs"
-                                      placeholder="e.g. FMCG"
-                                      value={editStudyIndustry}
-                                      onChange={e => setEditStudyIndustry(e.target.value)}
-                                      data-testid={`input-study-industry-${s.id}`}
-                                    />
-                                  </div>
-                                  <div className="flex-[2] min-w-[200px]">
-                                    <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Meta Tags (comma-separated)</label>
-                                    <Input
-                                      className="mt-1 h-7 text-xs"
-                                      placeholder="e.g. consumer, FMCG, South Africa"
-                                      value={editStudyTags}
-                                      onChange={e => setEditStudyTags(e.target.value)}
-                                      data-testid={`input-study-tags-${s.id}`}
-                                    />
-                                  </div>
-                                </div>
-                                {(s.dmMetaTags ?? []).length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {s.dmMetaTags.map(tag => (
-                                      <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 border-blue-200 text-blue-700">{tag}</Badge>
-                                    ))}
-                                  </div>
-                                )}
-                                <div className="flex gap-2 pt-1">
-                                  <Button size="sm" onClick={() => handleSaveStudyMeta(s.id)} disabled={savingStudyMeta} data-testid={`button-save-study-meta-${s.id}`}>
-                                    {savingStudyMeta ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-                                    Save
+                                    <span className="ml-1 hidden sm:inline">{s.dmAvailable ? "On" : "Off"}</span>
                                   </Button>
                                 </div>
+                                <ChevronRight className={`w-4 h-4 shrink-0 transition-colors ${isSelected ? "text-blue-500" : "text-muted-foreground"}`} />
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </>
                 )}
               </CardContent>
             </Card>
           </div>
 
           {selectedDocId && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Document Details</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DocDetailPanel
-                  key={selectedDocId}
-                  docId={selectedDocId}
-                  companies={companies}
-                  onClose={() => setSelectedDocId(null)}
-                  onUpdated={() => refetch()}
-                />
-              </CardContent>
-            </Card>
+            <div className="lg:sticky lg:top-4 lg:self-start">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Document Details</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <DocDetailPanel
+                    key={`${selectedDocId}-${selectedDocSource}`}
+                    docId={selectedDocId}
+                    source={selectedDocSource}
+                    companies={companies}
+                    onClose={() => { setSelectedDocId(null); setSelectedDocSource("dm"); }}
+                    onUpdated={() => {
+                      refetch();
+                      queryClient.invalidateQueries({ queryKey: ["/api/member/studies"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/admin/reports"] });
+                    }}
+                  />
+                </CardContent>
+              </Card>
+            </div>
           )}
         </div>
       )}

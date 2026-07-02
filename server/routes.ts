@@ -8909,6 +8909,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             extractedAt: extract?.extractedAt?.toISOString() ?? null,
             analysedAt: dmAnalysedAt ? dmAnalysedAt.toISOString() : null,
             source: "report" as const,
+            accessLevel: (r as any).accessLevel ?? null,
           };
         });
 
@@ -9192,6 +9193,72 @@ ${snippet}`;
           source: "report",
         });
       }
+      // Fallback: check studies table
+      const study = await storage.getStudy(req.params.id);
+      if (study) {
+        const charCount = (study as any).description?.length ?? 0;
+        const hasAnalysis = !!(study as any).dmAnalysedAt;
+        return res.json({
+          id: study.id,
+          originalName: study.title,
+          friendlyName: null,
+          fileType: "description",
+          mimeType: "text/plain",
+          fileSizeBytes: null,
+          extractedText: charCount ? ((study as any).description ?? null) : null,
+          pageCount: null,
+          characterCount: charCount || null,
+          aiSummary: (study as any).dmAiSummary ?? null,
+          detectedIndustry: (study as any).dmAiIndustry ?? null,
+          metaTags: (study as any).dmMetaTags ?? null,
+          extractionStatus: hasAnalysis ? "ai_ready" : charCount > 0 ? "extracted" : "uploaded",
+          storageLocation: "disk",
+          errorMessage: null,
+          fileUrl: null,
+          storageKey: null,
+          docType: "study",
+          reportCategory: null,
+          companyId: study.companyId ?? null,
+          pushedToLibrary: true,
+          pushedReportId: study.id,
+          uploadedAt: (study as any).createdAt ? new Date((study as any).createdAt).toISOString() : new Date().toISOString(),
+          extractedAt: null,
+          analysedAt: hasAnalysis ? new Date((study as any).dmAnalysedAt).toISOString() : null,
+          source: "study",
+        });
+      }
+      // Fallback: check member documents
+      const memberDoc = await storage.getMemberDocument(req.params.id);
+      if (memberDoc) {
+        return res.json({
+          id: memberDoc.id,
+          originalName: (memberDoc as any).title || memberDoc.filename,
+          friendlyName: null,
+          fileType: memberDoc.filename.split(".").pop()?.toLowerCase() ?? "pdf",
+          mimeType: (memberDoc as any).mimeType ?? "application/octet-stream",
+          fileSizeBytes: (memberDoc as any).fileSize ?? null,
+          extractedText: null,
+          pageCount: null,
+          characterCount: null,
+          aiSummary: null,
+          detectedIndustry: null,
+          metaTags: null,
+          extractionStatus: memberDoc.isAiReady ? "ai_ready" : "uploaded",
+          storageLocation: "disk",
+          errorMessage: null,
+          fileUrl: (memberDoc as any).fileUrl ?? (memberDoc as any).storagePath ?? null,
+          storageKey: null,
+          docType: "client",
+          reportCategory: null,
+          companyId: memberDoc.companyId ?? null,
+          pushedToLibrary: false,
+          pushedReportId: null,
+          uploadedAt: memberDoc.createdAt ? new Date(memberDoc.createdAt).toISOString() : new Date().toISOString(),
+          extractedAt: null,
+          analysedAt: null,
+          source: "member",
+        });
+      }
       return res.status(404).json({ error: "Not found" });
     } catch (err: any) {
       res.status(500).json({ error: err?.message });
@@ -9221,6 +9288,17 @@ ${snippet}`;
           if (key in req.body) updates[col] = req.body[key];
         }
         if (Object.keys(updates).length > 0) await storage.updateReport(req.params.id, updates as any);
+        return res.json({ ok: true });
+      }
+      // Fallback: handle studies table (update dm AI metadata)
+      const studyForPatch = await storage.getStudy(req.params.id);
+      if (studyForPatch) {
+        const allowedStudy: Record<string, string> = { metaTags: "dmMetaTags", aiSummary: "dmAiSummary", detectedIndustry: "dmAiIndustry" };
+        const updates: Record<string, any> = {};
+        for (const [key, col] of Object.entries(allowedStudy)) {
+          if (key in req.body) updates[col] = req.body[key];
+        }
+        if (Object.keys(updates).length > 0) await storage.updateStudy(req.params.id, updates as any);
         return res.json({ ok: true });
       }
       return res.status(404).json({ error: "Not found" });
@@ -9253,7 +9331,23 @@ ${snippet}`;
       }
       // Fallback: report analysis (reuse the /reports/:id/analyse logic inline)
       const report = await storage.getReport(req.params.id);
-      if (!report) return res.status(404).json({ error: "Not found" });
+      if (!report) {
+        // Fallback: study analysis
+        const studyForAnalyse = await storage.getStudy(req.params.id);
+        if (!studyForAnalyse) return res.status(404).json({ error: "Not found" });
+        const studyText = [studyForAnalyse.title, (studyForAnalyse as any).description].filter(Boolean).join("\n\n");
+        if (!studyText || studyText.trim().length < 10) return res.status(422).json({ error: "Study has no usable text content to analyse" });
+        const OpenAIStudy = (await import("openai")).default;
+        const oaiStudy = new OpenAIStudy({ apiKey: process.env.OPENAI_API_KEY });
+        const studySnippet = studyText.slice(0, 6000);
+        const studyPrompt = `Analyse the following research study and return a JSON object with these exact fields:\n- "summary": A 2–3 sentence summary.\n- "industry": The primary industry (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").\n- "tags": An array of 5–10 short, relevant meta tags.\n\nRespond with only valid JSON, no markdown.\n\nStudy text:\n${studySnippet}`;
+        const studyCompletion = await oaiStudy.chat.completions.create({ model: "gpt-4o-mini", messages: [{ role: "user", content: studyPrompt }], max_completion_tokens: 600 });
+        const studyRaw = studyCompletion.choices[0]?.message?.content ?? "{}";
+        let studyParsed: any = {};
+        try { const m = studyRaw.match(/\{[\s\S]*\}/); studyParsed = JSON.parse(m?.[0] ?? "{}"); } catch { studyParsed = {}; }
+        await storage.updateStudy(req.params.id, { dmAiSummary: studyParsed.summary ?? null, dmAiIndustry: studyParsed.industry ?? null, dmMetaTags: Array.isArray(studyParsed.tags) ? studyParsed.tags : [], dmAnalysedAt: new Date() } as any);
+        return res.json({ ok: true, dmAiSummary: studyParsed.summary, dmAiIndustry: studyParsed.industry, dmMetaTags: studyParsed.tags });
+      }
       const extract = await storage.getReportExtract("report", report.id);
       const text = extract?.extractedText ?? [report.title, report.teaser, report.body].filter(Boolean).join("\n\n");
       if (!text || text.trim().length < 10) return res.status(422).json({ error: "Report has no usable text content to analyse" });
