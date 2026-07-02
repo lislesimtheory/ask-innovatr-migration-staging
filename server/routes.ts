@@ -7862,7 +7862,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // For users without their own settings row, queriesUsed is 0 (no queries yet)
       const queriesUsed  = hasOwnSettings ? ((settings as any)?.queriesUsed ?? 0) : 0;
       // Resolve query budget: explicit company override > tier-based from global limits
-      const monthlyQueryBudget = resolveTierQueryLimit(tier, globalRow, hasOwnSettings ? settings : null);
+      // Use req.user.companyId (not hasOwnSettings) to distinguish company vs solo users —
+      // a FREE company user without their own row should still get memberQueryLimit.
+      const monthlyQueryBudget = resolveTierQueryLimit(tier, globalRow, companyId !== null ? (hasOwnSettings ? settings : {}) : null);
       const queriesRemaining   = Math.max(0, monthlyQueryBudget - queriesUsed);
       const queryPctUsed = monthlyQueryBudget > 0
         ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
@@ -8229,11 +8231,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Auto-create per-user/per-company row with membership-tier defaults on first use
       if (!hasOwnRaSettings) {
-        const tier = (sessionUser as any).membershipTier ?? "FREE";
+        const tier = (req.user as any).membershipTier ?? "FREE";
         const globalRow = hasOwnRaSettings ? null : raSet; // reuse already-fetched global fallback
         const nextReset = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
         // Determine if this is a company user or solo user for limit resolution
-        const isCompanyUser = !!(sessionUser as any).companyId;
+        const isCompanyUser = !!activeCompanyId;
         const tierLimit = resolveTierQueryLimit(tier, globalRow, isCompanyUser ? {} : null);
         raSet = await storage.upsertRaSettings(trackingId, {
           isEnabled: globalRow?.isEnabled ?? true,
@@ -8258,9 +8260,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       if (raCreditMode === "queries" && raSet) {
         const queriesUsed = (raSet as any).queriesUsed ?? 0;
         // Resolve the effective limit dynamically using global row tier limits
-        const isCompanyUser = !!(sessionUser as any).companyId;
-        const gRow = raSet?.companyId ? await storage.getExactRaSettings(null) : null;
-        const tier = (sessionUser as any).membershipTier ?? "FREE";
+        const isCompanyUser = !!activeCompanyId;
+        const gRow = hasOwnRaSettings ? await storage.getExactRaSettings(null) : raSet;
+        const tier = (req.user as any).membershipTier ?? "FREE";
         const monthlyQueryBudget = resolveTierQueryLimit(tier, gRow, isCompanyUser ? raSet : null);
         if (queriesUsed >= monthlyQueryBudget) {
           const tierLabel = { FREE: "Non-Member", STARTER: "Starter", GROWTH: "Growth", SCALE: "Scale" }[tier] ?? tier;
