@@ -903,10 +903,25 @@ export function AskInnovatrBar({
       });
 
       if (!res.ok || !res.body) {
-        const errJson: unknown = await res.json().catch(() => ({}));
-        const errMsg = typeof errJson === "object" && errJson !== null && "message" in errJson
-          ? String((errJson as Record<string, unknown>).message)
-          : `Request failed (${res.status})`;
+        const errJson: Record<string, unknown> = await res.json().catch(() => ({}));
+        const code = errJson.code as string | undefined;
+        if (code === "RA_QUERY_LIMIT_REACHED") {
+          setMessages(prev => prev.slice(0, -1));
+          toast({
+            title: "Query limit reached",
+            description: (errJson.error as string) ?? "You've used all your AI queries this month. Upgrade your plan to continue.",
+            variant: "destructive",
+          });
+          setIsStreaming(false);
+          return;
+        }
+        if (code === "RA_LIMIT_REACHED") {
+          setMessages(prev => prev.slice(0, -1));
+          toast({ title: "Monthly limit reached", description: "Your AI token budget is exhausted. Contact your account manager.", variant: "destructive" });
+          setIsStreaming(false);
+          return;
+        }
+        const errMsg = typeof errJson.error === "string" ? errJson.error : `Request failed (${res.status})`;
         throw new Error(errMsg);
       }
 

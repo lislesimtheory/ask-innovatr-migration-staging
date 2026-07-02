@@ -7838,11 +7838,22 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
   app.get("/api/member/ra/status", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      // companyId always comes from the auth middleware (handles view-as correctly).
+      // Use per-user tracking: company users tracked by companyId, non-company users by userId.
+      const userId = req.user!.id;
       const companyId = req.user!.companyId ?? null;
-      const settings = await storage.getRaSettings(companyId);
+      const trackingId = companyId ?? userId;
+      const settings = await storage.getRaSettings(trackingId);
+      // getRaSettings falls back to the global row when no specific row exists; detect that.
+      const hasOwnSettings = settings?.companyId === trackingId;
+
+      // Tier-based query defaults for all membership levels
+      const TIER_QUERY_DEFAULTS: Record<string, number> = {
+        FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
+      };
+      const tier = (req.user as any)?.membershipTier ?? "FREE";
+
       const isEnabled = settings?.isEnabled ?? true;
-      const tokensUsed = settings?.tokensUsed ?? 0;
+      const tokensUsed = hasOwnSettings ? (settings?.tokensUsed ?? 0) : 0;
       const monthlyTokenBudget = settings?.monthlyTokenBudget ?? 100000;
       const pctUsed = monthlyTokenBudget > 0 ? Math.round((tokensUsed / monthlyTokenBudget) * 100) : 0;
       // Estimate spend from the tokensUsed counter (covers both AskBar and multi-turn RA).
@@ -7850,8 +7861,12 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // ≈ $0.000000375 per token. Accurate enough for a budget indicator.
       const estimatedSpendUsd = tokensUsed * 0.000000375;
       const creditMode   = (settings as any)?.creditMode ?? "queries";
-      const queriesUsed  = (settings as any)?.queriesUsed ?? 0;
-      const monthlyQueryBudget = (settings as any)?.monthlyQueryBudget ?? 25;
+      // For users without their own settings row, queriesUsed is 0 (no queries yet)
+      const queriesUsed  = hasOwnSettings ? ((settings as any)?.queriesUsed ?? 0) : 0;
+      // Always enforce the tier-based budget; fall back to stored value for company overrides
+      const monthlyQueryBudget = hasOwnSettings
+        ? ((settings as any)?.monthlyQueryBudget ?? TIER_QUERY_DEFAULTS[tier] ?? 25)
+        : (TIER_QUERY_DEFAULTS[tier] ?? 25);
       const queriesRemaining   = Math.max(0, monthlyQueryBudget - queriesUsed);
       const queryPctUsed = monthlyQueryBudget > 0
         ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
@@ -7866,7 +7881,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         tokensUsed,
         monthlyTokenBudget,
         pctUsed,
-        budgetResetAt: settings?.budgetResetAt ?? null,
+        budgetResetAt: hasOwnSettings ? (settings?.budgetResetAt ?? null) : null,
         estimatedSpendUsd,
         creditMode,
         queriesUsed,
@@ -8157,21 +8172,25 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       }
 
       // ── Check RA enabled + budget before switching to SSE ──
-      // Run reset check first so a company whose period expired is not incorrectly blocked.
-      let raSet = await storage.getRaSettings(activeCompanyId ?? null);
-      if (raSet && !raSet.isEnabled) {
+      // Per-user tracking: company users tracked by companyId, solo users by userId.
+      const trackingId = activeCompanyId ?? userId;
+      let raSet = await storage.getRaSettings(trackingId);
+      // getRaSettings falls back to the global row when no specific row exists; detect that.
+      const hasOwnRaSettings = raSet?.companyId === trackingId;
+
+      if (hasOwnRaSettings && raSet && !raSet.isEnabled) {
         return res.status(403).json({ error: "Research Assistant is disabled for your account", code: "RA_DISABLED" });
       }
 
-      // Auto-create company row with membership-tier defaults on first use
+      // Auto-create per-user/per-company row with membership-tier defaults on first use
       const TIER_QUERY_DEFAULTS: Record<string, number> = {
         FREE: 25, STARTER: 100, GROWTH: 300, SCALE: 800, CUSTOM: 800, ADMIN: 99999,
       };
-      if (!raSet && activeCompanyId) {
+      if (!hasOwnRaSettings) {
         const tier = (sessionUser as any).membershipTier ?? "FREE";
-        const globalRow = await storage.getRaSettings(null);
+        const globalRow = hasOwnRaSettings ? null : raSet; // reuse already-fetched global fallback
         const nextReset = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
-        raSet = await storage.upsertRaSettings(activeCompanyId, {
+        raSet = await storage.upsertRaSettings(trackingId, {
           isEnabled: globalRow?.isEnabled ?? true,
           monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
           creditMode: (globalRow as any)?.creditMode ?? "queries",
@@ -8179,24 +8198,29 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           queriesUsed: 0,
           tokensUsed: 0,
           budgetResetAt: nextReset,
-        });
+        } as any);
       }
 
-      if (activeCompanyId && raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
+      if (raSet?.budgetResetAt && raSet.budgetResetAt < new Date()) {
         // Period has expired — reset now so the budget check below uses fresh counts
-        const resetSettings = await storage.incrementRaTokens(activeCompanyId, 0).catch(() => null);
+        const resetSettings = await storage.incrementRaTokens(trackingId, 0).catch(() => null);
         if (resetSettings) raSet = resetSettings;
       }
 
-      // Credit-mode gate
+      // Credit-mode gate — enforced for all users regardless of company membership
       const raCreditMode = (raSet as any)?.creditMode ?? "queries";
       if (raCreditMode === "queries" && raSet) {
         const queriesUsed = (raSet as any).queriesUsed ?? 0;
         const monthlyQueryBudget = (raSet as any).monthlyQueryBudget ?? 25;
         if (queriesUsed >= monthlyQueryBudget) {
+          const tier = (sessionUser as any).membershipTier ?? "FREE";
+          const tierLabel = { FREE: "Non-Member", STARTER: "Starter", GROWTH: "Growth", SCALE: "Scale" }[tier] ?? tier;
           return res.status(429).json({
-            error: `Monthly AI query limit reached (${queriesUsed} of ${monthlyQueryBudget} used). Please contact your account manager to upgrade.`,
+            error: `You've used all ${monthlyQueryBudget} AI queries included in your ${tierLabel} plan this month. Upgrade to continue.`,
             code: "RA_QUERY_LIMIT_REACHED",
+            queriesUsed,
+            monthlyQueryBudget,
+            tier,
           });
         }
       } else if (raSet && raSet.tokensUsed >= raSet.monthlyTokenBudget) {
@@ -8535,35 +8559,35 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       });
       res.end();
 
-      if (activeCompanyId) {
-        try {
-          const prevPct = raSet
-            ? Math.round((raSet.tokensUsed / raSet.monthlyTokenBudget) * 100)
-            : 0;
-          const updated = await storage.incrementRaTokens(activeCompanyId, tokenCount);
-          if (updated) {
-            const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
-            if (newPct >= 80 && prevPct < 80) {
-              const { sendRaBudgetAlert } = await import("./emails/email-service");
-              const alertData = {
-                companyId: activeCompanyId,
-                companyName: company?.name ?? activeCompanyId,
-                pctUsed: newPct,
-                tokensUsed: updated.tokensUsed,
-                monthlyTokenBudget: updated.monthlyTokenBudget,
-                raTier: raSet?.raTier ?? null,
-              };
-              sendRaBudgetAlert(alertData).catch(e => console.error("RA budget alert email failed:", e));
-              storage.logRaNotification(alertData).catch(e => console.error("RA notification log failed:", e));
-            }
+      // Track usage for all authenticated users (company and solo alike)
+      try {
+        const prevPct = raSet
+          ? Math.round((raSet.tokensUsed / raSet.monthlyTokenBudget) * 100)
+          : 0;
+        const updated = await storage.incrementRaTokens(trackingId, tokenCount);
+        if (updated && activeCompanyId) {
+          // Budget alert emails only for company accounts (not solo users)
+          const newPct = Math.round((updated.tokensUsed / updated.monthlyTokenBudget) * 100);
+          if (newPct >= 80 && prevPct < 80) {
+            const { sendRaBudgetAlert } = await import("./emails/email-service");
+            const alertData = {
+              companyId: activeCompanyId,
+              companyName: company?.name ?? activeCompanyId,
+              pctUsed: newPct,
+              tokensUsed: updated.tokensUsed,
+              monthlyTokenBudget: updated.monthlyTokenBudget,
+              raTier: raSet?.raTier ?? null,
+            };
+            sendRaBudgetAlert(alertData).catch(e => console.error("RA budget alert email failed:", e));
+            storage.logRaNotification(alertData).catch(e => console.error("RA notification log failed:", e));
           }
-        } catch (e) {
-          console.error("RA token increment failed:", e);
         }
-        // Increment query counter when credit mode is "queries"
-        if (raCreditMode === "queries") {
-          storage.incrementRaQueries(activeCompanyId).catch(e => console.error("RA query increment failed:", e));
-        }
+      } catch (e) {
+        console.error("RA token increment failed:", e);
+      }
+      // Increment query counter when credit mode is "queries"
+      if (raCreditMode === "queries") {
+        storage.incrementRaQueries(trackingId).catch(e => console.error("RA query increment failed:", e));
       }
 
       // Persist assistant reply after streaming — prose only (no delimiter/JSON)

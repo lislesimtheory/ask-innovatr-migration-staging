@@ -865,6 +865,17 @@ export default function ResearchAssistant({
           setIsStreaming(false);
           return;
         }
+        if (errorData.code === "RA_QUERY_LIMIT_REACHED") {
+          setMessages(prev => prev.slice(0, -1));
+          toast({
+            title: "Query limit reached",
+            description: errorData.error ?? "You've used all your AI queries this month. Upgrade your plan to continue.",
+            variant: "destructive",
+          });
+          qc.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
+          setIsStreaming(false);
+          return;
+        }
         throw new Error("Stream failed");
       }
 
