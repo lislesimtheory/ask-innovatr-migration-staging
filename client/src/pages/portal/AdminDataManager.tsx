@@ -1375,6 +1375,8 @@ export default function AdminDataManager() {
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [openLinkingDocId, setOpenLinkingDocId] = useState<string | null>(null);
+  const [inlineLinkTargets, setInlineLinkTargets] = useState<Record<string, string>>({});
+  const [inlineLinkingId, setInlineLinkingId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
   const [docTab, setDocTab] = useState<"all_docs" | "uploaded" | "trends" | "library" | "member_docs">("all_docs");
   const [allDocsCompanyFilter, setAllDocsCompanyFilter] = useState<string>("__all__");
@@ -2017,6 +2019,53 @@ export default function AdminDataManager() {
                                   </Button>
                                 )}
                               </div>
+                              {doc.extractionStatus === "ai_ready" && (
+                                <div className="flex items-center gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
+                                  <Select
+                                    value={inlineLinkTargets[doc.id] ?? ""}
+                                    onValueChange={v => setInlineLinkTargets(prev => ({ ...prev, [doc.id]: v }))}
+                                  >
+                                    <SelectTrigger className="h-7 text-[11px] min-w-0 flex-1 border-violet-200" data-testid={`select-inline-link-${doc.id}`}>
+                                      <SelectValue placeholder="Link to related document…" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {docs.filter(d => d.id !== doc.id && d.docType === doc.docType && d.extractionStatus === "ai_ready").map(d => (
+                                        <SelectItem key={d.id} value={d.id}>{d.friendlyName || d.originalName}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-[11px] shrink-0 border-violet-300 text-violet-700"
+                                    disabled={!inlineLinkTargets[doc.id] || inlineLinkingId === doc.id}
+                                    onClick={async () => {
+                                      const targetId = inlineLinkTargets[doc.id];
+                                      if (!targetId) return;
+                                      setInlineLinkingId(doc.id);
+                                      try {
+                                        const res = await fetch(`/api/admin/data-manager/${doc.id}/links`, {
+                                          method: "POST",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ targetId }),
+                                        });
+                                        const data = await res.json();
+                                        if (!res.ok) throw new Error(data.error ?? "Failed to link");
+                                        setInlineLinkTargets(prev => { const n = { ...prev }; delete n[doc.id]; return n; });
+                                        toast({ title: "Documents linked", description: "These documents will now be included together in AI queries." });
+                                      } catch (err: any) {
+                                        toast({ title: "Link failed", description: err.message, variant: "destructive" });
+                                      } finally {
+                                        setInlineLinkingId(null);
+                                      }
+                                    }}
+                                    data-testid={`button-inline-link-${doc.id}`}
+                                    title="Link these documents"
+                                  >
+                                    {inlineLinkingId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Layers className="w-3 h-3" />}
+                                  </Button>
+                                </div>
+                              )}
                               {(doc.storageKey || doc.fileUrl) && (
                                 <p
                                   className="text-[10px] font-mono text-muted-foreground mt-1 truncate"

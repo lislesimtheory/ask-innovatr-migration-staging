@@ -1444,12 +1444,7 @@ export function AskInnovatrBar({
                         <button
                           onClick={() => setSelectedDmDocIds(prev => {
                             const next = new Set(prev);
-                            if (next.has(doc.id)) {
-                              next.delete(doc.id);
-                            } else {
-                              next.add(doc.id);
-                              (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
-                            }
+                            if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
                             return next;
                           })}
                           className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
@@ -1582,12 +1577,7 @@ export function AskInnovatrBar({
                       <button
                         onClick={() => setSelectedDmDocIds(prev => {
                           const next = new Set(prev);
-                          if (next.has(doc.id)) {
-                            next.delete(doc.id);
-                          } else {
-                            next.add(doc.id);
-                            (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
-                          }
+                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
                           return next;
                         })}
                         className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
@@ -1723,12 +1713,7 @@ export function AskInnovatrBar({
                       <button
                         onClick={() => setSelectedDmDocIds(prev => {
                           const next = new Set(prev);
-                          if (next.has(doc.id)) {
-                            next.delete(doc.id);
-                          } else {
-                            next.add(doc.id);
-                            (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
-                          }
+                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
                           return next;
                         })}
                         className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
