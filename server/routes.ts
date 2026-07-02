@@ -7193,13 +7193,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
               try {
                 let docs: any[];
                 if (dataManagerDocIds && dataManagerDocIds.length > 0) {
+                  // Expand each selected doc with its linked companion docs
+                  const linksMap = await storage.getDocumentLinksMap(dataManagerDocIds);
+                  const expandedIds = Array.from(new Set([
+                    ...dataManagerDocIds,
+                    ...Object.values(linksMap).flat(),
+                  ]));
                   if (isAdmin) {
                     // Admin: fetch by ID, no company scoping — can test any doc
-                    docs = await storage.getDataManagerDocumentsByIds(dataManagerDocIds);
+                    docs = await storage.getDataManagerDocumentsByIds(expandedIds);
                   } else {
                     // Member: fetch by ID but restrict to company-scoped docs for security
                     const allDocs = await storage.listAiReadyDataManagerDocuments(companyId ?? undefined);
-                    docs = allDocs.filter(d => dataManagerDocIds.includes(d.id));
+                    docs = allDocs.filter(d => expandedIds.includes(d.id));
                   }
                 } else {
                   // No explicit selection: auto-inject all company-scoped AI-ready docs
@@ -7831,6 +7837,25 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         characterCount: d.characterCount,
       }));
       res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/member/data-manager/links", requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const companyId = req.user!.companyId ?? undefined;
+      const docs = await storage.listAiReadyDataManagerDocuments(companyId);
+      const docIds = docs.map(d => d.id);
+      const linksMap = await storage.getDocumentLinksMap(docIds);
+      // Only expose links between docs the user can see
+      const visibleIds = new Set(docIds);
+      const safeMap: Record<string, string[]> = {};
+      for (const [srcId, targets] of Object.entries(linksMap)) {
+        const visibleTargets = targets.filter(t => visibleIds.has(t));
+        if (visibleTargets.length > 0) safeMap[srcId] = visibleTargets;
+      }
+      res.json(safeMap);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -9634,6 +9659,50 @@ ${snippet}`;
     } catch (err: any) {
       console.error("[data-manager] Remove from library error:", err);
       res.status(500).json({ error: err?.message ?? "Failed to remove from library" });
+    }
+  });
+
+  // ── Document Links (admin) ─────────────────────────────────────────────────
+
+  app.get("/api/admin/data-manager/:id/links", requireAdmin, async (req, res) => {
+    try {
+      const linked = await storage.getDocumentLinks(req.params.id);
+      res.json(linked.map(d => ({
+        id: d.id,
+        originalName: d.originalName,
+        friendlyName: d.friendlyName ?? null,
+        fileType: d.fileType,
+        docType: d.docType,
+        extractionStatus: d.extractionStatus,
+        aiSummary: d.aiSummary ?? null,
+        companyId: d.companyId ?? null,
+      })));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Failed" });
+    }
+  });
+
+  app.post("/api/admin/data-manager/:id/links", requireAdmin, async (req, res) => {
+    try {
+      const { targetId } = req.body as { targetId?: string };
+      if (!targetId) return res.status(400).json({ error: "targetId required" });
+      const source = await storage.getDataManagerDocument(req.params.id);
+      const target = await storage.getDataManagerDocument(targetId);
+      if (!source) return res.status(404).json({ error: "Source document not found" });
+      if (!target) return res.status(404).json({ error: "Target document not found" });
+      await storage.addDocumentLink(req.params.id, targetId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Failed" });
+    }
+  });
+
+  app.delete("/api/admin/data-manager/:id/links/:linkedId", requireAdmin, async (req, res) => {
+    try {
+      await storage.removeDocumentLink(req.params.id, req.params.linkedId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Failed" });
     }
   });
 

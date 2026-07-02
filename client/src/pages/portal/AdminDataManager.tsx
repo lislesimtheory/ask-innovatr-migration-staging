@@ -771,6 +771,18 @@ function DocDetailPanel({
     },
   });
 
+  interface LinkedDocInfo { id: string; originalName: string; friendlyName: string | null; fileType: string; docType: string; extractionStatus: string; }
+  const { data: linkedDocs = [], refetch: refetchLinks } = useQuery<LinkedDocInfo[]>({
+    queryKey: ["/api/admin/data-manager", docId, "links"],
+    queryFn: () => fetch(`/api/admin/data-manager/${docId}/links`).then(r => r.json()),
+  });
+
+  const { data: allDocs = [] } = useQuery<DataManagerDoc[]>({
+    queryKey: ["/api/admin/data-manager"],
+    queryFn: () => fetch("/api/admin/data-manager").then(r => r.json()),
+    staleTime: 30_000,
+  });
+
   const [localFriendlyName, setLocalFriendlyName] = useState<string>("");
   const [localTags, setLocalTags] = useState<string>("");
   const [localSummary, setLocalSummary] = useState<string>("");
@@ -784,6 +796,10 @@ function DocDetailPanel({
   const [pushing, setPushing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [showFullText, setShowFullText] = useState(false);
+  const [showLinking, setShowLinking] = useState(false);
+  const [linkTargetId, setLinkTargetId] = useState<string>("");
+  const [linking, setLinking] = useState(false);
+  const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
   const prevStatusRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -907,6 +923,40 @@ function DocDetailPanel({
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setRemoving(false);
+    }
+  };
+
+  const handleAddLink = async () => {
+    if (!linkTargetId) return;
+    setLinking(true);
+    try {
+      const res = await fetch(`/api/admin/data-manager/${docId}/links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId: linkTargetId }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Link failed");
+      setLinkTargetId("");
+      await refetchLinks();
+      toast({ title: "Documents linked", description: "Both documents will now be included together in AI queries." });
+    } catch (err: any) {
+      toast({ title: "Link failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const handleRemoveLink = async (linkedId: string) => {
+    setUnlinkingId(linkedId);
+    try {
+      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Unlink failed");
+      await refetchLinks();
+      toast({ title: "Link removed" });
+    } catch (err: any) {
+      toast({ title: "Unlink failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUnlinkingId(null);
     }
   };
 
@@ -1194,6 +1244,99 @@ function DocDetailPanel({
           Save
         </Button>
       </div>
+
+      {/* ── Linked Documents ───────────────────────────────────────────── */}
+      {!isLibraryReport && (
+        <div className="border rounded-md overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowLinking(v => !v)}
+            className="w-full flex items-center justify-between px-3 py-2 text-left bg-violet-50 hover-elevate"
+            data-testid="button-toggle-linking"
+          >
+            <div className="flex items-center gap-2">
+              <Layers className="w-3.5 h-3.5 text-violet-600" />
+              <span className="text-xs font-semibold text-violet-800">
+                Linked Documents
+              </span>
+              {linkedDocs.length > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-violet-600 text-white">
+                  {linkedDocs.length}
+                </span>
+              )}
+            </div>
+            {showLinking
+              ? <ChevronRight className="w-3.5 h-3.5 text-violet-600 rotate-90 transition-transform" />
+              : <ChevronRight className="w-3.5 h-3.5 text-violet-600 transition-transform" />
+            }
+          </button>
+          {showLinking && (
+            <div className="p-3 space-y-3 bg-white">
+              <p className="text-[11px] text-muted-foreground">
+                Linked documents are automatically included in AI queries when this document is selected. Links are symmetric — linking A to B also links B to A.
+              </p>
+              {linkedDocs.length > 0 ? (
+                <div className="space-y-1.5">
+                  {linkedDocs.map(linked => (
+                    <div key={linked.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-gray-50 border border-gray-200">
+                      <FileText className="w-3 h-3 text-violet-500 shrink-0" />
+                      <span className="flex-1 text-xs truncate text-gray-700">
+                        {linked.friendlyName || linked.originalName}
+                      </span>
+                      <span className="text-[9px] uppercase font-semibold px-1 py-0.5 rounded bg-gray-100 text-gray-500">
+                        {linked.docType}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveLink(linked.id)}
+                        disabled={unlinkingId === linked.id}
+                        className="flex-shrink-0 text-gray-400 hover:text-red-600 transition-colors"
+                        data-testid={`button-unlink-${linked.id}`}
+                        title="Remove link"
+                      >
+                        {unlinkingId === linked.id
+                          ? <Loader2 className="w-3 h-3 animate-spin" />
+                          : <X className="w-3 h-3" />
+                        }
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground italic">No linked documents yet.</p>
+              )}
+              {(() => {
+                const linkedIds = new Set(linkedDocs.map(d => d.id));
+                const available = allDocs.filter(d =>
+                  d.id !== docId &&
+                  !linkedIds.has(d.id) &&
+                  !["report", "study", "member"].includes(d.source ?? "")
+                );
+                if (available.length === 0) return null;
+                return (
+                  <div className="flex gap-2">
+                    <Select value={linkTargetId} onValueChange={setLinkTargetId}>
+                      <SelectTrigger className="flex-1 h-8 text-xs" data-testid="select-link-target">
+                        <SelectValue placeholder="Link to a document…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {available.map(d => (
+                          <SelectItem key={d.id} value={d.id}>
+                            {d.friendlyName || d.originalName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button size="sm" onClick={handleAddLink} disabled={!linkTargetId || linking} data-testid="button-add-link">
+                      {linking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    </Button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      )}
 
       {doc.extractedText && (
         <div>

@@ -1306,3 +1306,17 @@ export const insertMemberDocumentSchema = createInsertSchema(memberDocuments).om
 
 export type InsertMemberDocument = z.infer<typeof insertMemberDocumentSchema>;
 export type MemberDocument = typeof memberDocuments.$inferSelect;
+
+// ── Document Links ─────────────────────────────────────────────────────────────
+// Many-to-many junction table for linking Data Manager documents together.
+// Stored symmetrically: adding A→B also inserts B→A so queries are O(1).
+export const documentLinks = pgTable("document_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceDocId: varchar("source_doc_id").notNull(),
+  targetDocId: varchar("target_doc_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDocumentLinkSchema = createInsertSchema(documentLinks).omit({ id: true, createdAt: true });
+export type InsertDocumentLink = z.infer<typeof insertDocumentLinkSchema>;
+export type DocumentLink = typeof documentLinks.$inferSelect;

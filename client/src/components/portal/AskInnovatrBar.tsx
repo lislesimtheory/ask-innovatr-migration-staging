@@ -699,6 +699,17 @@ export function AskInnovatrBar({
     },
     staleTime: 60_000,
   });
+
+  // Links map: docId → array of linked docIds. Used to auto-expand selections.
+  const { data: dmDocLinksMap = {} } = useQuery<Record<string, string[]>>({
+    queryKey: ["/api/member/data-manager/links", effectiveCompanyId],
+    queryFn: async () => {
+      const r = await fetch("/api/member/data-manager/links", { credentials: "include" });
+      if (!r.ok) return {};
+      return r.json() as Promise<Record<string, string[]>>;
+    },
+    staleTime: 60_000,
+  });
   // DM docs with docType "trend" go into the Trends Library section.
   // DM docs with docType "client" go into the My Research section.
   // DM docs with docType "study" go into the My Studies section.
@@ -1421,10 +1432,24 @@ export function AskInnovatrBar({
                             : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
                           }
                         </button>
+                        {isSel && (dmDocLinksMap[doc.id]?.length ?? 0) > 0 && (
+                          <span
+                            className="flex-shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                            style={{ background: accentColor + "20", color: accentColor }}
+                            title="Linked documents are also included"
+                          >
+                            +{dmDocLinksMap[doc.id].length} linked
+                          </span>
+                        )}
                         <button
                           onClick={() => setSelectedDmDocIds(prev => {
                             const next = new Set(prev);
-                            if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                            if (next.has(doc.id)) {
+                              next.delete(doc.id);
+                            } else {
+                              next.add(doc.id);
+                              (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
+                            }
                             return next;
                           })}
                           className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
@@ -1545,10 +1570,24 @@ export function AskInnovatrBar({
                           : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
                         }
                       </button>
+                      {isSel && (dmDocLinksMap[doc.id]?.length ?? 0) > 0 && (
+                        <span
+                          className="flex-shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                          style={{ background: DM_COLOR + "20", color: DM_COLOR }}
+                          title="Linked documents are also included"
+                        >
+                          +{dmDocLinksMap[doc.id].length} linked
+                        </span>
+                      )}
                       <button
                         onClick={() => setSelectedDmDocIds(prev => {
                           const next = new Set(prev);
-                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                          if (next.has(doc.id)) {
+                            next.delete(doc.id);
+                          } else {
+                            next.add(doc.id);
+                            (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
+                          }
                           return next;
                         })}
                         className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"
@@ -1672,10 +1711,24 @@ export function AskInnovatrBar({
                           : <ChevronDown className="w-3 h-3 flex-shrink-0" style={{ color: N400 }} />
                         }
                       </button>
+                      {isSel && (dmDocLinksMap[doc.id]?.length ?? 0) > 0 && (
+                        <span
+                          className="flex-shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                          style={{ background: STUDY_COLOR + "20", color: STUDY_COLOR }}
+                          title="Linked documents are also included"
+                        >
+                          +{dmDocLinksMap[doc.id].length} linked
+                        </span>
+                      )}
                       <button
                         onClick={() => setSelectedDmDocIds(prev => {
                           const next = new Set(prev);
-                          if (next.has(doc.id)) next.delete(doc.id); else next.add(doc.id);
+                          if (next.has(doc.id)) {
+                            next.delete(doc.id);
+                          } else {
+                            next.add(doc.id);
+                            (dmDocLinksMap[doc.id] ?? []).forEach(id => next.add(id));
+                          }
                           return next;
                         })}
                         className="flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full transition-all"

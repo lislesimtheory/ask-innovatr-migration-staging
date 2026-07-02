@@ -98,6 +98,8 @@ import {
   reportExtracts,
   dataManagerDocuments,
   memberDocuments,
+  documentLinks,
+  type DocumentLink,
   type RaThread,
   type InsertRaThread,
   type RaMessage,
@@ -321,6 +323,12 @@ export interface IStorage {
   deleteDataManagerDocument(id: string): Promise<void>;
   getDataManagerDocumentsByIds(ids: string[]): Promise<DataManagerDocument[]>;
   listAiReadyDataManagerDocuments(companyId?: string): Promise<DataManagerDocument[]>;
+
+  // Document Links (many-to-many between Data Manager docs)
+  getDocumentLinks(docId: string): Promise<DataManagerDocument[]>;
+  addDocumentLink(sourceId: string, targetId: string): Promise<void>;
+  removeDocumentLink(sourceId: string, targetId: string): Promise<void>;
+  getDocumentLinksMap(docIds: string[]): Promise<Record<string, string[]>>;
 
   // Member Documents (member self-service uploads)
   createMemberDocument(data: InsertMemberDocument): Promise<MemberDocument>;
@@ -3093,6 +3101,59 @@ export class DatabaseStorage implements IStorage {
       if (doc.docType === "study")  return companyId != null && doc.companyId === companyId;
       return false;
     });
+  }
+
+  // ── Document Links ─────────────────────────────────────────────────────────
+
+  async getDocumentLinks(docId: string): Promise<DataManagerDocument[]> {
+    const rows = await db
+      .select()
+      .from(documentLinks)
+      .where(eq(documentLinks.sourceDocId, docId));
+    if (rows.length === 0) return [];
+    const targetIds = rows.map(r => r.targetDocId);
+    return db.select().from(dataManagerDocuments).where(inArray(dataManagerDocuments.id, targetIds));
+  }
+
+  async addDocumentLink(sourceId: string, targetId: string): Promise<void> {
+    if (sourceId === targetId) return;
+    // Check if either direction already exists
+    const [existing] = await db.select().from(documentLinks).where(
+      or(
+        and(eq(documentLinks.sourceDocId, sourceId), eq(documentLinks.targetDocId, targetId)),
+        and(eq(documentLinks.sourceDocId, targetId), eq(documentLinks.targetDocId, sourceId)),
+      )
+    );
+    if (existing) return;
+    // Insert both directions for symmetric lookup
+    await db.insert(documentLinks).values([
+      { sourceDocId: sourceId, targetDocId: targetId },
+      { sourceDocId: targetId, targetDocId: sourceId },
+    ]);
+  }
+
+  async removeDocumentLink(sourceId: string, targetId: string): Promise<void> {
+    // Remove both directions
+    await db.delete(documentLinks).where(
+      or(
+        and(eq(documentLinks.sourceDocId, sourceId), eq(documentLinks.targetDocId, targetId)),
+        and(eq(documentLinks.sourceDocId, targetId), eq(documentLinks.targetDocId, sourceId)),
+      )
+    );
+  }
+
+  async getDocumentLinksMap(docIds: string[]): Promise<Record<string, string[]>> {
+    if (docIds.length === 0) return {};
+    const rows = await db
+      .select()
+      .from(documentLinks)
+      .where(inArray(documentLinks.sourceDocId, docIds));
+    const map: Record<string, string[]> = {};
+    for (const row of rows) {
+      if (!map[row.sourceDocId]) map[row.sourceDocId] = [];
+      map[row.sourceDocId].push(row.targetDocId);
+    }
+    return map;
   }
 
   // ── Member Documents ───────────────────────────────────────────────────────
