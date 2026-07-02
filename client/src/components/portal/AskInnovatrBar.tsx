@@ -2214,11 +2214,28 @@ export function AskInnovatrBar({
                       data-testid={`${testIdPrefix}-history-item-${thread.id}`}
                     >
                       <button
-                        onClick={() => {
+                        onClick={async () => {
+                          try {
+                            const r = await fetch(`/api/member/ask/threads/${thread.id}/messages`, { credentials: "include" });
+                            if (!r.ok) return;
+                            const dbMsgs = await r.json() as { role: string; content: string; meta?: string | null }[];
+                            const restored: ChatMessage[] = dbMsgs
+                              .filter(m => m.role === "user" || m.role === "ai")
+                              .map(m => {
+                                let meta: ChatMessage["meta"];
+                                if (m.meta) { try { meta = JSON.parse(m.meta) as ChatMessage["meta"]; } catch { /* skip */ } }
+                                return { role: m.role as "user" | "ai", content: m.content, meta };
+                              });
+                            if (restored.length > 0) {
+                              setMessages(restored);
+                              setActiveThreadId(thread.id);
+                              setExpanded(true);
+                            }
+                          } catch { /* non-fatal */ }
                           setShowHistory(false);
-                          navigate(`${getAreaPath(thread.sources)}?thread=${thread.id}`);
                         }}
                         className="flex-1 min-w-0 text-left px-2.5 py-2 text-[11px] flex flex-col gap-1"
+                        data-testid={`${testIdPrefix}-continue-thread-${thread.id}`}
                       >
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
@@ -2242,6 +2259,9 @@ export function AskInnovatrBar({
                             {thread.preview}
                           </span>
                         )}
+                        <span className="text-[10px] font-semibold mt-0.5" style={{ color: accentColor }}>
+                          Continue →
+                        </span>
                       </button>
                       <button
                         onClick={async (e) => {
