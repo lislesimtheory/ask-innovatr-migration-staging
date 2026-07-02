@@ -752,12 +752,14 @@ function DocDetailPanel({
   companies,
   onClose,
   onUpdated,
+  autoOpenLinking,
 }: {
   docId: string;
   source?: "dm" | "study" | "member";
   companies: Company[];
   onClose: () => void;
   onUpdated: () => void;
+  autoOpenLinking?: boolean;
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -801,6 +803,10 @@ function DocDetailPanel({
   const [linking, setLinking] = useState(false);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
   const prevStatusRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (autoOpenLinking) setShowLinking(true);
+  }, [autoOpenLinking]);
 
   useEffect(() => {
     if (doc) {
@@ -1310,7 +1316,8 @@ function DocDetailPanel({
                 const available = allDocs.filter(d =>
                   d.id !== docId &&
                   !linkedIds.has(d.id) &&
-                  !["report", "study", "member"].includes(d.source ?? "")
+                  !["report", "study", "member"].includes(d.source ?? "") &&
+                  d.docType === doc.docType
                 );
                 if (available.length === 0) return null;
                 return (
@@ -1367,6 +1374,7 @@ export default function AdminDataManager() {
   const [uploadDocType, setUploadDocType] = useState<"trend" | "client" | "study">("trend");
   const [uploadCompanyId, setUploadCompanyId] = useState<string>("");
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+  const [openLinkingDocId, setOpenLinkingDocId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"docs" | "chat">("docs");
   const [docTab, setDocTab] = useState<"all_docs" | "uploaded" | "trends" | "library" | "member_docs">("all_docs");
   const [allDocsCompanyFilter, setAllDocsCompanyFilter] = useState<string>("__all__");
@@ -2136,6 +2144,20 @@ export default function AdminDataManager() {
                                     Upload PDF
                                   </Button>
                                 )}
+                                {doc.extractionStatus === "ai_ready" && (
+                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700 shrink-0"
+                                    onClick={e => {
+                                      e.stopPropagation();
+                                      setSelectedDocSource("dm");
+                                      setSelectedDocId(doc.id);
+                                      setOpenLinkingDocId(doc.id);
+                                    }}
+                                    data-testid={`button-link-doc-${doc.id}`}
+                                    title="Link to related documents">
+                                    <Layers className="w-3 h-3 mr-1" />
+                                    Link docs
+                                  </Button>
+                                )}
                                 <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
                               </div>
                             );
@@ -2300,12 +2322,13 @@ export default function AdminDataManager() {
                     docId={selectedDocId}
                     source={selectedDocSource}
                     companies={companies}
-                    onClose={() => { setSelectedDocId(null); setSelectedDocSource("dm"); }}
+                    onClose={() => { setSelectedDocId(null); setSelectedDocSource("dm"); setOpenLinkingDocId(null); }}
                     onUpdated={() => {
                       refetch();
                       queryClient.invalidateQueries({ queryKey: ["/api/member/studies"] });
                       queryClient.invalidateQueries({ queryKey: ["/api/admin/reports"] });
                     }}
+                    autoOpenLinking={openLinkingDocId === selectedDocId}
                   />
                 </CardContent>
               </Card>

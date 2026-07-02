@@ -9690,6 +9690,9 @@ ${snippet}`;
       const target = await storage.getDataManagerDocument(targetId);
       if (!source) return res.status(404).json({ error: "Source document not found" });
       if (!target) return res.status(404).json({ error: "Target document not found" });
+      if (source.docType !== target.docType) {
+        return res.status(400).json({ error: `Cannot link documents of different types. Both must be the same type (${source.docType}).` });
+      }
       await storage.addDocumentLink(req.params.id, targetId);
       res.json({ ok: true });
     } catch (err: any) {

@@ -8,6 +8,7 @@ import {
   decimal,
   jsonb,
   boolean,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1312,10 +1313,12 @@ export type MemberDocument = typeof memberDocuments.$inferSelect;
 // Stored symmetrically: adding A→B also inserts B→A so queries are O(1).
 export const documentLinks = pgTable("document_links", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  sourceDocId: varchar("source_doc_id").notNull(),
-  targetDocId: varchar("target_doc_id").notNull(),
+  sourceDocId: varchar("source_doc_id").notNull().references(() => dataManagerDocuments.id, { onDelete: "cascade" }),
+  targetDocId: varchar("target_doc_id").notNull().references(() => dataManagerDocuments.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => ({
+  uniqPair: uniqueIndex("document_links_pair_idx").on(t.sourceDocId, t.targetDocId),
+}));
 
 export const insertDocumentLinkSchema = createInsertSchema(documentLinks).omit({ id: true, createdAt: true });
 export type InsertDocumentLink = z.infer<typeof insertDocumentLinkSchema>;
