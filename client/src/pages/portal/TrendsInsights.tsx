@@ -444,6 +444,7 @@ export default function TrendsInsights() {
   const [fetchError, setFetchError] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [refreshing, setRefreshing] = useState(false);
+  const [viewAllIndustry, setViewAllIndustry] = useState(false);
   const [teaseModalOpen, setTeaseModalOpen] = useState(false);
   const [teaseReport, setTeaseReport] = useState<Report | null>(null);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -576,6 +577,10 @@ export default function TrendsInsights() {
   });
   const companyIndustry = companyData?.industry || null;
 
+  // Effective industry filter: default to "My Industry" when the user has a company and hasn't
+  // explicitly chosen to view all. Falls back to "all" when no company industry is set.
+  const effectiveIndustry = viewAllIndustry || !companyIndustry ? "all" : "__my_industry__";
+
   const filteredAndSortedReports = useMemo(() => {
     let filtered = reports.filter((report) => {
       if (report.isClientReport) return false;
@@ -592,22 +597,16 @@ export default function TrendsInsights() {
         report.category.toLowerCase() === filters.category.toLowerCase();
       
       const matchesIndustry = (() => {
-        if (filters.industry === "all") return true;
+        if (effectiveIndustry === "all") return true;
         // "My Industry" — fuzzy match against the logged-in company's industry
-        if (filters.industry === "__my_industry__") {
+        if (effectiveIndustry === "__my_industry__") {
           if (!companyIndustry) return true;
           const ci = companyIndustry.toLowerCase().trim();
           const ri = (report.industry || "").toLowerCase().trim();
           if (!ri) return false;
           return ri.includes(ci) || ci.includes(ri);
         }
-        // "General Market" — cross-industry / no specific vertical
-        if (filters.industry === "__general__") {
-          const ri = (report.industry || "").toLowerCase().trim();
-          return !ri || ri === "general" || ri.includes("cross") || ri.includes("general");
-        }
-        // Exact match from the dropdown
-        return !!(report.industry && report.industry.toLowerCase() === filters.industry.toLowerCase());
+        return true;
       })();
       
       const isReportFree = isFreeContent({
@@ -639,7 +638,7 @@ export default function TrendsInsights() {
           return 0;
       }
     });
-  }, [filters.search, filters.category, filters.industry, filters.sort, filters.access, reports, companyIndustry]);
+  }, [filters.search, filters.category, filters.sort, filters.access, reports, companyIndustry, effectiveIndustry]);
 
   const displayedReports = filters.showAll ? filteredAndSortedReports : filteredAndSortedReports.slice(0, 6);
   const hasMoreReports = filteredAndSortedReports.length > 6;
@@ -1012,27 +1011,28 @@ export default function TrendsInsights() {
           {/* Industry quick-filter pills — visible to logged-in users with a company */}
           {user && companyIndustry && (
             <div className="flex items-center gap-2 mb-4 flex-wrap">
-              {[
-                { value: "all", label: "All Reports" },
-                { value: "__my_industry__", label: `My Industry (${companyIndustry})` },
-                { value: "__general__", label: "General Market" },
-              ].map((opt) => {
-                const isActive = filters.industry === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    onClick={() => setFilters({ industry: opt.value })}
-                    className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                      isActive
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
-                    }`}
-                    data-testid={`pill-industry-${opt.value.replace(/_/g, "")}`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+              <button
+                onClick={() => setViewAllIndustry(false)}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                  !viewAllIndustry
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
+                }`}
+                data-testid="pill-industry-myindustry"
+              >
+                My Industry ({companyIndustry})
+              </button>
+              <button
+                onClick={() => setViewAllIndustry(true)}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                  viewAllIndustry
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-transparent text-muted-foreground border-border hover:border-foreground/30"
+                }`}
+                data-testid="pill-industry-viewall"
+              >
+                View All
+              </button>
             </div>
           )}
 
@@ -1049,26 +1049,6 @@ export default function TrendsInsights() {
             </div>
             
             <div className="flex gap-2">
-              <Select value={filters.industry} onValueChange={(value) => setFilters({ industry: value })}>
-                <SelectTrigger 
-                  className="w-36 h-10 rounded-full border-border"
-                  data-testid="select-industry"
-                >
-                  <SelectValue placeholder="Industry" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Industries</SelectItem>
-                  <SelectItem value="__my_industry__">My Industry</SelectItem>
-                  <SelectItem value="__general__">General Market</SelectItem>
-                  <SelectItem value="Food">Food</SelectItem>
-                  <SelectItem value="Beverages">Beverages</SelectItem>
-                  <SelectItem value="Alcohol">Alcohol</SelectItem>
-                  <SelectItem value="Financial">Financial</SelectItem>
-                  <SelectItem value="FMCGs">FMCGs</SelectItem>
-                  <SelectItem value="Beauty">Beauty</SelectItem>
-                </SelectContent>
-              </Select>
-
               <Select value={filters.sort} onValueChange={(value) => setFilters({ sort: value })}>
                 <SelectTrigger 
                   className="w-36 h-10 rounded-full border-border"

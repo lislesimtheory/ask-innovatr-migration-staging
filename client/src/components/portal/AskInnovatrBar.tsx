@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
-  Send, Info, X, BookOpen, Layers, BookMarked,
+  Send, Info, X, BookOpen, Layers, BookMarked, FileText,
   ChevronDown, ChevronUp, Lightbulb, ListChecks, Quote,
   Clock, ArrowUpRight, Sparkles, ExternalLink, Trash2, Lock,
   Download, Loader2, Microscope, Copy, Check,
@@ -295,6 +295,7 @@ const REVLON_SUGGESTED: Record<Phase, Record<SourceKey, string[]>> = {
 const PILLS = [
   { key: "trends"   as const, label: "Trend Library", Icon: BookOpen   },
   { key: "research" as const, label: "My Research",   Icon: BookMarked },
+  { key: "docs"     as const, label: "My Documents",  Icon: FileText   },
   { key: "deep"     as const, label: "Deep Research", Icon: Layers     },
 ] as const;
 type PillKey = (typeof PILLS)[number]["key"];
@@ -302,7 +303,8 @@ type PillKey = (typeof PILLS)[number]["key"];
 // Short description shown below active source pills
 const PILL_DESC: Record<PillKey, string> = {
   trends:   "IRL, Insights & Launch trend reports",
-  research: "Your research docs, uploaded files & past studies",
+  research: "Your research docs & past studies",
+  docs:     "Your uploaded documents & files",
   deep:     "Broad market knowledge beyond your library",
 };
 
@@ -603,6 +605,7 @@ export function AskInnovatrBar({
   const [trendsOn,        setTrendsOn]        = useState(phase !== "test");
   const [studiesOn,       setStudiesOn]       = useState(phase !== "explore" && phase !== "dashboard");
   const [reportsOn,       setReportsOn]       = useState(true);
+  const [docsOn,          setDocsOn]          = useState(false);
   // Deep Research is fully independent — can be toggled alone or combined with other pills
   const [deepOn, setDeepOn] = useState(false);
 
@@ -752,10 +755,10 @@ export function AskInnovatrBar({
   // ── Derived ───────────────────────────────────────────────────────────────
   const researchOn   = studiesOn || reportsOn;
   const sources      = deriveSource(trendsOn, studiesOn);
-  const noneSelected = !trendsOn && !researchOn && !deepOn;
+  const noneSelected = !trendsOn && !researchOn && !deepOn && !docsOn;
   // True when My Research is the only active source but contains no documents
-  const emptyReportSource = researchOn && !trendsOn &&
-    clientDmDocs.length === 0 && studyDmDocs.length === 0 && myAiDocs.length === 0;
+  const emptyReportSource = researchOn && !trendsOn && !docsOn &&
+    clientDmDocs.length === 0 && studyDmDocs.length === 0;
   const tokensLeft   = raStatus ? Math.max(0, raStatus.monthlyTokenBudget - raStatus.tokensUsed) : null;
   const tokenColor   = tokensLeft === null ? N400 : tokensLeft < 5000 ? CORAL : tokensLeft < 20000 ? "#B8911A" : N400;
   const hasMessages  = messages.length > 0;
@@ -843,6 +846,7 @@ export function AskInnovatrBar({
       setStudiesOn(next);
       setReportsOn(next);
     }
+    if (key === "docs") setDocsOn(p => !p);
     if (key === "deep") setDeepOn(p => !p);
   };
 
@@ -895,7 +899,7 @@ export function AskInnovatrBar({
           ...(reportsOn && selectedDmDocIds.size > 0 && {
             dataManagerDocIds: Array.from(selectedDmDocIds),
           }),
-          ...(reportsOn && selectedMyDocIds.size > 0 && {
+          ...(docsOn && selectedMyDocIds.size > 0 && {
             memberDocIds: Array.from(selectedMyDocIds),
           }),
         }),
@@ -1054,6 +1058,7 @@ export function AskInnovatrBar({
     setShowDataManagerList(false);
     setShowStudyDmList(false);
     setShowMyDocsList(false);
+    setDocsOn(false);
     setSelectedTrendIds(new Set());
     setSelectedDmDocIds(new Set());
     setSelectedMyDocIds(new Set());
@@ -1069,8 +1074,11 @@ export function AskInnovatrBar({
     const totalTrends = trendReports.length + trendTypeDmDocs.length;
     if (key === "trends")   return totalTrends > 0 ? String(totalTrends) : null;
     if (key === "research") {
-      const total = myStudies.length + clientDmDocs.length + studyDmDocs.length + myAiDocs.length;
+      const total = myStudies.length + clientDmDocs.length + studyDmDocs.length;
       return total > 0 ? String(total) : null;
+    }
+    if (key === "docs") {
+      return myAiDocs.length > 0 ? String(myAiDocs.length) : null;
     }
     return null;
   };
@@ -1113,7 +1121,7 @@ export function AskInnovatrBar({
     return false;
   }
   const pillActive = (key: PillKey) =>
-    key === "trends" ? trendsOn : key === "research" ? researchOn : deepOn;
+    key === "trends" ? trendsOn : key === "research" ? researchOn : key === "docs" ? docsOn : deepOn;
 
   // ── Trend reports list ────────────────────────────────────────────────────
   function renderTrendList() {
@@ -2483,8 +2491,8 @@ export function AskInnovatrBar({
         {/* ── My Studies (Data Manager study docs) — visible when My Research is on ── */}
         {researchOn && studyDmDocs.length > 0 && renderStudyDmList()}
 
-        {/* ── My Documents (member-uploaded docs) — visible when My Research is on and admin hasn't disabled it ── */}
-        {researchOn && myAiDocs.length > 0 && (raStatus?.enableMyDocs ?? true) && renderMyDocsList()}
+        {/* ── My Documents (member-uploaded docs) — visible when My Documents pill is on and admin hasn't disabled it ── */}
+        {docsOn && myAiDocs.length > 0 && (raStatus?.enableMyDocs ?? true) && renderMyDocsList()}
       </div>
     </TooltipProvider>
   );
