@@ -1139,6 +1139,10 @@ export const raSettings = pgTable("ra_settings", {
   creditMode: varchar("credit_mode", { length: 20 }).notNull().default("queries"), // "queries" | "tokens" | "usd"
   monthlyQueryBudget: integer("monthly_query_budget").notNull().default(100),      // queries/month limit
   queriesUsed: integer("queries_used").notNull().default(0),                       // queries used this period
+  enableMyDocs: boolean("enable_my_docs").notNull().default(true),                 // show "My Documents" source to members
+  showSpend: boolean("show_spend").notNull().default(true),                        // show estimated spend in member UI
+  showTokensLeft: boolean("show_tokens_left").notNull().default(true),             // show tokens remaining in member UI
+  showQueriesLeft: boolean("show_queries_left").notNull().default(true),           // show queries remaining in member UI
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

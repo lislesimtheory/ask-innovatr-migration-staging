@@ -56,6 +56,10 @@ interface RaSettings {
   creditMode?: CreditMode | null;
   monthlyQueryBudget?: number | null;
   queriesUsed?: number | null;
+  enableMyDocs?: boolean | null;
+  showSpend?: boolean | null;
+  showTokensLeft?: boolean | null;
+  showQueriesLeft?: boolean | null;
   updatedAt?: string;
 }
 
@@ -652,9 +656,17 @@ function EditDrawer({
   const [aiBaseUrl, setAiBaseUrl] = useState<string | null>(null);
   const [creditModeVal, setCreditModeVal] = useState<CreditMode | "">("");
   const [queryBudgetVal, setQueryBudgetVal] = useState<string>("");
+  const [enableMyDocsVal, setEnableMyDocsVal] = useState<boolean | null>(null);
+  const [showSpendVal, setShowSpendVal] = useState<boolean | null>(null);
+  const [showTokensLeftVal, setShowTokensLeftVal] = useState<boolean | null>(null);
+  const [showQueriesLeftVal, setShowQueriesLeftVal] = useState<boolean | null>(null);
 
   const effectiveCreditMode = (creditModeVal !== "" ? creditModeVal : (settings?.creditMode ?? "queries")) as CreditMode;
   const effectiveQueryBudget = queryBudgetVal !== "" ? queryBudgetVal : String(settings?.monthlyQueryBudget ?? 100);
+  const effectiveEnableMyDocs   = enableMyDocsVal   ?? (settings?.enableMyDocs   ?? true);
+  const effectiveShowSpend      = showSpendVal      ?? (settings?.showSpend      ?? true);
+  const effectiveShowTokensLeft = showTokensLeftVal ?? (settings?.showTokensLeft ?? true);
+  const effectiveShowQueriesLeft= showQueriesLeftVal?? (settings?.showQueriesLeft?? true);
 
   // Industry — stored on the company record, not ra_settings
   const [industryVal, setIndustryVal] = useState<string | null>(null);
@@ -696,6 +708,10 @@ function EditDrawer({
         aiBaseUrl: effectiveBaseUrl || null,
         creditMode: effectiveCreditMode,
         monthlyQueryBudget: parseInt(effectiveQueryBudget, 10) || 100,
+        enableMyDocs: effectiveEnableMyDocs,
+        showSpend: effectiveShowSpend,
+        showTokensLeft: effectiveShowTokensLeft,
+        showQueriesLeft: effectiveShowQueriesLeft,
       });
     },
     onSuccess: () => {
@@ -916,6 +932,90 @@ function EditDrawer({
                   )}
                 </div>
               )}
+            </div>
+
+            {/* ── Member UI visibility toggles ── */}
+            <div className="rounded-xl p-4 space-y-3" style={{ background: "#F9F8FF", border: `1px solid ${VIO}22` }}>
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>Member UI</span>
+              </div>
+
+              {/* Enable My Documents */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: VDK }}>My Documents enabled</div>
+                  <div className="text-xs" style={{ color: N500 }}>Show the member's uploaded documents as a searchable source in Ask Innovatr.</div>
+                </div>
+                <button
+                  onClick={() => setEnableMyDocsVal(!effectiveEnableMyDocs)}
+                  className="relative w-11 h-6 rounded-full transition-colors flex-shrink-0"
+                  style={{ background: effectiveEnableMyDocs ? VIO : N200 }}
+                  data-testid="ra-toggle-enable-my-docs"
+                >
+                  <span
+                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+                    style={{ transform: effectiveEnableMyDocs ? "translateX(20px)" : "translateX(0)" }}
+                  />
+                </button>
+              </div>
+
+              {/* Show spend */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: VDK }}>Show spend</div>
+                  <div className="text-xs" style={{ color: N500 }}>Show estimated monthly spend to members in the Ask bar.</div>
+                </div>
+                <button
+                  onClick={() => setShowSpendVal(!effectiveShowSpend)}
+                  className="relative w-11 h-6 rounded-full transition-colors flex-shrink-0"
+                  style={{ background: effectiveShowSpend ? VIO : N200 }}
+                  data-testid="ra-toggle-show-spend"
+                >
+                  <span
+                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+                    style={{ transform: effectiveShowSpend ? "translateX(20px)" : "translateX(0)" }}
+                  />
+                </button>
+              </div>
+
+              {/* Show tokens left */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: VDK }}>Show tokens left</div>
+                  <div className="text-xs" style={{ color: N500 }}>Show remaining token count to members (applies when billing mode is Tokens).</div>
+                </div>
+                <button
+                  onClick={() => setShowTokensLeftVal(!effectiveShowTokensLeft)}
+                  className="relative w-11 h-6 rounded-full transition-colors flex-shrink-0"
+                  style={{ background: effectiveShowTokensLeft ? VIO : N200 }}
+                  data-testid="ra-toggle-show-tokens-left"
+                >
+                  <span
+                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+                    style={{ transform: effectiveShowTokensLeft ? "translateX(20px)" : "translateX(0)" }}
+                  />
+                </button>
+              </div>
+
+              {/* Show queries left */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: VDK }}>Show queries left</div>
+                  <div className="text-xs" style={{ color: N500 }}>Show remaining query count to members (applies when billing mode is Queries).</div>
+                </div>
+                <button
+                  onClick={() => setShowQueriesLeftVal(!effectiveShowQueriesLeft)}
+                  className="relative w-11 h-6 rounded-full transition-colors flex-shrink-0"
+                  style={{ background: effectiveShowQueriesLeft ? VIO : N200 }}
+                  data-testid="ra-toggle-show-queries-left"
+                >
+                  <span
+                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform"
+                    style={{ transform: effectiveShowQueriesLeft ? "translateX(20px)" : "translateX(0)" }}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Max tokens per response */}

@@ -23,7 +23,22 @@ const N500  = "#8A7260";
 // ── Types ─────────────────────────────────────────────────────────────────────
 type Phase = "explore" | "test" | "act" | "dashboard";
 
-interface RaStatus { tokensUsed: number; monthlyTokenBudget: number; isEnabled: boolean; estimatedSpendUsd?: number }
+interface RaStatus {
+  isEnabled: boolean;
+  tokensUsed: number;
+  monthlyTokenBudget: number;
+  estimatedSpendUsd?: number;
+  creditMode?: string;
+  queriesUsed?: number;
+  monthlyQueryBudget?: number;
+  queriesRemaining?: number;
+  queryPctUsed?: number;
+  raTier?: string | null;
+  enableMyDocs?: boolean;
+  showSpend?: boolean;
+  showTokensLeft?: boolean;
+  showQueriesLeft?: boolean;
+}
 
 interface TrendReport {
   id:            string | number;
@@ -2380,14 +2395,22 @@ export function AskInnovatrBar({
 
           {(expanded || hasMessages || input.length > 0) && raStatus && (
             <div className="flex items-center justify-end gap-3 mt-1">
-              {raStatus.estimatedSpendUsd !== undefined && (
+              {(raStatus.showSpend ?? true) && raStatus.estimatedSpendUsd !== undefined && (
                 <span className="text-[10px]" style={{ color: N400 }}>
-                  ~${raStatus.estimatedSpendUsd.toFixed(4)} spent this month
+                  ~${raStatus.estimatedSpendUsd.toFixed(4)} spent
                 </span>
               )}
-              {tokensLeft !== null && (
+              {(raStatus.showTokensLeft ?? true) && tokensLeft !== null && raStatus.creditMode !== "queries" && (
                 <span className="text-[10px]" style={{ color: tokenColor }}>
                   {tokensLeft.toLocaleString()} tokens left
+                </span>
+              )}
+              {(raStatus.showQueriesLeft ?? true) && raStatus.creditMode === "queries" && raStatus.queriesRemaining !== undefined && (
+                <span
+                  className="text-[10px]"
+                  style={{ color: (raStatus.queriesRemaining ?? 0) <= 5 ? CORAL : (raStatus.queriesRemaining ?? 0) <= 20 ? "#B8911A" : N400 }}
+                >
+                  {raStatus.queriesRemaining} {raStatus.queriesRemaining === 1 ? "query" : "queries"} left
                 </span>
               )}
             </div>
@@ -2403,8 +2426,8 @@ export function AskInnovatrBar({
         {/* ── My Studies (Data Manager study docs) — visible when My Research is on ── */}
         {researchOn && studyDmDocs.length > 0 && renderStudyDmList()}
 
-        {/* ── My Documents (member-uploaded docs) — visible when My Research is on ── */}
-        {researchOn && myAiDocs.length > 0 && renderMyDocsList()}
+        {/* ── My Documents (member-uploaded docs) — visible when My Research is on and admin hasn't disabled it ── */}
+        {researchOn && myAiDocs.length > 0 && (raStatus?.enableMyDocs ?? true) && renderMyDocsList()}
       </div>
     </TooltipProvider>
   );

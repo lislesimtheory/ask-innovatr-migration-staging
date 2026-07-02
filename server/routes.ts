@@ -7803,6 +7803,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
         : 0;
       const raTier = (settings as any)?.raTier ?? null;
+      const enableMyDocs   = (settings as any)?.enableMyDocs   ?? true;
+      const showSpend      = (settings as any)?.showSpend      ?? true;
+      const showTokensLeft = (settings as any)?.showTokensLeft ?? true;
+      const showQueriesLeft= (settings as any)?.showQueriesLeft?? true;
       res.json({
         isEnabled,
         tokensUsed,
@@ -7816,6 +7820,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         queriesRemaining,
         queryPctUsed,
         raTier,
+        enableMyDocs,
+        showSpend,
+        showTokensLeft,
+        showQueriesLeft,
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -7863,7 +7871,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const companyId = rawId === "_global" ? null : rawId;
       const { isEnabled, monthlyTokenBudget, systemPromptOverride, raTier,
               aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey,
-              creditMode, monthlyQueryBudget } = req.body;
+              creditMode, monthlyQueryBudget,
+              enableMyDocs, showSpend, showTokensLeft, showQueriesLeft } = req.body;
 
       // Auto-clear stored key when provider is changing and no new key is supplied —
       // a key for provider A will 401 if used against provider B's endpoint
@@ -7892,6 +7901,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(maxTokens !== undefined ? { maxTokens: Number(maxTokens) } : {}),
         ...(creditMode !== undefined ? { creditMode: creditMode || "queries" } : {}),
         ...(monthlyQueryBudget !== undefined ? { monthlyQueryBudget: Number(monthlyQueryBudget) } : {}),
+        ...(enableMyDocs !== undefined ? { enableMyDocs: Boolean(enableMyDocs) } : {}),
+        ...(showSpend !== undefined ? { showSpend: Boolean(showSpend) } : {}),
+        ...(showTokensLeft !== undefined ? { showTokensLeft: Boolean(showTokensLeft) } : {}),
+        ...(showQueriesLeft !== undefined ? { showQueriesLeft: Boolean(showQueriesLeft) } : {}),
       });
       const { aiApiKey: _stripped, ...safeUpdated } = updated;
       res.json({ ...safeUpdated, hasApiKey: !!(updated as any).aiApiKey });
