@@ -10266,8 +10266,8 @@ ${snippet}`;
       if (!targetId) return res.status(400).json({ error: "targetId required" });
       const source = await storage.getDataManagerDocument(req.params.id);
       const target = await storage.getDataManagerDocument(targetId);
-      if (!source) return res.status(404).json({ error: "Source document not found" });
-      if (!target) return res.status(404).json({ error: "Target document not found" });
+      if (!source) return res.status(400).json({ error: "Linking is only supported for Data Manager documents (source not found)" });
+      if (!target) return res.status(400).json({ error: "Linking is only supported for Data Manager documents (target not found)" });
       if (source.docType !== target.docType) {
         return res.status(400).json({ error: `Cannot link documents of different types. Both must be the same type (${source.docType}).` });
       }

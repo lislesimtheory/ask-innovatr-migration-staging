@@ -1253,7 +1253,7 @@ function DocDetailPanel({
       </div>
 
       {/* ── Linked Documents ───────────────────────────────────────────── */}
-      {!isLibraryReport && (
+      {doc.source === "data_manager" && (
         <div className="border rounded-md overflow-hidden">
           <button
             type="button"
@@ -1317,7 +1317,7 @@ function DocDetailPanel({
                 const available = allDocs.filter(d =>
                   d.id !== docId &&
                   !linkedIds.has(d.id) &&
-                  !["report", "study", "member"].includes(d.source ?? "") &&
+                  d.source === "data_manager" &&
                   d.docType === doc.docType
                 );
                 if (available.length === 0) return null;
@@ -2545,6 +2545,7 @@ export default function AdminDataManager() {
                                         return docs.filter(d =>
                                           d.id !== doc.id &&
                                           d.docType === doc.docType &&
+                                          d.source === "data_manager" &&
                                           d.extractionStatus === "ai_ready" &&
                                           !alreadyLinked.has(d.id)
                                         ).map(d => (
