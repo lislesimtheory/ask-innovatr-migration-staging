@@ -16,7 +16,10 @@ export async function runDataManagerAnalysis(docId: string): Promise<void> {
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
     const { DEFAULT_CONTEXT_LIMITS: DQL_DM } = await import("./ai-query-handler");
-    const snippet = doc.extractedText.slice(0, DQL_DM.maxExtractedTextPerDoc);
+    // Use admin-configurable limit from global RA settings; fall back to compiled default.
+    const globalRaSet = await storage.getExactRaSettings(null).catch(() => null);
+    const maxTextPerDoc = globalRaSet?.maxExtractedTextPerDoc ?? DQL_DM.maxExtractedTextPerDoc;
+    const snippet = doc.extractedText.slice(0, maxTextPerDoc);
     const prompt = `Analyse the following document text and return a JSON object with these exact fields:
 - "summary": A 2–3 sentence summary of what this document contains and its key findings or purpose.
 - "industry": The primary industry this document relates to (e.g. "FMCG", "Retail", "Finance", "Healthcare", "Technology", "Beauty & Personal Care", "Food & Beverage", "Fashion", "Automotive", "Media & Entertainment", "Other").

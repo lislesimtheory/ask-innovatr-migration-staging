@@ -7150,11 +7150,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // we can start emitting summary tokens as soon as PDFs are ready, while
       // client data finishes loading in the background.
 
-      const { searchPDFs } = await import("./pdf-library");
+      const { searchPDFs, PDF_CATALOG } = await import("./pdf-library");
+
+      // When the caller has made explicit report selections, retrieve the entire
+      // catalog so the subsequent title-filter can guarantee every selected entry
+      // is included regardless of its semantic ranking position.
+      // For non-explicit queries, honour the admin-configurable limit.
+      const pdfSearchLimit = (reportFilter && reportFilter.length > 0)
+        ? PDF_CATALOG.length
+        : ctxLimits.maxTrendResultsInContext;
 
       const pdfSearchPromise: Promise<SearchResult[]> =
         (!skipTrends && (sources === "trends" || sources === "combined"))
-          ? searchPDFs(query, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
+          ? searchPDFs(query, "trends", pdfSearchLimit, allowedIndustries).catch((): SearchResult[] => [])
           : Promise.resolve([] as SearchResult[]);
 
       // Inject full extracted text of admin-uploaded library reports via the extract cache.
@@ -7436,7 +7444,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
       const filteredTrendResults = (reportFilter && reportFilter.length > 0)
-        ? trendResults.filter(r => reportFilter.some(f => (r.title ?? "").toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes((r.title ?? "").toLowerCase())))
+        ? trendResults.filter(r => reportFilter.some(f =>
+            (r.entry.title ?? "").toLowerCase().includes(f.toLowerCase()) ||
+            f.toLowerCase().includes((r.entry.title ?? "").toLowerCase())
+          ))
         : trendResults;
 
       const hasClientData = csvDataContext.length > 0;
@@ -8447,10 +8458,25 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         allowedIndustries = resolveIndustryGroups(company?.industry ?? null);
       } catch { /* no restriction */ }
 
+      // ── Context limits for RA thread — derived from raSet (already loaded above) ──
+      // Computed HERE (before pdfSearchPromise AND clientDataPromise) so both async
+      // callbacks can reference threadCtxLimits without triggering a TDZ ReferenceError.
+      const { DEFAULT_CONTEXT_LIMITS: DQL2 } = await import("./ai-query-handler");
+      const threadCtxLimits = {
+        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL2.maxAggregateChars,
+        maxClientReportsInContext:  raSet?.maxClientReportsInContext  ?? DQL2.maxClientReportsInContext,
+        maxStudiesInContext:        raSet?.maxStudiesInContext        ?? DQL2.maxStudiesInContext,
+        maxTrendResultsInContext:   raSet?.maxTrendResultsInContext   ?? DQL2.maxTrendResultsInContext,
+        maxExtractedTextPerDoc:     raSet?.maxExtractedTextPerDoc     ?? DQL2.maxExtractedTextPerDoc,
+        maxCitationsPerSource:      raSet?.maxCitationsPerSource      ?? DQL2.maxCitationsPerSource,
+        maxTotalCitations:          raSet?.maxTotalCitations          ?? DQL2.maxTotalCitations,
+        maxChatHistoryExchanges:    raSet?.maxChatHistoryExchanges    ?? DQL2.maxChatHistoryExchanges,
+      };
+
       // Kick off trend PDFs and company data fetches in parallel
       const pdfSearchPromise: Promise<SearchResult[]> =
         (sources === "trends" || sources === "combined")
-          ? searchPDFs(enrichedQuery, "trends", 8, allowedIndustries).catch((): SearchResult[] => [])
+          ? searchPDFs(enrichedQuery, "trends", threadCtxLimits.maxTrendResultsInContext, allowedIndustries).catch((): SearchResult[] => [])
           : Promise.resolve([] as SearchResult[]);
 
       // Inject full extracted text of admin-uploaded library reports via the extract cache.
@@ -8491,21 +8517,6 @@ Return ONLY the JSON array, no markdown, no explanation.`;
               }
             })()
           : Promise.resolve([] as CsvDataSummary[]);
-
-      // ── Context limits for RA thread — derived from raSet (already loaded above) ──
-      // Computed here, BEFORE clientDataPromise, so the async IIFE can safely
-      // reference threadCtxLimits.maxAggregateChars without a TDZ ReferenceError.
-      const { DEFAULT_CONTEXT_LIMITS: DQL2 } = await import("./ai-query-handler");
-      const threadCtxLimits = {
-        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL2.maxAggregateChars,
-        maxClientReportsInContext:  raSet?.maxClientReportsInContext  ?? DQL2.maxClientReportsInContext,
-        maxStudiesInContext:        raSet?.maxStudiesInContext        ?? DQL2.maxStudiesInContext,
-        maxTrendResultsInContext:   raSet?.maxTrendResultsInContext   ?? DQL2.maxTrendResultsInContext,
-        maxExtractedTextPerDoc:     raSet?.maxExtractedTextPerDoc     ?? DQL2.maxExtractedTextPerDoc,
-        maxCitationsPerSource:      raSet?.maxCitationsPerSource      ?? DQL2.maxCitationsPerSource,
-        maxTotalCitations:          raSet?.maxTotalCitations          ?? DQL2.maxTotalCitations,
-        maxChatHistoryExchanges:    raSet?.maxChatHistoryExchanges    ?? DQL2.maxChatHistoryExchanges,
-      };
 
       const clientDataPromise =
         (activeCompanyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
