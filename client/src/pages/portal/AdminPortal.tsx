@@ -26,7 +26,7 @@ const ADMIN_TABS: { value: AdminTab; label: string; testId: string }[] = [
   { value: "orders",      label: "Orders",       testId: "tab-admin-orders" },
   { value: "offers",      label: "Offers",       testId: "tab-admin-offers" },
   { value: "casestudies", label: "Case Studies", testId: "tab-admin-casestudies" },
-  { value: "knowledge",   label: "Knowledge",    testId: "tab-admin-knowledge" },
+  { value: "knowledge",   label: "Ask Innovatr", testId: "tab-admin-knowledge" },
 ];
 
 export default function AdminPortal() {

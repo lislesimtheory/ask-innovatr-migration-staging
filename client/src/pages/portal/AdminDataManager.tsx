@@ -940,6 +940,7 @@ function DocDetailPanel({
       const res = await fetch(`/api/admin/data-manager/${docId}/links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ targetId: linkTargetId }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Link failed");
@@ -956,7 +957,7 @@ function DocDetailPanel({
   const handleRemoveLink = async (linkedId: string) => {
     setUnlinkingId(linkedId);
     try {
-      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE", credentials: "include" });
       if (!res.ok) throw new Error((await res.json()).error ?? "Unlink failed");
       await refetchLinks();
       toast({ title: "Link removed" });
@@ -1783,7 +1784,7 @@ export default function AdminDataManager() {
         </Card>
       ) : (
         <div className={`grid gap-4 items-start ${selectedDocId ? "grid-cols-1 lg:grid-cols-[1fr_420px]" : "grid-cols-1"}`}>
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
 
             {/* ── Migration Readiness Panel ──────────────────────────────────── */}
             {(() => {
@@ -1837,7 +1838,7 @@ export default function AdminDataManager() {
               const MATRIX_COLS = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
 
               return (
-                <Card className={`border ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
+                <Card className={`border order-last ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
                   <button
                     type="button"
                     onClick={() => setShowReadiness(v => !v)}
@@ -2567,6 +2568,7 @@ export default function AdminDataManager() {
                                         const res = await fetch(`/api/admin/data-manager/${doc.id}/links`, {
                                           method: "POST",
                                           headers: { "Content-Type": "application/json" },
+                                          credentials: "include",
                                           body: JSON.stringify({ targetId }),
                                         });
                                         const data = await res.json();
@@ -2766,14 +2768,12 @@ export default function AdminDataManager() {
                                       Re-extract
                                     </Button>
                                   )}
-                                  {canUploadPdf && !canReExtract && (
-                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
-                                      disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
-                                      data-testid={`button-upload-pdf-${doc.id}`}>
-                                      {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
-                                      Upload PDF
-                                    </Button>
-                                  )}
+                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
+                                    disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
+                                    data-testid={`button-upload-pdf-${doc.id}`}>
+                                    {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
+                                    {hasFile ? "Replace PDF" : "Upload PDF"}
+                                  </Button>
                                   {doc.extractionStatus === "ai_ready" && (
                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
                                       onClick={() => {
@@ -2852,7 +2852,7 @@ export default function AdminDataManager() {
                                     ) : (
                                       <span className="text-[11px] text-amber-600">No body text</span>
                                     )}
-                                    {hasAnalysis && r.dmAiIndustry && (
+                                    {r.dmAiIndustry && (
                                       <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
                                     )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
@@ -2921,7 +2921,7 @@ export default function AdminDataManager() {
                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
                                     <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
-                                    {hasAnalysis && s.dmAiIndustry && (
+                                    {s.dmAiIndustry && (
                                       <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
                                     )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${s.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
