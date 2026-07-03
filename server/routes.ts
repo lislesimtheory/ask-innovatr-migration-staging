@@ -9664,6 +9664,18 @@ ${snippet}`;
 
   // ── Document Links (admin) ─────────────────────────────────────────────────
 
+  // Full links map for all docs — used by admin UI to filter inline dropdowns
+  app.get("/api/admin/data-manager/links", requireAdmin, async (req, res) => {
+    try {
+      const allDocs = await storage.listDataManagerDocuments();
+      const allIds = allDocs.map(d => d.id);
+      const linksMap = allIds.length > 0 ? await storage.getDocumentLinksMap(allIds) : {};
+      res.json(linksMap);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Failed" });
+    }
+  });
+
   app.get("/api/admin/data-manager/:id/links", requireAdmin, async (req, res) => {
     try {
       const linked = await storage.getDocumentLinks(req.params.id);

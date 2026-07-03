@@ -1403,6 +1403,10 @@ export default function AdminDataManager() {
     refetchInterval: 5000,
   });
 
+  const { data: adminDocLinksMap = {}, refetch: refetchLinksMap } = useQuery<Record<string, string[]>>({
+    queryKey: ["/api/admin/data-manager/links"],
+  });
+
   const { data: libraryReports = [] } = useQuery<LibraryReport[]>({
     queryKey: ["/api/admin/data-manager/reports"],
   });
@@ -2029,9 +2033,17 @@ export default function AdminDataManager() {
                                       <SelectValue placeholder="Link to related document…" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      {docs.filter(d => d.id !== doc.id && d.docType === doc.docType && d.extractionStatus === "ai_ready").map(d => (
-                                        <SelectItem key={d.id} value={d.id}>{d.friendlyName || d.originalName}</SelectItem>
-                                      ))}
+                                      {(() => {
+                                        const alreadyLinked = new Set(adminDocLinksMap[doc.id] ?? []);
+                                        return docs.filter(d =>
+                                          d.id !== doc.id &&
+                                          d.docType === doc.docType &&
+                                          d.extractionStatus === "ai_ready" &&
+                                          !alreadyLinked.has(d.id)
+                                        ).map(d => (
+                                          <SelectItem key={d.id} value={d.id}>{d.friendlyName || d.originalName}</SelectItem>
+                                        ));
+                                      })()}
                                     </SelectContent>
                                   </Select>
                                   <Button
@@ -2052,6 +2064,7 @@ export default function AdminDataManager() {
                                         const data = await res.json();
                                         if (!res.ok) throw new Error(data.error ?? "Failed to link");
                                         setInlineLinkTargets(prev => { const n = { ...prev }; delete n[doc.id]; return n; });
+                                        refetchLinksMap();
                                         toast({ title: "Documents linked", description: "These documents will now be included together in AI queries." });
                                       } catch (err: any) {
                                         toast({ title: "Link failed", description: err.message, variant: "destructive" });
