@@ -14,6 +14,7 @@ import {
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
   Clock, Plus, History, FlaskConical, Download, Users, Layers, Search,
+  ShieldCheck, AlertTriangle, ListChecks, ChevronDown, Zap,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -1397,6 +1398,10 @@ export default function AdminDataManager() {
   const [pendingTrendUploadId, setPendingTrendUploadId] = useState<string | null>(null);
   const [uploadingTrendPdfId, setUploadingTrendPdfId] = useState<string | null>(null);
   const [backfillingBody, setBackfillingBody] = useState(false);
+  const [trendsCategoryFilter, setTrendsCategoryFilter] = useState<string>("ALL");
+  const [bulkProcessing, setBulkProcessing] = useState<Record<string, boolean>>({});
+  const [showReadiness, setShowReadiness] = useState(false);
+  const [reExtractingRowId, setReExtractingRowId] = useState<string | null>(null);
 
   const { data: docs = [], isLoading, refetch } = useQuery<DataManagerDoc[]>({
     queryKey: ["/api/admin/data-manager"],
@@ -1426,6 +1431,12 @@ export default function AdminDataManager() {
 
   const { data: unifiedDocs = [], isLoading: unifiedLoading } = useQuery<UnifiedDoc[]>({
     queryKey: ["/api/admin/documents/all"],
+  });
+
+  const { data: readiness, refetch: refetchReadiness } = useQuery<any>({
+    queryKey: ["/api/admin/data-manager/readiness"],
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const handleUpload = useCallback(async (file: File) => {
@@ -1620,6 +1631,49 @@ export default function AdminDataManager() {
     }
   };
 
+  const handleInlineReExtract = useCallback(async (docId: string) => {
+    setReExtractingRowId(docId);
+    try {
+      const res = await fetch(`/api/admin/data-manager/${docId}/re-extract`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Re-extraction failed");
+      await refetch();
+      refetchReadiness();
+      if (data.extractionStatus === "extracted") {
+        toast({ title: "Text extracted", description: "Document is now extracted and queued for AI analysis." });
+      } else {
+        toast({ title: "Re-extraction queued", description: "Processing in background." });
+      }
+    } catch (err: any) {
+      toast({ title: "Re-extraction failed", description: err.message, variant: "destructive" });
+    } finally {
+      setReExtractingRowId(null);
+    }
+  }, [refetch, refetchReadiness, toast]);
+
+  const handleBulkProcess = useCallback(async (category: string, action: "extract" | "analyse", docType?: string) => {
+    const key = `${category}:${action}:${docType ?? ""}`;
+    setBulkProcessing(prev => ({ ...prev, [key]: true }));
+    try {
+      const res = await fetch("/api/admin/data-manager/bulk-process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, action, docType }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Bulk process failed");
+      toast({
+        title: `${data.queued} document${data.queued !== 1 ? "s" : ""} queued`,
+        description: "Processing sequentially in the background. Refresh in a moment to see progress.",
+      });
+      setTimeout(() => { refetch(); refetchReadiness(); }, 4000);
+    } catch (err: any) {
+      toast({ title: "Bulk process failed", description: err.message, variant: "destructive" });
+    } finally {
+      setBulkProcessing(prev => ({ ...prev, [key]: false }));
+    }
+  }, [refetch, refetchReadiness, toast]);
+
   const stats = {
     total: docs.length,
     aiReady: docs.filter(d => d.extractionStatus === "ai_ready").length,
@@ -1681,6 +1735,220 @@ export default function AdminDataManager() {
       ) : (
         <div className={`grid gap-4 items-start ${selectedDocId ? "grid-cols-1 lg:grid-cols-[1fr_420px]" : "grid-cols-1"}`}>
           <div className="space-y-4">
+
+            {/* ── Migration Readiness Panel ──────────────────────────────────── */}
+            {(() => {
+              const overall = readiness?.overall ?? { total: 0, aiReady: 0 };
+              const pct = overall.total > 0 ? Math.round((overall.aiReady / overall.total) * 100) : 0;
+              const color = pct >= 80 ? "text-green-700" : pct >= 50 ? "text-amber-700" : "text-red-700";
+              const bgColor = pct >= 80 ? "bg-green-50 border-green-200" : pct >= 50 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200";
+              const checklist = readiness?.checklist;
+              const fractions: Array<{ companyId: string; total: number; aiReady: number; pct: number }> = readiness?.companyFractions ?? [];
+              const warnedFractions = fractions.filter(f => f.pct < 50 && f.total >= 2);
+              const matrix: Record<string, Record<string, number>> = readiness?.matrix ?? {};
+
+              const checkItems = checklist ? [
+                {
+                  key: "noFailed",
+                  ok: checklist.noFailed?.ok,
+                  label: "No documents in failed state",
+                  detail: checklist.noFailed?.ok ? null : `${checklist.noFailed?.count} document${checklist.noFailed?.count !== 1 ? "s" : ""} failed — re-extract or delete them`,
+                },
+                {
+                  key: "noStuck",
+                  ok: checklist.noStuckAnalysing?.ok,
+                  label: "No documents stuck analysing (>10 min)",
+                  detail: checklist.noStuckAnalysing?.ok ? null : `${checklist.noStuckAnalysing?.count} stuck — click Refresh to update`,
+                },
+                {
+                  key: "pushed",
+                  ok: checklist.pushedHaveReportId?.ok,
+                  label: "All pushed documents have a valid report ID",
+                  detail: checklist.pushedHaveReportId?.ok ? null : `${checklist.pushedHaveReportId?.count} pushed doc${checklist.pushedHaveReportId?.count !== 1 ? "s" : ""} missing report ID`,
+                },
+                {
+                  key: "company",
+                  ok: checklist.atLeastOneAiReadyPerCompany?.ok,
+                  label: "At least 1 AI-ready document per active company",
+                  detail: checklist.atLeastOneAiReadyPerCompany?.ok ? null :
+                    `${checklist.atLeastOneAiReadyPerCompany?.companiesWithNoReady?.length} company/companies with no AI-ready docs`,
+                },
+              ] : [];
+              const allGreen = checkItems.length > 0 && checkItems.every(c => c.ok);
+
+              const MATRIX_ROWS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE", "No Category", "Client Reports", "Studies"];
+              const MATRIX_COLS = ["uploaded", "extracted", "analysing", "ai_ready", "failed", "scanned_pdf"] as const;
+
+              return (
+                <Card className={`border ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
+                  <button
+                    type="button"
+                    onClick={() => setShowReadiness(v => !v)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-left hover-elevate rounded-lg"
+                    data-testid="button-toggle-readiness"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className={`w-4 h-4 ${color}`} />
+                      <span className="text-sm font-semibold text-foreground">Migration Readiness</span>
+                      <span className={`text-sm font-bold ml-1 ${color}`}>
+                        {overall.aiReady} / {overall.total} AI-ready
+                      </span>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${pct >= 80 ? "bg-green-100 text-green-700" : pct >= 50 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}>
+                        {pct}%
+                      </span>
+                      {allGreen && <Badge className="bg-green-100 text-green-700 text-[10px] px-1.5 py-0"><Check className="w-2.5 h-2.5 mr-0.5" />Ready</Badge>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={e => { e.stopPropagation(); refetchReadiness(); }} data-testid="button-refresh-readiness">
+                        <RefreshCw className="w-3 h-3" />
+                      </Button>
+                      <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${showReadiness ? "rotate-180" : ""}`} />
+                    </div>
+                  </button>
+
+                  {showReadiness && (
+                    <CardContent className="pt-0 pb-4 space-y-4">
+
+                      {/* Per-company fraction warnings */}
+                      {warnedFractions.length > 0 && (
+                        <div className="space-y-1.5">
+                          {warnedFractions.map(f => {
+                            const company = companies.find(c => c.id === f.companyId);
+                            const name = company?.name ?? f.companyId;
+                            return (
+                              <div key={f.companyId} className="flex items-start gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800" data-testid={`fraction-warning-${f.companyId}`}>
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>
+                                  <strong>{name}:</strong> only {f.aiReady} of {f.total} document{f.total !== 1 ? "s" : ""} are AI-ready ({f.pct}%). The Research Assistant may give incomplete answers for this company.
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Status matrix */}
+                      {Object.keys(matrix).length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">Status Matrix</p>
+                          <div className="overflow-x-auto rounded-md border">
+                            <table className="w-full text-xs border-collapse">
+                              <thead>
+                                <tr className="bg-gray-50 border-b">
+                                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">Category</th>
+                                  {MATRIX_COLS.map(col => (
+                                    <th key={col} className="px-2 py-2 text-center font-medium text-muted-foreground whitespace-nowrap">
+                                      {STATUS_CONFIG[col as keyof typeof STATUS_CONFIG]?.label ?? col}
+                                    </th>
+                                  ))}
+                                  <th className="px-2 py-2 text-center font-medium text-muted-foreground">Total</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y">
+                                {MATRIX_ROWS.filter(row => (matrix[row]?.total ?? 0) > 0).map(row => {
+                                  const rowData = matrix[row] ?? {};
+                                  const rowTotal = rowData.total ?? 0;
+                                  const rowAiReady = rowData.ai_ready ?? 0;
+                                  const rowPct = rowTotal > 0 ? Math.round((rowAiReady / rowTotal) * 100) : 0;
+                                  const rowColor = rowPct >= 80 ? "bg-green-50" : rowPct >= 50 ? "bg-amber-50/30" : rowPct > 0 ? "bg-red-50/20" : "";
+                                  return (
+                                    <tr key={row} className={rowColor}>
+                                      <td className="px-3 py-2 font-medium text-gray-700 whitespace-nowrap">{row}</td>
+                                      {MATRIX_COLS.map(col => {
+                                        const val = rowData[col] ?? 0;
+                                        if (val === 0) return <td key={col} className="px-2 py-2 text-center text-gray-300">—</td>;
+                                        const cellColor = col === "ai_ready" ? "text-green-700 font-semibold" : col === "failed" || col === "scanned_pdf" ? "text-red-600 font-semibold" : col === "uploaded" || col === "extracted" ? "text-blue-600" : "text-amber-600";
+                                        return <td key={col} className={`px-2 py-2 text-center ${cellColor}`}>{val}</td>;
+                                      })}
+                                      <td className="px-2 py-2 text-center font-semibold text-gray-700">{rowTotal}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Pre-migration checklist */}
+                      {checkItems.length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                            <ListChecks className="w-3.5 h-3.5" /> Pre-Migration Checklist
+                          </p>
+                          <div className="space-y-1.5">
+                            {checkItems.map(item => (
+                              <div key={item.key} className={`flex items-start gap-2 px-3 py-2 rounded-md text-xs border ${item.ok ? "bg-green-50 border-green-200 text-green-800" : "bg-red-50 border-red-200 text-red-800"}`} data-testid={`check-${item.key}`}>
+                                {item.ok
+                                  ? <Check className="w-3.5 h-3.5 shrink-0 mt-0.5 text-green-600" />
+                                  : <X className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600" />
+                                }
+                                <div>
+                                  <span className="font-medium">{item.label}</span>
+                                  {item.detail && <p className="opacity-75 mt-0.5">{item.detail}</p>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Quick Fix All actions */}
+                      <div>
+                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                          <Zap className="w-3.5 h-3.5" /> Bulk Actions
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {(["IRL","INSIGHTS","LAUNCH","INSIDE"] as const).map(cat => {
+                            const catData = matrix[cat] ?? {};
+                            const uploadedCount = catData.uploaded ?? 0;
+                            const extractedCount = catData.extracted ?? 0;
+                            if (uploadedCount === 0 && extractedCount === 0) return null;
+                            return (
+                              <div key={cat} className="flex gap-1">
+                                {uploadedCount > 0 && (
+                                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
+                                    disabled={!!bulkProcessing[`${cat}:extract:`]}
+                                    onClick={() => handleBulkProcess(cat, "extract", "trend")}
+                                    data-testid={`button-bulk-extract-${cat}`}>
+                                    {bulkProcessing[`${cat}:extract:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
+                                    Extract {uploadedCount} {cat}
+                                  </Button>
+                                )}
+                                {extractedCount > 0 && (
+                                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
+                                    disabled={!!bulkProcessing[`${cat}:analyse:`]}
+                                    onClick={() => handleBulkProcess(cat, "analyse", "trend")}
+                                    data-testid={`button-bulk-analyse-${cat}`}>
+                                    {bulkProcessing[`${cat}:analyse:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                    Analyse {extractedCount} {cat}
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {(() => {
+                            const allExtracted = docs.filter(d => d.extractionStatus === "extracted").length;
+                            if (allExtracted === 0) return null;
+                            return (
+                              <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-violet-300 text-violet-700"
+                                disabled={!!bulkProcessing[`ALL:analyse:`]}
+                                onClick={() => handleBulkProcess("ALL", "analyse")}
+                                data-testid="button-bulk-analyse-all">
+                                {bulkProcessing["ALL:analyse:"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                Analyse all extracted ({allExtracted})
+                              </Button>
+                            );
+                          })()}
+                        </div>
+                      </div>
+
+                    </CardContent>
+                  )}
+                </Card>
+              );
+            })()}
+
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -1985,6 +2253,9 @@ export default function AdminDataManager() {
                         const canAnalyse = doc.extractionStatus === "extracted" && analysingId !== doc.id;
                         const company = companies.find(c => c.id === doc.companyId);
 
+                        const canReExtract = !!(doc as any).storageKey && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf");
+                        const isReExtracting = reExtractingRowId === doc.id;
+
                         return (
                           <div
                             key={doc.id}
@@ -1996,10 +2267,15 @@ export default function AdminDataManager() {
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
                               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                {doc.extractionStatus === "scanned_pdf" && (
+                                  <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                    <AlertTriangle className="w-2.5 h-2.5" /> Scanned PDF
+                                  </Badge>
+                                )}
                                 {isDocAnalysing ? (
                                   <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
                                     <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                    Analysingu2026
+                                    Analysing…
                                   </Badge>
                                 ) : (
                                   <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
@@ -2014,12 +2290,25 @@ export default function AdminDataManager() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-5 px-2 text-[11px] border-violet-300 text-violet-700 hover:bg-violet-50"
+                                    className="h-5 px-2 text-[11px] border-violet-300 text-violet-700"
                                     onClick={e => { e.stopPropagation(); handleAnalyse(doc.id); }}
                                     data-testid={`button-analyse-${doc.id}`}
                                   >
                                     <Sparkles className="w-3 h-3 mr-1" />
                                     Run with AI
+                                  </Button>
+                                )}
+                                {canReExtract && !isDocAnalysing && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-5 px-2 text-[11px] border-blue-300 text-blue-700"
+                                    disabled={isReExtracting}
+                                    onClick={e => { e.stopPropagation(); handleInlineReExtract(doc.id); }}
+                                    data-testid={`button-re-extract-${doc.id}`}
+                                  >
+                                    {isReExtracting ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RotateCcw className="w-3 h-3 mr-1" />}
+                                    Re-extract
                                   </Button>
                                 )}
                               </div>
@@ -2134,11 +2423,44 @@ export default function AdminDataManager() {
 
                 {/* Trend Library — driven by unified docs (source==="report", non-companyOnly) */}
                 {docTab === "trends" && (() => {
+                  const TREND_CATS = ["ALL", "IRL", "INSIGHTS", "LAUNCH", "INSIDE", "MISSING"] as const;
                   const allTrendDocs = docs.filter(d => d.source === "report" && d.accessLevel !== "companyOnly");
-                  const trendDocs = allTrendDocs.filter(d => !trendsSearch || d.originalName.toLowerCase().includes(trendsSearch.toLowerCase()));
+                  const catFiltered = trendsCategoryFilter === "ALL" ? allTrendDocs
+                    : trendsCategoryFilter === "MISSING" ? allTrendDocs.filter(d => !d.reportCategory)
+                    : allTrendDocs.filter(d => d.reportCategory === trendsCategoryFilter);
+                  const trendDocs = catFiltered.filter(d => !trendsSearch || d.originalName.toLowerCase().includes(trendsSearch.toLowerCase()));
                   const needsAttention = allTrendDocs.filter(d => !d.characterCount).length;
+                  const missingCategoryCount = allTrendDocs.filter(d => !d.reportCategory).length;
                   return (
                     <>
+                      {/* Category pill filters */}
+                      <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b bg-gray-50/40">
+                        {TREND_CATS.map(cat => {
+                          const isActive = trendsCategoryFilter === cat;
+                          const count = cat === "ALL" ? allTrendDocs.length
+                            : cat === "MISSING" ? missingCategoryCount
+                            : allTrendDocs.filter(d => d.reportCategory === cat).length;
+                          if (cat !== "ALL" && count === 0) return null;
+                          return (
+                            <button
+                              key={cat}
+                              onClick={() => setTrendsCategoryFilter(cat)}
+                              data-testid={`pill-cat-${cat.toLowerCase()}`}
+                              className={`text-[11px] font-medium px-2.5 py-1 rounded-full transition-colors border ${
+                                isActive
+                                  ? cat === "MISSING" ? "bg-yellow-100 border-yellow-400 text-yellow-800" : "bg-violet-100 border-violet-400 text-violet-800"
+                                  : "bg-white border-gray-200 text-muted-foreground hover:border-gray-300"
+                              }`}
+                            >
+                              {cat === "MISSING" ? "No Category" : cat}
+                              <span className={`ml-1.5 px-1 rounded text-[10px] ${isActive ? "bg-violet-200 text-violet-700" : "bg-gray-100 text-gray-500"}`}>
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b bg-gray-50/60">
                         <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                         <input
@@ -2154,7 +2476,7 @@ export default function AdminDataManager() {
                           </button>
                         )}
                         <span className="text-xs text-muted-foreground whitespace-nowrap">
-                          {allTrendDocs.length} reports
+                          {trendDocs.length}{trendsCategoryFilter !== "ALL" ? ` of ${allTrendDocs.length}` : ""} reports
                           {needsAttention > 0 && <span className="ml-1 text-amber-600">· {needsAttention} missing text</span>}
                         </span>
                         <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] shrink-0"
@@ -2164,7 +2486,7 @@ export default function AdminDataManager() {
                         </Button>
                       </div>
                       {trendDocs.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-8">{trendsSearch ? "No results found." : "No trend library reports found."}</p>
+                        <p className="text-sm text-muted-foreground text-center py-8">{trendsSearch || trendsCategoryFilter !== "ALL" ? "No results found." : "No trend library reports found."}</p>
                       ) : (
                         <div className="divide-y">
                           {trendDocs.map(doc => {
@@ -2172,8 +2494,10 @@ export default function AdminDataManager() {
                             const isSelected = selectedDocId === doc.id;
                             const isDocAnalysing = doc.extractionStatus === "analysing" || analysingId === doc.id;
                             const isUploading = uploadingTrendPdfId === doc.id;
+                            const isReExtracting = reExtractingRowId === doc.id;
                             const canUploadPdf = !doc.characterCount;
                             const hasFile = !!(doc.fileUrl || doc.storageKey);
+                            const canReExtract = hasFile && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf");
                             const nextStep = doc.extractionStatus !== "ai_ready" ? (
                               doc.extractionStatus === "scanned_pdf" ? "Re-upload as text PDF" :
                               doc.extractionStatus === "failed" ? (hasFile ? "Re-extract text" : "Upload a PDF") :
@@ -2188,6 +2512,11 @@ export default function AdminDataManager() {
                                 <div className="flex-1 min-w-0">
                                   <p className="text-sm font-medium truncate">{doc.originalName}</p>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                    {doc.extractionStatus === "scanned_pdf" && (
+                                      <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                        <AlertTriangle className="w-2.5 h-2.5" /> Scanned PDF
+                                      </Badge>
+                                    )}
                                     {isDocAnalysing ? (
                                       <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
                                         <Loader2 className="w-2.5 h-2.5 animate-spin" /> Analysing…
@@ -2195,8 +2524,10 @@ export default function AdminDataManager() {
                                     ) : (
                                       <Badge className={`${cfg.color} text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
                                     )}
-                                    {doc.reportCategory && (
+                                    {doc.reportCategory ? (
                                       <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 text-violet-700">{doc.reportCategory}</Badge>
+                                    ) : (
+                                      <Badge className="bg-yellow-100 text-yellow-700 text-[10px] px-1.5 py-0 border border-yellow-300">Category missing</Badge>
                                     )}
                                     {doc.detectedIndustry && (
                                       <span className="text-[11px] text-muted-foreground">{doc.detectedIndustry}</span>
@@ -2218,28 +2549,37 @@ export default function AdminDataManager() {
                                     </p>
                                   )}
                                 </div>
-                                {canUploadPdf && (
-                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700 shrink-0"
-                                    disabled={isUploading} onClick={e => { e.stopPropagation(); handleUploadTrendPdf(doc.id); }}
-                                    data-testid={`button-upload-pdf-${doc.id}`}>
-                                    {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
-                                    Upload PDF
-                                  </Button>
-                                )}
-                                {doc.extractionStatus === "ai_ready" && (
-                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700 shrink-0"
-                                    onClick={e => {
-                                      e.stopPropagation();
-                                      setSelectedDocSource("dm");
-                                      setSelectedDocId(doc.id);
-                                      setOpenLinkingDocId(doc.id);
-                                    }}
-                                    data-testid={`button-link-doc-${doc.id}`}
-                                    title="Link to related documents">
-                                    <Layers className="w-3 h-3 mr-1" />
-                                    Link docs
-                                  </Button>
-                                )}
+                                <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+                                  {canReExtract && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-blue-300 text-blue-700"
+                                      disabled={isReExtracting} onClick={() => handleInlineReExtract(doc.id)}
+                                      data-testid={`button-re-extract-${doc.id}`} title="Re-extract text from file">
+                                      {isReExtracting ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RotateCcw className="w-3 h-3 mr-1" />}
+                                      Re-extract
+                                    </Button>
+                                  )}
+                                  {canUploadPdf && !canReExtract && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
+                                      disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
+                                      data-testid={`button-upload-pdf-${doc.id}`}>
+                                      {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
+                                      Upload PDF
+                                    </Button>
+                                  )}
+                                  {doc.extractionStatus === "ai_ready" && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
+                                      onClick={() => {
+                                        setSelectedDocSource("dm");
+                                        setSelectedDocId(doc.id);
+                                        setOpenLinkingDocId(doc.id);
+                                      }}
+                                      data-testid={`button-link-doc-${doc.id}`}
+                                      title="Link to related documents">
+                                      <Layers className="w-3 h-3 mr-1" />
+                                      Link docs
+                                    </Button>
+                                  )}
+                                </div>
                                 <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isSelected ? "rotate-90" : ""}`} />
                               </div>
                             );

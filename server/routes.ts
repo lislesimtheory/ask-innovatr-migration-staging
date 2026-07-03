@@ -9357,6 +9357,181 @@ ${snippet}`;
     }
   });
 
+  // Migration Readiness — status matrix, checklist, company fractions
+  app.get("/api/admin/data-manager/readiness", requireAdmin, async (_req, res) => {
+    try {
+      const [dmDocs, allReports, allClientReports, allStudies] = await Promise.all([
+        storage.listDataManagerDocuments(),
+        storage.getAllReports(),
+        storage.getAllClientReports(),
+        storage.getAllStudies(),
+      ]);
+
+      const now = Date.now();
+      const TEN_MIN_MS = 10 * 60 * 1000;
+      const VALID_CATS = new Set(["IRL", "INSIGHTS", "LAUNCH", "INSIDE"]);
+      const STATUSES = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
+      type StatusKey = typeof STATUSES[number];
+      const emptyRow = (): Record<StatusKey, number> & { total: number } =>
+        Object.assign(Object.fromEntries(STATUSES.map(s => [s, 0])) as Record<StatusKey, number>, { total: 0 });
+
+      const matrix: Record<string, ReturnType<typeof emptyRow>> = {
+        IRL: emptyRow(), INSIGHTS: emptyRow(), LAUNCH: emptyRow(), INSIDE: emptyRow(),
+        "No Category": emptyRow(), "Client Reports": emptyRow(), "Studies": emptyRow(),
+      };
+
+      let totalDocs = 0;
+      let totalAiReady = 0;
+
+      for (const doc of dmDocs) {
+        const st = (doc.extractionStatus ?? "uploaded") as StatusKey;
+        if (doc.docType === "trend") {
+          const cat = (doc.reportCategory && VALID_CATS.has(doc.reportCategory)) ? doc.reportCategory : "No Category";
+          matrix[cat][st]++;
+          matrix[cat].total++;
+        } else if (doc.docType === "client") {
+          matrix["Client Reports"][st]++;
+          matrix["Client Reports"].total++;
+        } else {
+          matrix["Studies"][st]++;
+          matrix["Studies"].total++;
+        }
+        totalDocs++;
+        if (st === "ai_ready") totalAiReady++;
+      }
+
+      for (const r of allReports.filter(r => !(r as any).isArchived)) {
+        const dmAnalysedAt = (r as any).dmAnalysedAt;
+        const hasPdf = !!r.pdfUrl;
+        const hasBody = !!(r.body && r.body.length > 0);
+        const st: StatusKey = dmAnalysedAt ? "ai_ready" : (hasBody || hasPdf) ? "extracted" : "uploaded";
+        const cat = (r.category && VALID_CATS.has(r.category)) ? r.category : "No Category";
+        matrix[cat][st]++;
+        matrix[cat].total++;
+        totalDocs++;
+        if (st === "ai_ready") totalAiReady++;
+      }
+
+      for (const cr of allClientReports.filter((cr: any) => !cr.isArchived)) {
+        const hasPdf = !!(cr as any).pdfUrl;
+        const st: StatusKey = hasPdf ? "extracted" : "uploaded";
+        matrix["Client Reports"][st]++;
+        matrix["Client Reports"].total++;
+        totalDocs++;
+      }
+
+      for (const s of allStudies) {
+        const hasText = !!(s.description && s.description.length > 10);
+        const dmAnalysedAt = (s as any).dmAnalysedAt;
+        const st: StatusKey = dmAnalysedAt ? "ai_ready" : hasText ? "extracted" : "uploaded";
+        matrix["Studies"][st]++;
+        matrix["Studies"].total++;
+        totalDocs++;
+        if (st === "ai_ready") totalAiReady++;
+      }
+
+      const failedDocs = dmDocs.filter(d => d.extractionStatus === "failed");
+      const stuckAnalysing = dmDocs.filter(d =>
+        d.extractionStatus === "analysing" &&
+        (d as any).updatedAt && (now - new Date((d as any).updatedAt).getTime()) > TEN_MIN_MS
+      );
+      const pushedWithoutReportId = dmDocs.filter(d => d.pushedToLibrary && !d.pushedReportId);
+
+      const companyMap = new Map<string, { total: number; aiReady: number }>();
+      for (const doc of dmDocs.filter(d => d.docType === "client" || d.docType === "study")) {
+        const cid = doc.companyId ?? "__none__";
+        if (!companyMap.has(cid)) companyMap.set(cid, { total: 0, aiReady: 0 });
+        const entry = companyMap.get(cid)!;
+        entry.total++;
+        if (doc.extractionStatus === "ai_ready") entry.aiReady++;
+      }
+
+      const companyFractions = [...companyMap.entries()]
+        .filter(([, v]) => v.total > 0)
+        .map(([companyId, v]) => ({
+          companyId,
+          total: v.total,
+          aiReady: v.aiReady,
+          pct: Math.round((v.aiReady / v.total) * 100),
+        }))
+        .sort((a, b) => a.pct - b.pct);
+
+      const companiesWithNoReady = companyFractions.filter(c => c.pct === 0 && c.total > 0);
+
+      res.json({
+        matrix,
+        overall: { total: totalDocs, aiReady: totalAiReady },
+        checklist: {
+          noFailed: { ok: failedDocs.length === 0, count: failedDocs.length, ids: failedDocs.map(d => d.id).slice(0, 10) },
+          noStuckAnalysing: { ok: stuckAnalysing.length === 0, count: stuckAnalysing.length, ids: stuckAnalysing.map(d => d.id).slice(0, 10) },
+          pushedHaveReportId: { ok: pushedWithoutReportId.length === 0, count: pushedWithoutReportId.length, ids: pushedWithoutReportId.map(d => d.id).slice(0, 10) },
+          atLeastOneAiReadyPerCompany: { ok: companiesWithNoReady.length === 0, companiesWithNoReady },
+        },
+        companyFractions,
+      });
+    } catch (err: any) {
+      console.error("[data-manager] Readiness error:", err);
+      res.status(500).json({ error: err?.message ?? "Failed to compute readiness" });
+    }
+  });
+
+  // Bulk process — sequential extraction/analysis for a category
+  app.post("/api/admin/data-manager/bulk-process", requireAdmin, async (req, res) => {
+    try {
+      const { category, action, docType } = req.body as { category?: string; action: "extract" | "analyse"; docType?: string };
+      if (!action) return res.status(400).json({ error: "action is required" });
+
+      const docs = await storage.listDataManagerDocuments();
+      const targets = docs.filter(d => {
+        if (docType && d.docType !== docType) return false;
+        if (category && category !== "ALL") {
+          if (d.docType === "trend" && d.reportCategory !== category) return false;
+          if (d.docType !== "trend") return false;
+        }
+        if (action === "extract") return d.extractionStatus === "uploaded" && !!(d as any).storageKey;
+        if (action === "analyse") return (d.extractionStatus === "extracted" || d.extractionStatus === "analysed");
+        return false;
+      });
+
+      res.json({ queued: targets.length, ids: targets.map(d => d.id) });
+
+      (async () => {
+        const { extractDocumentText } = await import("./data-manager-extractor");
+        const { downloadFile: dlFile } = await import("./app-storage");
+        for (const doc of targets) {
+          try {
+            if (action === "extract") {
+              const buf = await dlFile((doc as any).storageKey);
+              if (!buf) continue;
+              const result = await extractDocumentText(buf, (doc as any).fileType, doc.originalName, doc.id);
+              if (result.text && result.characterCount > 0) {
+                await storage.updateDataManagerDocument(doc.id, {
+                  extractedText: result.text, pageCount: result.pageCount,
+                  characterCount: result.characterCount, extractionStatus: "extracted",
+                  extractionMethod: result.extractionMethod, extractedAt: new Date(), errorMessage: null,
+                } as any);
+                runDataManagerAnalysis(doc.id).catch(console.error);
+              } else {
+                const isVis = ["pdf","pptx","ppt"].includes((doc as any).fileType ?? "");
+                await storage.updateDataManagerDocument(doc.id, {
+                  extractionStatus: isVis ? "scanned_pdf" : "failed",
+                  errorMessage: result.error ?? "No text extracted",
+                } as any);
+              }
+            } else {
+              await runDataManagerAnalysis(doc.id);
+            }
+          } catch (e: any) {
+            console.error(`[bulk-process] doc ${doc.id}:`, e?.message);
+          }
+        }
+      })().catch(console.error);
+    } catch (err: any) {
+      console.error("[data-manager] Bulk process error:", err);
+      res.status(500).json({ error: err?.message ?? "Bulk process failed" });
+    }
+  });
+
   // Get single document (with full extracted text)
   app.get("/api/admin/data-manager/:id", requireAdmin, async (req, res) => {
     try {
