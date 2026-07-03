@@ -9043,7 +9043,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           const extract = crExtractMap.get(cr.id);
           const charCount = extract?.extractedText?.length ?? 0;
           const extractionStatus =
-            extract?.status === "extracted" ? "extracted"
+            (cr as any).dmAnalysedAt ? "ai_ready"
+            : extract?.status === "extracted" ? "extracted"
             : extract?.status === "failed" ? "failed"
             : extract?.status === "pending" ? "uploaded"
             : cr.pdfUrl ? "uploaded"
@@ -9505,8 +9506,9 @@ ${snippet}`;
           else if (exSt === "extracted") st = "extracted";
           else st = "uploaded";
         } else {
-          // No extract record — use pdfUrl as uploaded indicator
-          st = hasPdf ? "uploaded" : "uploaded";
+          // No extract record: same rule as the main list endpoint —
+          // PDF present → uploaded (needs extraction); no PDF → metadata-only → extracted
+          st = hasPdf ? "uploaded" : "extracted";
         }
         matrix["Client Reports"][st]++;
         matrix["Client Reports"].total++;
