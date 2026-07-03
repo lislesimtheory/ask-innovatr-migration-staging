@@ -12,38 +12,82 @@ done-state you can verify before moving on.
 |---|---|
 | Node.js ≥ 20 | Required for ESM and modern crypto APIs |
 | PostgreSQL | Via Neon Serverless or standard pg driver |
-| Drizzle ORM | Already configured in the target project |
-| `OPENAI_API_KEY` env secret | For Ask Innovatr bar + Data Manager AI analysis |
-| `ANTHROPIC_API_KEY` env secret | For Claude-based Research Assistant (optional if OpenAI only) |
-| `DIG_ETL_SERVICE_TOKEN` env secret | Only needed if using the Dig ETL proxy routes |
-| `pdftoppm` system binary | Only needed for vision-fallback PDF extraction (poppler-utils) |
+| Drizzle ORM + Drizzle Kit | Already configured in the target project |
+| React 18 + Wouter + TanStack Query v5 | Already configured in the target project |
 
 ---
 
-## Step 1 — Install npm packages
+## Step 0 — Back up your project (DO THIS FIRST)
+
+Before making any changes, create a safe restore point.
+
+```bash
+# Git checkpoint
+git add -A && git commit -m "checkpoint: before ask-innovatr migration"
+
+# Or on Replit: use Checkpoints in the left sidebar to create a named restore point
+```
+
+**If you need to roll back at any point**, run:
+```bash
+git reset --hard <checkpoint-sha>
+npm run db:push   # re-apply original schema if you ran db:push after schema changes
+```
+
+For Replit: select the checkpoint and click "Restore".
+
+---
+
+## Step 1 — Set required environment secrets
+
+All six secrets below must be present before starting the server.
+On Replit, add them via **Tools → Secrets**. On other platforms use your `.env` file or hosting dashboard.
+
+| Secret | Required | Purpose |
+|---|---|---|
+| `OPENAI_API_KEY` | **Yes** | Ask Innovatr bar SSE queries + Data Manager AI analysis (GPT-4o-mini) |
+| `ANTHROPIC_API_KEY` | Yes if using Claude | Research Assistant when `aiProvider = "anthropic"` in `ra_settings` |
+| `DIG_ETL_SERVICE_TOKEN` | Yes if using Dig | Auth header for all `/api/member/dig/*` proxy routes |
+| `INTERNAL_FILE_SECRET` | Yes | Used by `pdf-extractor.ts` for internal HTTP file fallback. Set to any long random string. |
+| `SESSION_SECRET` | Yes | HTTP-only cookie session signing. Set to any long random string. |
+| `DATABASE_URL` | Yes | PostgreSQL connection string (Neon Serverless or standard pg). |
+
+```bash
+# Generate secure random strings for INTERNAL_FILE_SECRET and SESSION_SECRET:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+---
+
+## Step 2 — Install npm packages
 
 ```bash
 npm install openai @anthropic-ai/sdk jszip pdf-parse multer
 npm install -D @types/multer
 ```
 
-If you intend to use the PDF vision fallback (image-heavy decks):
+If you intend to use the PDF vision fallback (image-heavy / scanned decks):
 ```bash
-# On Replit/Linux
-nix-env -iA nixpkgs.poppler_utils
-# Or in replit.nix add: pkgs.poppler_utils
+# On Replit — add to replit.nix deps section:
+#   pkgs.poppler_utils
+# On Ubuntu/Debian:
+apt-get install -y poppler-utils
+# Verify:
+which pdftoppm && pdftoppm -v
 ```
+
+If `pdftoppm` is unavailable, vision extraction will fail silently and the
+document will be marked `scanned_pdf`. Non-vision extraction still works.
 
 ---
 
-## Step 2 — Add schema tables
+## Step 3 — Add schema tables
 
 Open `shared/schema.ts` and append the full contents of
 `migration-export/schema-additions.ts` at the **end** of the file,
 after your last existing table definition.
 
-You also need to add five new columns to your existing **`reports`** table
-(and optionally `clientReports` / `studies` if you use DM analysis on them):
+You also need to add five new columns to your existing **`reports`** pgTable:
 
 ```ts
 // Inside your existing reports pgTable definition, add:
@@ -60,17 +104,30 @@ After saving, apply the schema:
 npm run db:push
 ```
 
-**Verify**: Open your database client and confirm these tables exist:
-`ra_threads`, `ra_messages`, `ra_settings`, `ra_prompt_templates`,
-`ra_notification_log`, `report_extracts`, `data_manager_documents`,
-`member_documents`, `document_links`.
+**Verify**: Run the following SQL — it should return exactly 9 rows:
+```sql
+SELECT table_name FROM information_schema.tables
+WHERE table_name IN (
+  'ra_threads','ra_messages','ra_settings','ra_prompt_templates',
+  'ra_notification_log','report_extracts','data_manager_documents',
+  'member_documents','document_links'
+);
+```
+
+**Rollback**: If `db:push` fails or breaks something:
+```bash
+# Drop added tables (order matters due to FK constraints)
+psql $DATABASE_URL -c "DROP TABLE IF EXISTS document_links, member_documents, data_manager_documents, report_extracts, ra_notification_log, ra_prompt_templates, ra_settings, ra_messages, ra_threads CASCADE;"
+# Then restore from your Step 0 git checkpoint
+git checkout shared/schema.ts
+```
 
 ---
 
-## Step 3 — Add server files
+## Step 4 — Add server files
 
 Copy every file from `migration-export/server/` into your project's
-`server/` directory (create sub-directories as needed):
+`server/` directory:
 
 ```
 migration-export/server/ra-llm.ts               → server/ra-llm.ts
@@ -78,28 +135,30 @@ migration-export/server/ai-query-handler.ts      → server/ai-query-handler.ts
 migration-export/server/pdf-extractor.ts         → server/pdf-extractor.ts
 migration-export/server/pdf-vision-extractor.ts  → server/pdf-vision-extractor.ts
 migration-export/server/pdf-library.ts           → server/pdf-library.ts
+migration-export/server/pdf-generator.ts         → server/pdf-generator.ts
 migration-export/server/data-manager-analysis.ts → server/data-manager-analysis.ts
 migration-export/server/integrations/dig-etl.ts  → server/integrations/dig-etl.ts
 ```
 
-### Internal dependencies these files expect
+### Internal dependencies each file expects from your project
 
-| File | Expects from your project |
+| File | Requires from your project |
 |---|---|
 | `ra-llm.ts` | `./ai-query-handler`, `./pdf-library` |
-| `pdf-extractor.ts` | `./app-storage` (uploadFile/downloadFile), `./storage` (upsertReportExtract), `./internal-auth` (INTERNAL_FILE_SECRET), `./pdf-vision-extractor` |
+| `pdf-extractor.ts` | `./app-storage` (downloadFile), `./storage` (upsertReportExtract), `./internal-auth` (INTERNAL_FILE_SECRET), `./pdf-vision-extractor` |
 | `data-manager-analysis.ts` | `./storage` (getDataManagerDocument, updateDataManagerDocument), `./app-storage`, `./data-manager-extractor` |
 | `pdf-vision-extractor.ts` | `./ra-llm` (getOpenAICompatClient) |
+| `pdf-generator.ts` | `./app-storage` (uploadFile) |
 
-If your project uses different import paths for `app-storage` or `storage`,
-update the imports at the top of each file accordingly.
+If your project uses different module paths for `app-storage` or `storage`,
+update the import paths at the top of each copied file.
 
 ---
 
-## Step 4 — Add storage interface methods
+## Step 5 — Add storage interface methods
 
-Open `server/storage.ts` (or wherever your `IStorage` interface lives) and
-add these method signatures, then implement them in `DatabaseStorage`:
+Open `server/storage.ts` and add the following method signatures to
+`IStorage`, then implement them in `DatabaseStorage` using Drizzle:
 
 ```ts
 // RA Threads & Messages
@@ -109,17 +168,19 @@ createRaThread(data: InsertRaThread): Promise<RaThread>;
 updateRaThread(threadId: string, data: Partial<RaThread>): Promise<void>;
 getRaMessagesByThread(threadId: string): Promise<RaMessage[]>;
 createRaMessage(data: InsertRaMessage): Promise<RaMessage>;
-// Admin-level thread access
 getAdminRaThreadsByCompany(companyId: string, archived?: boolean): Promise<RaThread[]>;
 archiveRaThread(threadId: string, archived: boolean): Promise<void>;
 archiveAllRaThreadsByCompany(companyId: string): Promise<void>;
+getRaDeclinedThreadsByCompany(companyId: string): Promise<RaThread[]>;
+getRaThreadStats(companyId: string): Promise<{ threadCount: number; messageCount: number }>;
+getRaAnalytics(companyId: string): Promise<Array<{ date: string; count: number }>>;
 
 // RA Settings
 getRaSettings(companyId: string | null): Promise<RaSettings | null>;
 getExactRaSettings(companyId: string | null): Promise<RaSettings | null>;
 upsertRaSettings(companyId: string | null, data: Partial<InsertRaSettings>): Promise<RaSettings>;
 incrementRaTokens(companyId: string | null, tokens: number): Promise<void>;
-incrementRaQueries(trackingId: string): Promise<void>; // trackingId = companyId or userId
+incrementRaQueries(trackingId: string): Promise<void>;
 resetRaTokens(companyId: string | null): Promise<void>;
 
 // RA Prompt Templates
@@ -147,6 +208,7 @@ deleteDataManagerDocument(id: string): Promise<void>;
 createDocumentLink(sourceDocId: string, targetDocId: string): Promise<void>;
 deleteDocumentLink(sourceDocId: string, targetDocId: string): Promise<void>;
 getDocumentLinks(docId: string): Promise<DocumentLink[]>;
+getAllDocumentLinks(): Promise<DocumentLink[]>;
 
 // Member Documents
 createMemberDocument(data: InsertMemberDocument): Promise<MemberDocument>;
@@ -158,41 +220,49 @@ deleteMemberDocument(id: string): Promise<void>;
 
 ---
 
-## Step 5 — Register API routes
+## Step 6 — Register API routes
 
-Open `server/routes.ts` (or wherever your Express routes are registered)
-and add all route handlers documented in `migration-export/routes-patch.ts`.
+Open `server/routes.ts` and paste all route handler blocks from
+`migration-export/routes-patch.ts` inside your `registerRoutes(app)` function.
 
-The route groups to add, in registration order:
+The file contains 5 sections, each marked with a `═══` header:
 
-1. **`POST /api/ai/query`** — Ask Innovatr bar (SSE stream)
-2. **`GET|POST|DELETE /api/ai/ra/threads*`** — RA thread management
-3. **`POST /api/ai/ra/threads/:threadId/chat`** — RA chat SSE stream
-4. **`GET|PUT|PATCH|POST /api/admin/ra/*`** — Admin RA settings + analytics
-5. **`/api/admin/data-manager/*`** — Data Manager pipeline (static paths BEFORE `:id` routes)
-6. **`/api/member/dig/*`** — Dig ETL proxy
+| Section | Routes |
+|---|---|
+| Section 1 | `POST /api/ai/query` |
+| Section 2 | `GET\|POST\|DELETE /api/ai/ra/threads*` |
+| Section 3 | `GET\|PUT\|PATCH /api/admin/ra/*` + `POST /api/ai/ra/threads/:threadId/chat` |
+| Section 4 | All `/api/member/dig/*` (Dig ETL proxy) |
+| Section 5 | All `/api/admin/data-manager/*` |
 
-> **Important**: Register static `/api/admin/data-manager/reports`,
-> `/api/admin/data-manager/studies`, `/api/admin/data-manager/readiness`,
-> and `/api/admin/data-manager/links` routes **before** the parameterised
-> `/api/admin/data-manager/:id` route to avoid Express matching the static
-> segment names as an `:id` parameter.
+> **Critical**: Within Section 5, static paths (`/reports`, `/studies`,
+> `/readiness`, `/links`, `/bulk-process`, `/files/:id`) are already ordered
+> before the parameterised `/:id` routes. Do not reorder them.
+
+Add the required imports listed at the top of `routes-patch.ts` to your
+`server/routes.ts` import block.
 
 ---
 
-## Step 6 — Add client files
+## Step 7 — Add client files
 
-Copy every file from `migration-export/client/` into your project's
-`client/src/` directory:
+Copy every file from `migration-export/client/` into your `client/src/` directory:
 
+**Pages** (register in router — see below):
 ```
 client/pages/portal/AskPage.tsx              → client/src/pages/portal/AskPage.tsx
 client/pages/portal/AdminRA.tsx              → client/src/pages/portal/AdminRA.tsx
 client/pages/portal/AdminDataManager.tsx     → client/src/pages/portal/AdminDataManager.tsx
 client/pages/portal/AdminKnowledge.tsx       → client/src/pages/portal/AdminKnowledge.tsx
+client/pages/portal/ConversationsPage.tsx    → client/src/pages/portal/ConversationsPage.tsx
+client/pages/portal/MemberDocuments.tsx      → client/src/pages/portal/MemberDocuments.tsx
+```
+
+**Components** (imported by pages — no router registration needed):
+```
 client/components/portal/AIQueryPanel.tsx    → client/src/components/portal/AIQueryPanel.tsx
-client/components/portal/ResearchAssistant.tsx → client/src/components/portal/ResearchAssistant.tsx
 client/components/portal/AskInnovatrBar.tsx  → client/src/components/portal/AskInnovatrBar.tsx
+client/components/portal/ResearchAssistant.tsx → client/src/components/portal/ResearchAssistant.tsx
 client/lib/dig-api.ts                        → client/src/lib/dig-api.ts
 client/lib/dig-api.types.ts                  → client/src/lib/dig-api.types.ts
 client/lib/dig-study-selection.ts            → client/src/lib/dig-study-selection.ts
@@ -204,89 +274,122 @@ client/components/dig/ThemeSummary.tsx       → client/src/components/dig/Theme
 client/components/dig/VerbatimSearchBox.tsx  → client/src/components/dig/VerbatimSearchBox.tsx
 ```
 
-### Register the new pages in your router
+### Register pages in your Wouter router
 
-In `client/src/App.tsx` (or wherever your Wouter `<Switch>` lives), add:
+In `client/src/App.tsx` (or wherever your `<Switch>` lives), add:
 
 ```tsx
-// Admin pages
+import AskPage from "@/pages/portal/AskPage";
+import AdminRA from "@/pages/portal/AdminRA";
+import AdminDataManager from "@/pages/portal/AdminDataManager";
+import AdminKnowledge from "@/pages/portal/AdminKnowledge";
+import ConversationsPage from "@/pages/portal/ConversationsPage";
+import MemberDocuments from "@/pages/portal/MemberDocuments";
+
+// Inside <Switch>:
+<Route path="/portal/ask" component={AskPage} />
+<Route path="/portal/conversations" component={ConversationsPage} />
+<Route path="/portal/my-documents" component={MemberDocuments} />
 <Route path="/portal/admin/ra" component={AdminRA} />
 <Route path="/portal/admin/data-manager" component={AdminDataManager} />
 <Route path="/portal/admin/knowledge" component={AdminKnowledge} />
-
-// Member pages
-<Route path="/portal/ask" component={AskPage} />
 ```
 
-### Add the AskInnovatrBar to the portal layout
+### Add AskInnovatrBar to the portal layout
 
-In `client/src/pages/portal/PortalLayout.tsx` (or your portal shell component),
-import and render `<AskInnovatrBar />`. The bar is a fixed-bottom floating
-element; it manages its own positioning.
+In your portal shell component (e.g. `PortalLayout.tsx`), import and render
+the floating bar after your main content:
 
 ```tsx
 import { AskInnovatrBar } from "@/components/portal/AskInnovatrBar";
 
-// Inside your portal layout JSX (after main content):
+// At the bottom of your portal layout JSX:
 <AskInnovatrBar />
 ```
 
-### Add Research Assistant to phase pages
+The bar handles its own fixed-bottom positioning and `Ctrl+K` / `⌘K` shortcut.
 
-`<ResearchAssistant />` is a self-contained panel that can be dropped into
-any portal phase page (ExplorePage, TestPage, ActPage):
+### Add ResearchAssistant to phase pages (optional)
 
 ```tsx
 import { ResearchAssistant } from "@/components/portal/ResearchAssistant";
 
-// Inside the phase page:
-<ResearchAssistant phase="explore" />
+// Inside any portal phase page:
+<ResearchAssistant phase="explore" />   // or "test" | "act"
 ```
 
 ---
 
-## Step 7 — Seed initial RA settings
+## Step 8 — Seed initial RA settings
 
-The `ra_settings` table must have a global default row (companyId = null)
-for the budget and model configuration to work. Add this to your seeding script
-or run it once manually:
+The `ra_settings` table needs a global default row (companyId = NULL) before
+any queries can be served. Run once against your database:
 
 ```sql
 INSERT INTO ra_settings (
   company_id, is_enabled, monthly_token_budget, tokens_used,
   ai_provider, ai_model, max_tokens, credit_mode,
-  monthly_query_budget, queries_used, non_member_query_limit, member_query_limit
+  monthly_query_budget, queries_used, non_member_query_limit, member_query_limit,
+  query_budget_overridden
 ) VALUES (
   NULL, true, 500000, 0,
   'anthropic', 'claude-sonnet-4-5', 7500, 'queries',
-  100, 0, 25, 25
+  100, 0, 25, 25, false
 )
 ON CONFLICT DO NOTHING;
 ```
 
+To use OpenAI instead:
+```sql
+UPDATE ra_settings SET ai_provider = 'openai', ai_model = 'gpt-4o'
+WHERE company_id IS NULL;
+```
+
 ---
 
-## Step 8 — Place PDF report files
+## Step 9 — Place PDF report files
 
-The `pdf-library.ts` file contains a `PDF_CATALOG` array that maps report IDs
-to local PDF files. Ensure the following directories exist and contain the
-referenced PDFs:
+`server/pdf-library.ts` expects these directories to contain the referenced PDFs:
 
 ```
 client/public/assets/reports/   ← IRL, Insights, Launch series
 client/public/reports/          ← Public series
 ```
 
-If you are deploying without local PDFs, set each entry's `dir` to `"extra"`
-and update `url` to point to an external HTTPS URL — `pdf-extractor.ts`
-supports external URL fetching natively.
+If you are deploying without local PDFs, update each entry's `url` field in
+`PDF_CATALOG` to an external HTTPS URL — `pdf-extractor.ts` supports external
+URL fetching natively and requires no local files.
 
 ---
 
-## Step 9 — Verify the installation
+## Step 10 — Start the server and run smoke tests
 
-Run through the test scenarios in `TEST_PLAN.md` to confirm end-to-end
-functionality before deploying.
+```bash
+npm run dev
+```
+
+Watch for these log lines on startup:
+
+- No TypeScript errors (check terminal for red `TS` errors)
+- `[storage] ra_settings global row found` (or create it if missing — Step 8)
+- Server listens on the expected port
+
+Then run through the smoke tests in `TEST_PLAN.md` (TC-001 through TC-028).
+
+---
+
+## Rollback Guide
+
+| Scenario | Action |
+|---|---|
+| TypeScript errors in server files | Check import paths in copied server files match your project's `./app-storage`, `./storage` exports |
+| `db:push` breaks existing tables | Drop the 9 new tables (SQL in Step 3), restore `shared/schema.ts` from git |
+| LLM calls fail with 401 | Verify `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` are set correctly |
+| "Budget exhausted" on first query | Re-run Step 8 seed SQL to create global `ra_settings` row |
+| Dig routes return 500 | Verify `DIG_ETL_SERVICE_TOKEN` is set and the Dig ETL API is reachable |
+| Vision extraction crashes | Install `poppler-utils` / `pdftoppm` or disable vision by setting `isVisualPDF` to always return `false` |
+| Data Manager `:id` routes match static paths | Verify static routes are registered before `/:id` — see Section 5 header in `routes-patch.ts` |
+| Full rollback needed | `git reset --hard <checkpoint-sha>` from Step 0, then `npm run db:push` |
 
 ---
 
@@ -294,9 +397,10 @@ functionality before deploying.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| 429 "Budget exhausted" on first query | `ra_settings` row missing | Re-run Step 7 seed |
-| LLM calls fail silently | Missing env secret | Check `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` in Replit Secrets |
-| PDF extraction returns empty text | Vision fallback needed | Install `poppler-utils`, `pdftoppm` must be in PATH |
-| Dig routes return 401 | Missing service token | Set `DIG_ETL_SERVICE_TOKEN` in Replit Secrets |
-| "ra_threads does not exist" | Migration not applied | Run `npm run db:push` |
-| `/api/admin/data-manager/readiness` matched by `:id` | Route registration order wrong | Register static paths before `:id` routes (Step 5 note) |
+| Ask bar shows "Something went wrong" | LLM API error | Check server logs; verify API key in Secrets |
+| No SSE chunks received | Missing `res.flushHeaders()` | Ensure route sends headers before any await |
+| PDF extraction stuck at "pending" | File not found in storage | Check `storageKey` in DB; re-upload if missing |
+| Vision extraction: "pdftoppm not found" | poppler-utils not installed | Install binary (see Step 2) or skip vision extraction |
+| `ra_threads does not exist` error | Schema not applied | Run `npm run db:push` |
+| Company queries see another company's data | companyId sourced from request body | Verify routes use `req.user.companyId` not `req.body.companyId` |
+| Admin RA page blank | AdminRA route not registered | Add `/portal/admin/ra` to Wouter `<Switch>` |
