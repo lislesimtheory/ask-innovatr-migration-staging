@@ -9541,8 +9541,9 @@ ${snippet}`;
         }))
         .sort((a, b) => a.pct - b.pct);
 
-      // Check ALL registered companies (including those with zero DM docs)
-      const companiesWithNoReady = allCompanies.map(c => {
+      // Check active registered companies only (exclude soft-deleted / inactive tenants)
+      const activeCompanies = allCompanies.filter(c => (c as any).isActive !== false);
+      const companiesWithNoReady = activeCompanies.map(c => {
         const entry = companyMap.get(c.id) ?? { total: 0, aiReady: 0 };
         return { companyId: c.id, total: entry.total, aiReady: entry.aiReady, pct: entry.total > 0 ? Math.round(entry.aiReady / entry.total * 100) : 0 };
       }).filter(c => c.aiReady === 0);
@@ -9588,8 +9589,9 @@ ${snippet}`;
       });
 
       // Also include library reports (reports table) for the "analyse" action
+      // Only when not scoped to client/study docTypes (those are DM-only doc types)
       const libraryReportTargets: Array<{ id: string; title: string; body: string | null }> = [];
-      if (action === "analyse") {
+      if (action === "analyse" && (!docType || docType === "trend")) {
         const allReports = await storage.getAllReports();
         for (const r of allReports) {
           if ((r as any).isArchived) continue;

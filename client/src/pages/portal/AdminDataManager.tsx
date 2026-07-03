@@ -2208,7 +2208,7 @@ export default function AdminDataManager() {
                     if (allDocsCompanyFilter !== "__all__" && (d.companyId ?? "__null__") !== allDocsCompanyFilter) return false;
                     if (allDocsAiFilter === "ready" && !d.isAiReady) return false;
                     if (allDocsAiFilter === "not_ready" && d.isAiReady) return false;
-                    if (allDocsStatusFilter !== "__all__" && (d as any).status !== allDocsStatusFilter && (d as any).extractionStatus !== allDocsStatusFilter) return false;
+                    if (allDocsStatusFilter !== "__all__" && (d as any).aiStatus !== allDocsStatusFilter) return false;
                     if (allDocsSearch && !d.name.toLowerCase().includes(allDocsSearch.toLowerCase())) return false;
                     return true;
                   });
