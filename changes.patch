@@ -1,0 +1,2347 @@
+From 6412d0cf6224d4fb825fc6ec0a4f1a9f79314f45 Mon Sep 17 00:00:00 2001
+From: Replit Agent <agent@replit.com>
+Date: Fri, 3 Jul 2026 09:31:35 +0000
+Subject: [PATCH 1/4] Create a comprehensive test suite for recent admin portal
+ updates
+
+Generate a detailed test suite document outlining test cases for navigation, data management, and conversation view enhancements.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: 3548be53-8208-4bea-bb82-3f3a2980538b
+Replit-Commit-Checkpoint-Type: full_checkpoint
+Replit-Commit-Event-Id: 64416761-fe48-441c-8989-cd0bf96cd9dd
+Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/d3c6804e-bd4d-4dbd-8972-f77501a91dc8/3548be53-8208-4bea-bb82-3f3a2980538b/GD6ATZ1
+Replit-Helium-Checkpoint-Created: true
+---
+ migration-export/TEST_SUITE.md | 494 +++++++++++++++++++++++++++++++++
+ 1 file changed, 494 insertions(+)
+ create mode 100644 migration-export/TEST_SUITE.md
+
+diff --git a/migration-export/TEST_SUITE.md b/migration-export/TEST_SUITE.md
+new file mode 100644
+index 0000000..41f7880
+--- /dev/null
++++ b/migration-export/TEST_SUITE.md
+@@ -0,0 +1,494 @@
++# Test Suite — Innovatr Admin Portal v1.1
++## Post-Migration Polish Changes
++
++**Companion to**: `RELEASE_NOTES.md`  
++**Prerequisites**: The full Ask Innovatr AI Feature Set is deployed and passing all tests in `TEST_PLAN.md`.  
++**Test environment**: Admin user logged in, at least one company with RA data in the database.
++
++---
++
++## Environment Checklist
++
++Before running any tests below, confirm:
++
++- [ ] Server running without errors (`npm run dev`)
++- [ ] Logged in as an ADMIN user
++- [ ] At least one test company exists with `ra_settings` and at least one `ra_thread`
++- [ ] Browser console open — watch for React errors throughout
++
++---
++
++## 1. Admin Navigation Relabelling
++
++### TC-101 — "Ask Innovatr" tab label is correct
++
++**Steps**:
++1. Log in as admin.
++2. Navigate to `/portal/admin`.
++
++**Expected**:
++- The tab bar shows the label **"Ask Innovatr"** (not "Knowledge").
++- Clicking the tab opens the Knowledge/AI section.
++
++**Failure indicator**: Tab still reads "Knowledge" — `AdminPortal.tsx` was not updated.
++
++---
++
++## 2. Knowledge Section Default Tab & Tab Order
++
++### TC-102 — "Company AI Settings" is the default landing tab
++
++**Steps**:
++1. As admin, click the **"Ask Innovatr"** top-level tab.
++
++**Expected**:
++- The page opens directly on **"Company AI Settings"** (not "Documents").
++- The `AdminRA` component is visible — company selector, settings form, token budget chart are present.
++
++**Failure indicator**: Page opens on "Documents" (the old default) — `AdminKnowledge.tsx` default state was not updated.
++
++### TC-103 — Tab order is correct inside Ask Innovatr
++
++**Steps**:
++1. Open the **Ask Innovatr** tab.
++2. Inspect the two sub-tabs.
++
++**Expected**:
++- **"Company AI Settings"** is the first (leftmost) tab.
++- **"Documents"** is the second tab.
++
++**Failure indicator**: Tabs appear in reverse order.
++
++### TC-104 — "Documents" tab still navigates to Data Manager
++
++**Steps**:
++1. Open the **Ask Innovatr** tab.
++2. Click **"Documents"**.
++
++**Expected**: `AdminDataManager` pipeline board loads correctly. Upload button is visible.
++
++---
++
++## 3. Data Manager: Credential Fix for Link / Unlink
++
++### TC-105 — Adding a document link persists correctly
++
++**Steps**:
++1. Go to **Ask Innovatr → Documents**.
++2. Select any document to open its detail panel.
++3. In the "Linked Documents" section, choose a second document and click **Link**.
++
++**Expected**:
++- No 401 error in browser network tab.
++- The linked document appears in the list immediately.
++- Refreshing the page still shows the link (it persisted to the DB).
++
++**DB verification**:
++```sql
++SELECT * FROM document_links WHERE doc_id = '<id>';
++```
++Two rows should exist (A→B and B→A).
++
++**Failure indicator**: Network call returns 401, or the link disappears after page refresh — `credentials: "include"` missing from the fetch call.
++
++### TC-106 — Removing a document link persists correctly
++
++**Steps**:
++1. With a linked pair from TC-105, click the **remove** button on one link.
++
++**Expected**:
++- No 401 error in the network tab.
++- The linked document is removed from the list immediately.
++- Refreshing the page confirms the link is gone.
++
++**DB verification**:
++```sql
++SELECT * FROM document_links WHERE doc_id = '<id>';
++-- Should return 0 rows
++```
++
++**Failure indicator**: 401 on DELETE call, or link reappears on refresh.
++
++### TC-107 — Link counter badge ("N linked") shown in document list
++
++**Steps**:
++1. View the main document list in **Data Manager**.
++2. Find a document that has at least one link.
++
++**Expected**: A compact badge such as **"2 linked"** is visible on the document row. There is no inline select-dropdown or link button in the row itself.
++
++**Failure indicator**: Inline select+button still visible in the list row, or badge missing entirely.
++
++---
++
++## 4. Data Manager: Upload PDF Button Always Visible
++
++### TC-108 — "Upload PDF" button always appears on documents without a file
++
++**Steps**:
++1. In the **Data Manager** document list, find a document with `extractionStatus = "uploaded"` but no PDF file attached yet.
++
++**Expected**: An **"Upload PDF"** button is visible on the row (amber outline style).
++
++### TC-109 — "Replace PDF" label shown when a file already exists
++
++**Steps**:
++1. Find a document in the list that already has a PDF attached.
++
++**Expected**: The same amber button reads **"Replace PDF"** instead of "Upload PDF".
++
++**Failure indicator**: Button hidden entirely for documents where `canReExtract` is true (old conditional behaviour).
++
++---
++
++## 5. Data Manager: Migration Readiness Panel Ordering
++
++### TC-110 — Migration Readiness panel renders at the bottom
++
++**Steps**:
++1. Open **Ask Innovatr → Documents** with multiple documents in the list.
++
++**Expected**:
++- The document pipeline board and document list appear **above** the Migration Readiness panel.
++- The Migration Readiness panel is the last item in the left column.
++
++**Failure indicator**: Migration Readiness panel appears at the top of the column, pushing the document list down.
++
++---
++
++## 6. AI Citation Cleanup
++
++### TC-111 — Absent-source annotations are stripped from responses
++
++**Steps**:
++1. Open the **Ask Innovatr bar** (`Ctrl+K` or the floating button) while logged in as a member.
++2. Ask a question that is unlikely to be in the knowledge base, e.g. *"Tell me about ancient Roman tax policy."*
++
++**Expected**:
++- The AI response does **not** contain text like `(Source: [COMPANY DATA] absence)` or `(Source: [TRENDS] absence)`.
++- The response reads naturally — no raw citation annotations visible to the user.
++
++**Failure indicator**: `(Source: [...] absence)` appears in rendered text — `cleanSourceAnnotations()` not applied.
++
++### TC-112 — "Training Knowledge" is capitalised correctly
++
++**Steps**:
++1. Submit a query that the model answers from training data (no relevant reports).
++2. Inspect the response text.
++
++**Expected**: The phrase appears as **"Training Knowledge"** (capital T, capital K), not "training knowledge" or "TRAINING KNOWLEDGE".
++
++**Failure indicator**: Lowercase variant visible in the response.
++
++---
++
++## 7. Document Linking: Cache Invalidation
++
++### TC-113 — Links list refreshes immediately after adding a link
++
++**Steps**:
++1. Open a document detail panel.
++2. Add a link to a second document.
++3. Without refreshing the page, check the links list.
++
++**Expected**: The newly linked document appears in the list **immediately** without a manual page refresh. The "N linked" badge in the parent list also updates.
++
++**Failure indicator**: List shows old data until the page is refreshed — `queryClient.invalidateQueries` not called after mutation.
++
++### TC-114 — Links list refreshes immediately after removing a link
++
++**Steps**:
++1. In a document detail panel with at least one link, click the remove button.
++2. Without refreshing, check the links list.
++
++**Expected**: The removed document disappears from the list immediately.
++
++**Failure indicator**: Removed link still visible until page refresh.
++
++### TC-115 — targetId race condition does not occur
++
++**Steps**:
++1. Select a document in the link dropdown.
++2. Click **Link** immediately.
++
++**Expected**: The correct document is linked (not an empty or stale ID). No console error such as "targetId is undefined".
++
++**Failure indicator**: Link fails silently, or the wrong document is linked — indicates `targetId` was captured after state clear.
++
++---
++
++## 8. Collapsible Token Budget Overview
++
++### TC-116 — Token Budget Overview collapses on click
++
++**Steps**:
++1. As admin, open **Ask Innovatr → Company AI Settings**.
++2. Scroll to the **Token Budget Overview** section.
++3. Click the **chevron toggle** button (top-right of the section header).
++
++**Expected**:
++- The chart and all company rows disappear.
++- Only the section header remains visible.
++- The chevron icon changes direction (pointing up when expanded, down when collapsed, or vice versa).
++
++**Failure indicator**: Click has no effect — `isCollapsed` state not wired to the toggle.
++
++### TC-117 — Token Budget Overview expands again on second click
++
++**Steps**:
++1. Collapse the section (TC-116).
++2. Click the chevron button again.
++
++**Expected**: Chart and company rows reappear. State correctly toggles back.
++
++### TC-118 — Default state is expanded
++
++**Steps**:
++1. Navigate to **Company AI Settings** fresh (no prior interaction).
++
++**Expected**: The Token Budget Overview is expanded by default — chart visible without any clicking.
++
++---
++
++## 9. Token Budget Search & Tier Filtering
++
++### TC-119 — Search filters company rows by name
++
++**Steps**:
++1. In the **Token Budget Overview**, type part of a known company name into the search input.
++
++**Expected**:
++- Only rows matching the search term remain visible.
++- Chart height shrinks to match the filtered row count.
++- Clearing the search restores all rows.
++
++**Failure indicator**: All rows still visible after typing — search input not wired to filter logic.
++
++### TC-120 — "At risk ≥ 80%" filter shows only high-usage companies
++
++**Steps**:
++1. Click the **"At risk ≥ 80%"** filter button.
++
++**Expected**:
++- Only companies with token consumption ≥ 80% of their budget are shown.
++- Companies below 80% are hidden.
++- If no companies meet the threshold, an empty-state message is shown.
++- The "At risk" button appears selected/active.
++
++**DB setup if needed**:
++```sql
++UPDATE ra_settings SET tokens_used = monthly_token_budget * 0.85 WHERE company_id = '<id>';
++```
++
++### TC-121 — "Over budget ≥ 100%" filter shows only exhausted companies
++
++**Steps**:
++1. Click the **"Over budget ≥ 100%"** filter button.
++
++**Expected**:
++- Only companies at or above 100% budget consumption are shown.
++- If none qualify, the empty-state message appears ("No companies match your filter").
++
++**DB setup if needed**:
++```sql
++UPDATE ra_settings SET tokens_used = monthly_token_budget WHERE company_id = '<id>';
++```
++
++### TC-122 — "All" button clears the tier filter
++
++**Steps**:
++1. Apply any tier filter (TC-120 or TC-121).
++2. Click **"All"**.
++
++**Expected**: All company rows reappear. Chart returns to full height.
++
++### TC-123 — Search and tier filter can be combined
++
++**Steps**:
++1. Apply the "At risk ≥ 80%" filter.
++2. Also type a company name in the search input.
++
++**Expected**: Only companies matching **both** conditions are shown (name matches AND at ≥ 80% budget).
++
++### TC-124 — Empty state message shown when no rows match
++
++**Steps**:
++1. Type a search string that matches no company (e.g. `zzzzzz`).
++
++**Expected**: A message like "No companies match your filter" is displayed instead of an empty chart.
++
++### TC-125 — Chart height adjusts dynamically
++
++**Steps**:
++1. Note the chart height with all companies visible (e.g. 10 companies).
++2. Apply a filter that reduces the count to 2 companies.
++
++**Expected**: Chart height visibly decreases. Y-axis domain adjusts to the filtered data range.
++
++---
++
++## 10. Conversation View: User, Date/Time, Spend & Query Count
++
++### TC-126 — User display name shown in thread list
++
++**Steps**:
++1. Open the conversation panel for any company (click the chat icon on a company row).
++2. View the **Active** thread list.
++
++**Expected**:
++- Each thread row shows the user's display name below the thread title, in violet text.
++- If a user has no display name set, the field is omitted (not shown as "null" or blank line).
++
++**DB verification**:
++```sql
++SELECT rt.title, u.name AS user_name
++FROM ra_threads rt
++JOIN users u ON u.id = rt.user_id
++WHERE rt.company_id = '<company-id>'
++ORDER BY rt.updated_at DESC LIMIT 5;
++```
++
++**Failure indicator**: User name not visible — `getRaThreadsByCompany` not joining users table.
++
++### TC-127 — Time shown alongside date in thread list rows
++
++**Steps**:
++1. View the thread list in the conversation panel.
++
++**Expected**: Each row shows date **and** time, e.g. `03 Jul 2026 09:24`. Previously only the date was shown.
++
++**Failure indicator**: Only date visible (no time).
++
++### TC-128 — Thread header shows user, date, and time when viewing a conversation
++
++**Steps**:
++1. Click any thread in the list to open the message view.
++2. Inspect the subtitle beneath the thread title in the panel header.
++
++**Expected**: Subtitle reads something like:
++```
++Combined · 6 msgs · Jane Smith · 03 Jul 2026 09:24
++```
++All four pieces of information are present: source type, message count, user name, and full datetime.
++
++**Failure indicator**: Missing user name or time — header not updated.
++
++### TC-129 — Stats summary bar appears at the top of the message view
++
++**Steps**:
++1. Open any thread with at least one exchange (user message + assistant reply).
++
++**Expected**: A compact stats bar is visible at the top of the message view (above the first message), showing three values:
++- **Queries**: a number (count of user messages)
++- **Tokens**: a formatted number (total tokens across all messages)
++- **Est. spend**: a dollar value (e.g. `$0.0024`)
++
++**Failure indicator**: Stats bar missing — IIFE wrapping the message view not rendered correctly.
++
++### TC-130 — Query count is correct
++
++**Steps**:
++1. Open a thread where you know the number of user messages (e.g. a thread with 3 user messages).
++
++**Expected**: The **Queries** stat shows `3`.
++
++**DB verification**:
++```sql
++SELECT COUNT(*) FROM ra_messages
++WHERE thread_id = '<id>' AND role = 'user';
++```
++
++### TC-131 — Token count matches sum of message token_count values
++
++**Steps**:
++1. Open a thread and note the **Tokens** figure in the stats bar.
++
++**Expected**: Matches the sum of all `token_count` values for messages in that thread.
++
++**DB verification**:
++```sql
++SELECT SUM(token_count) FROM ra_messages WHERE thread_id = '<id>';
++```
++
++### TC-132 — Estimated spend is calculated correctly
++
++**Steps**:
++1. Note the **Tokens** value from TC-131 (e.g. `8,000` tokens).
++2. Check the **Est. spend** value shown in the stats bar.
++
++**Expected**: `Est. spend = tokens × 0.000000375`
++- Example: 8,000 tokens → `$0.0030`
++
++### TC-133 — Est. spend colour changes at threshold
++
++**Steps**:
++1. Find a thread with total spend ≤ $0.01 (small conversation).
++2. Find or create a thread with total spend > $0.01 (larger conversation).
++
++**Expected**:
++- Small spend (≤ $0.01): spend value shown in **green**.
++- Larger spend (> $0.01): spend value shown in **coral/red**.
++
++### TC-134 — Per-message spend shown on AI messages
++
++**Steps**:
++1. Open any thread with assistant messages that have a token count.
++2. Inspect individual AI (assistant-role) message bubbles.
++
++**Expected**: Below the message content, in small faded text:
++```
++1,234 tokens · $0.00046
++```
++
++**Failure indicator**: Only token count shown (old behaviour), or no footer text at all.
++
++### TC-135 — User messages do not show token/spend footer
++
++**Steps**:
++1. View a conversation thread.
++2. Inspect user-role message bubbles (shown in violet on the right).
++
++**Expected**: No token count or spend information on user messages — the footer only appears on assistant messages.
++
++**Failure indicator**: Token footer appearing on user bubbles.
++
++### TC-136 — Archived threads also show user name and datetime
++
++**Steps**:
++1. Switch to the **Archived** tab in the conversation panel.
++2. View any archived thread row.
++
++**Expected**: Archived thread rows also display the user name and full date+time (same fields as active threads).
++
++---
++
++## Test Completion Checklist
++
++| Area | Tests | Pass | Fail | Skip |
++|---|---|---|---|---|
++| Navigation relabelling | TC-101 | | | |
++| Default tab & order | TC-102 – TC-104 | | | |
++| Credential fix (link/unlink) | TC-105 – TC-107 | | | |
++| Upload PDF button | TC-108 – TC-109 | | | |
++| Readiness panel ordering | TC-110 | | | |
++| Citation cleanup | TC-111 – TC-112 | | | |
++| Link cache invalidation | TC-113 – TC-115 | | | |
++| Collapsible budget chart | TC-116 – TC-118 | | | |
++| Budget search & filtering | TC-119 – TC-125 | | | |
++| Conversation enrichment | TC-126 – TC-136 | | | |
++
++**Total tests**: 36  
++All tests should pass before promoting the v1.1 build to production.
++
++---
++
++## Regression Tests (from TEST_PLAN.md)
++
++Run these selected regression checks to confirm the v1.1 changes did not break existing behaviour:
++
++| Original test | What to verify |
++|---|---|
++| TC-026 — Document links bidirectional | Linking still creates two rows in `document_links` |
++| TC-037 — AdminRA page loads | Settings form, analytics chart still load on Company AI Settings tab |
++| TC-038 — AdminDataManager pipeline board loads | Pipeline board still renders after layout change (`order-last` on readiness panel) |
++| TC-034 — AskInnovatrBar renders | Bar opens, response streams, no console errors introduced by `cleanSourceAnnotations` |
+-- 
+2.50.1
+
+
+From 5ef42d874663cab6c13087c7f8bfe4d9d8f35fd2 Mon Sep 17 00:00:00 2001
+From: Replit Agent <agent@replit.com>
+Date: Fri, 3 Jul 2026 10:01:42 +0000
+Subject: [PATCH 2/4] Add comprehensive AI features for user research and data
+ analysis
+
+Creates a new document detailing the "Ask Innovatr" AI feature set, including member-facing query bar, persistent AI conversations, data management pipeline, and admin dashboard.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: 3548be53-8208-4bea-bb82-3f3a2980538b
+Replit-Commit-Checkpoint-Type: full_checkpoint
+Replit-Commit-Event-Id: 9d43f7c5-ff41-4d19-ab36-1152c1329559
+Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/d3c6804e-bd4d-4dbd-8972-f77501a91dc8/3548be53-8208-4bea-bb82-3f3a2980538b/SiMJkcx
+Replit-Helium-Checkpoint-Created: true
+---
+ migration-export/FEATURE_UPDATE_BRIEF.md | 315 +++++++++++++++++++++++
+ 1 file changed, 315 insertions(+)
+ create mode 100644 migration-export/FEATURE_UPDATE_BRIEF.md
+
+diff --git a/migration-export/FEATURE_UPDATE_BRIEF.md b/migration-export/FEATURE_UPDATE_BRIEF.md
+new file mode 100644
+index 0000000..c04c186
+--- /dev/null
++++ b/migration-export/FEATURE_UPDATE_BRIEF.md
+@@ -0,0 +1,315 @@
++# Innovatr Platform — "Ask Innovatr" Feature Update Brief
++### Version 2.0 — Full Build Complete
++**Date**: 3 July 2026  
++**Status**: Production-ready  
++**Prepared for**: Internal team / stakeholder review
++
++---
++
++## Overview
++
++This document is a complete record of everything built and shipped in the "Ask Innovatr" AI feature set. It supersedes all previous brief notes and reflects the final state of the platform as of this release.
++
++The feature set covers four major capability areas:
++1. **Ask Innovatr** — AI query bar for members
++2. **Research Assistant** — persistent multi-turn AI conversations
++3. **Data Manager** — document upload, extraction, and AI enrichment pipeline
++4. **Admin AI Dashboard** — usage monitoring, budget control, and conversation visibility
++
++---
++
++## Part 1 — Ask Innovatr (Member-Facing AI Query Bar)
++
++### What it does
++Ask Innovatr is a floating text bar available on every portal page. Members type a question and receive a structured AI response drawing from Innovatr's research library, company-specific documents, and/or study data. Responses are streamed in real-time.
++
++### Where it appears
++Available on: Dashboard, Explore, Test, Act, and as a dedicated full-page experience at `/portal/ask`.
++
++### Key features completed
++
++**Query bar**
++- Fixed-position floating bar at the bottom of every portal page
++- Global keyboard shortcut: `Ctrl+K` / `⌘K` opens the bar from anywhere in the portal
++- Works for both anonymous visitors (using a global query limit) and logged-in members
++
++**Source selection**
++Members choose which data the AI draws from:
++- **Innovatr Trend Library** — Innovatr's curated public reports (IRL, Insights, Launch series)
++- **Client Reports** — company-specific documents managed via Data Manager
++- **My Documents** — documents uploaded directly by the member
++- **Combined** — all available sources together
++
++Members can also pin specific individual reports from a list below the input field. Pinned reports are always included regardless of count limits.
++
++**Deep Research mode**
++Toggling Deep Research instructs the AI to use a larger context window and produce a more detailed, citation-rich response. Useful for strategic questions.
++
++**Stage awareness**
++The AI is context-aware of where the member is in the research journey (Explore / Test / Act) and adjusts suggested questions and framing accordingly.
++
++**Response format**
++- Streaming text response (appears word-by-word, not all at once)
++- Key findings displayed as expandable cards below the main response
++- Citations panel shows the source reports used, with series badges and relevant excerpts
++- "Training Knowledge" is clearly labelled when the AI draws on its base model rather than Innovatr data
++
++**Response quality fix (v1.1)**
++AI responses previously included raw inline annotations like `(Source: [COMPANY DATA] absence)` when no matching source was found. These are now automatically stripped before display. The label "Training Knowledge" is also consistently capitalised.
++
++**Query counting**
++Each successful query increments the member's query counter. Budget limits are enforced before the AI call is made, so members see a clear message when their allocation is exhausted rather than an error.
++
++**Error handling**
++If the AI provider returns an error, the member sees a friendly message. An automated alert email is sent to the admin via Resend so the issue can be investigated immediately.
++
++---
++
++## Part 2 — Research Assistant (Persistent AI Conversations)
++
++### What it does
++The Research Assistant provides a full multi-turn chat experience. Conversations are saved, can be continued across sessions, and are accessible to admins for monitoring.
++
++### Where it appears
++- Embedded panel: available in each of the three portal phases (Explore, Test, Act)
++- Conversation history page: `/portal/conversations`
++
++### Key features completed
++
++**Conversation threads**
++- Every conversation is stored as a thread tied to the member's user account and company
++- Threads persist across sessions — members can return to an earlier conversation and continue it
++- The AI always has full memory of prior turns within a thread; history is never reset
++
++**Thread management**
++- Members can view all their active threads from the conversations page
++- Each thread shows a preview, the source type used, message count, and timestamp
++- Members can archive (soft-delete) conversations they no longer need
++- Archived conversations are not permanently deleted — admins can retrieve them
++
++**Source and phase context**
++Each thread is tagged with the source type used (Trends, Research, Combined) and the portal phase it was started from. This helps the AI maintain relevant context.
++
++**Per-message token tracking**
++Every AI response records how many tokens were used. This feeds into the budget management system.
++
++---
++
++## Part 3 — Data Manager (Document Pipeline)
++
++### What it does
++Data Manager is the admin tool for uploading, processing, and managing documents that the AI draws from when answering member queries.
++
++### Where it appears
++Admin portal → Ask Innovatr → Documents tab
++
++### Key features completed
++
++**Supported file formats**
++PDF, PPTX, DOCX, CSV
++
++**Processing pipeline**
++Documents move through the following stages automatically after upload:
++
++```
++Uploaded → Extracted → Analysing → AI Ready
++```
++
++- **Extracted**: Text is pulled from the document (text layer for most PDFs; visual OCR for image-heavy/scanned PDFs)
++- **Analysing**: GPT-4o-mini generates a plain-language summary, detects the industry, and produces 5–10 descriptive tags
++- **AI Ready**: Document is available for use in Ask Innovatr queries
++
++**Scanned PDF support**
++If a PDF has fewer than 30 words per page (image-heavy or scanned), the system automatically switches to a vision-based extraction method. Pages are rasterised and sent to GPT-4o vision for text recognition. Up to 30 pages are processed per document.
++
++**Pipeline board UI**
++The admin UI shows all documents grouped by status, with word counts, page counts, and character counts for a quick visual check of extraction quality. Admins can also view the extracted text in full to verify accuracy.
++
++**Push to Insights Library**
++Once a document is AI Ready, admins can push it directly into the Innovatr Insights Library. The document becomes searchable and citable by the Ask Innovatr AI. Removing from the library is a one-click operation.
++
++**Document linking**
++Documents can be linked to each other (e.g. a trend report linked to a related client report). Links are bidirectional — linking A to B automatically makes B link back to A. Linked documents are surfaced together in AI context assembly.
++
++**Bulk processing**
++Multiple documents can be selected and run through extraction + AI analysis in a single operation.
++
++**Document types**
++- `Trend` — goes into the Innovatr Trends Library (available to all companies in queries)
++- `Client` — scoped to a specific company (only available to that company's members)
++- `Study` — linked to a research study
++
++**Upload PDF button (v1.1 fix)**
++The "Upload PDF" button is now always visible on each document row. If a file already exists, the label reads "Replace PDF" instead.
++
++**Document linking persistence fix (v1.1)**
++A bug where linked documents did not persist after the page was refreshed has been fixed. The links list now updates immediately after adding or removing a link, without requiring a page reload.
++
++**Readiness panel position (v1.1)**
++The Migration Readiness panel now appears at the bottom of the page, keeping the actionable pipeline board and document list at the top.
++
++---
++
++## Part 4 — My Documents (Member Self-Upload)
++
++### What it does
++Members can upload their own documents to a personal library, which can then be used as a source in Ask Innovatr queries.
++
++### Where it appears
++`/portal/my-documents`
++
++### Key features completed
++- Upload PDF, DOCX, or CSV directly from the member portal
++- Documents go through the same extraction and AI analysis pipeline as admin-uploaded documents
++- Once AI Ready, documents appear as an option in the Ask Innovatr source selector under "My Documents"
++- Members can delete documents from their library
++- Documents are company-scoped — visible only to members of the same company
++
++---
++
++## Part 5 — AI Engine (Backend)
++
++### What it does
++The AI engine handles all AI provider connections, query routing, context assembly, budget enforcement, and response streaming.
++
++### Key features completed
++
++**Multi-provider support**
++- **OpenAI**: GPT-4o, GPT-4o-mini, GPT-5 and other listed models
++- **Anthropic**: Claude Sonnet (claude-sonnet-4-5) via the Anthropic SDK
++- **Ollama**: Local models for self-hosted deployments
++- Provider is configurable per company via admin settings
++
++**Context assembly**
++Before sending a query to the AI, the system:
++1. Searches the Innovatr trend catalogue using BM25-style scoring
++2. Fetches relevant client reports and member documents
++3. Extracts and trims text proportionally to stay within the configured character limit
++4. Assembles a prompt with the right richness tier (no data / sparse data / good data / custom)
++
++**Configurable limits**
++All context limits — maximum characters, number of trend results, number of client reports — are set in admin settings per company. Nothing is hardcoded.
++
++**Budget enforcement**
++Three budget modes are supported:
++- **Queries**: cap the number of queries per month
++- **Tokens**: cap the total LLM tokens used per month
++- **USD**: cap estimated spend per month
++
++Budget is checked before every AI call. If the limit is reached, the member sees a clear message. Admins can reset the counter at any time.
++
++**Query limit hierarchy**
++Limits resolve in order: explicit company override → membership tier hard limit → global editable limits → hardcoded fallback. This ensures every company always has a limit in force.
++
++**80% alert**
++When a company reaches 80% of their token budget, an automated alert email is sent to the admin via Resend. The alert is logged and won't re-fire until the budget resets.
++
++---
++
++## Part 6 — Admin AI Dashboard (Company AI Settings)
++
++### What it appears
++Admin portal → Ask Innovatr → Company AI Settings tab
++
++*Note (v1.1): This section was previously labelled "Knowledge" in the top navigation and "Ask Innovatr" in the sub-tab. Both labels have been updated for clarity — the top tab is now "Ask Innovatr" and the sub-tab is "Company AI Settings". The Company AI Settings tab is now the default landing view.*
++
++### Key features completed
++
++**Per-company AI settings**
++Each company can have its own AI configuration, or inherit from the global default:
++- AI provider and model
++- API key override (if the company uses their own key)
++- Monthly token budget and query budget
++- Context limits (max characters, max reports in context)
++- Feature flags: show token counter, show spend, show queries remaining
++
++**Prompt template editor**
++Four system prompt templates are editable by admins, selected automatically based on data richness:
++- No reports available
++- Few reports (1–2)
++- Good data (3+ reports with extracted text)
++- Default fallback
++
++**Token Budget Overview**
++A bar chart shows all companies' token consumption as a percentage of their budget.
++
++*New in v1.1:*
++- **Collapsible**: click the chevron to collapse/expand the chart
++- **Search**: filter companies by name using the live search input
++- **Tier filters**: three buttons — All / At risk (≥80%) / Over budget (≥100%) — to quickly surface companies that need attention
++- Chart height and axis scale update dynamically to match the filtered view
++
++**Company analytics**
++A 30-day query activity chart shows daily usage for the selected company.
++
++**Conversation inspector**
++Admins can open a conversation panel for any company and view:
++- All active conversation threads
++- Archived threads
++- Declined queries (queries blocked by the budget guardrail)
++
++*New in v1.1 — Thread list now shows:*
++- The name of the user who started each conversation (shown in violet)
++- Full date and time (not just date)
++
++*New in v1.1 — Conversation view now shows:*
++- A stats summary bar at the top: **Queries** (user message count), **Tokens** (total), **Est. spend** (in USD, coloured green or coral by size)
++- Per AI message: token count and estimated cost (e.g. `1,234 tokens · $0.00046`)
++- The conversation header shows user name, date, and time
++
++**Declined query log**
++Queries blocked by the budget guardrail are logged and visible in the admin panel, tagged with the user and timestamp. Useful for tuning sensitivity.
++
++**Notification log**
++The last 100 budget-alert emails are listed in the admin panel with company name, percentage used, and send timestamp.
++
++**Budget reset**
++One-click reset of both token and query counters for any company.
++
++---
++
++## Part 7 — Dig ETL API Integration
++
++### What it does
++Connects the member portal to the Innovatr Dig research database via a secure server-side proxy. Dig data can be used as a source in Ask Innovatr queries (vector search) and surfaced in dedicated UI components.
++
++### Key features completed
++- 9 proxy routes covering: studies, study detail, concepts, concept detail, heatmap, ranking, demographics, themes, and vector search
++- All routes require authentication; company ID is passed as a header to scope results
++- 6 UI components: Concept Detail Panel, Concept Ranking Table, Demographics Charts, Heatmap Overlay, Theme Summary, Verbatim Search Box
++- Vector search endpoint powers semantic search within Ask Innovatr when Dig is the selected source
++
++---
++
++## Summary of Changes by Version
++
++### v1.0 — Initial Build (Migration Pack)
++Full implementation of all features described in Parts 1–7 above.
++
++### v1.1 — Admin Portal Polish
++| # | Change |
++|---|---|
++| 1 | Top-level admin tab renamed from "Knowledge" → **"Ask Innovatr"** |
++| 2 | Sub-tab order reversed; default landing is now **"Company AI Settings"** |
++| 3 | Credential fix on document link/unlink requests (was silently failing in production) |
++| 4 | Upload PDF button always visible; shows **"Replace PDF"** when a file already exists |
++| 5 | Migration Readiness panel moved to bottom of Data Manager page |
++| 6 | AI response cleanup: absent-source annotations stripped; "Training Knowledge" capitalised |
++| 7 | Document link list refreshes immediately after add/remove (cache invalidation fix) |
++| 8 | Token Budget Overview is **collapsible** via a chevron toggle |
++| 9 | Token Budget Overview has **search + tier filters** (All / ≥80% / ≥100%); dynamic chart |
++| 10 | Conversation inspector shows **user name, date+time, query count, tokens, estimated spend** |
++
++---
++
++## Outstanding Items (Carried Forward)
++
++The following items were noted in earlier brief versions and remain open:
++
++1. **My Studies integration** — confirming where study data is pulled from and ensuring Dig/study data is correctly mapped for all companies
++2. **Full accessibility audit** — keyboard navigation and screen reader testing across new components
++3. **Responsiveness** — mobile/tablet layout pass on Data Manager and Admin RA panels
++4. **Analytics expansion** — deeper engagement metrics for the new AI flows (per-user breakdown, source selection patterns)
++5. **Tier mapping** — formal mapping of membership tiers to AI feature access levels
++6. **Final UX/UI pass** — visual polish and copy review across all new pages
++7. **Feedback collection** — in-product feedback mechanism for AI response quality
+-- 
+2.50.1
+
+
+From 15505bc2a2ee7ee7c57951f9260d275d94fba0aa Mon Sep 17 00:00:00 2001
+From: Replit Agent <agent@replit.com>
+Date: Fri, 3 Jul 2026 10:07:29 +0000
+Subject: [PATCH 3/4] Create guide for migrating latest updates to staging
+ environment
+
+Generate a patch guide detailing the steps to migrate v1.1 changes to the Ask Innovatr staging project, including file replacements and specific code modifications.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: 3548be53-8208-4bea-bb82-3f3a2980538b
+Replit-Commit-Checkpoint-Type: full_checkpoint
+Replit-Commit-Event-Id: aa725784-def5-45f3-8950-82062fcda2df
+Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/d3c6804e-bd4d-4dbd-8972-f77501a91dc8/3548be53-8208-4bea-bb82-3f3a2980538b/SiMJkcx
+Replit-Helium-Checkpoint-Created: true
+---
+ migration-export/PATCH_V1_1.md | 772 +++++++++++++++++++++++++++++++++
+ 1 file changed, 772 insertions(+)
+ create mode 100644 migration-export/PATCH_V1_1.md
+
+diff --git a/migration-export/PATCH_V1_1.md b/migration-export/PATCH_V1_1.md
+new file mode 100644
+index 0000000..4ba273b
+--- /dev/null
++++ b/migration-export/PATCH_V1_1.md
+@@ -0,0 +1,772 @@
++# v1.1 Patch Guide — Ask Innovatr Staging
++
++Apply this guide on top of a project that already has the full v1.0 migration
++from `STEP_BY_STEP.md` in place.
++
++**6 files changed. No new packages. No schema changes. No new routes.**
++
++---
++
++## Before you start
++
++Create a restore point in your staging project:
++
++```bash
++# Replit: use the Checkpoints sidebar → "Create checkpoint" → name it "before-v1.1-patch"
++# Git:
++git add -A && git commit -m "checkpoint: before v1.1 patch"
++```
++
++---
++
++## Fastest path — copy files directly
++
++If your staging project has no local modifications to these six files, the
++quickest approach is to copy them verbatim from the source project.
++
++| Source file (this project) | Destination (staging project) |
++|---|---|
++| `client/src/pages/portal/AdminPortal.tsx` | same path |
++| `client/src/pages/portal/AdminKnowledge.tsx` | same path |
++| `client/src/pages/portal/AdminDataManager.tsx` | same path |
++| `client/src/components/portal/AskInnovatrBar.tsx` | same path |
++| `client/src/pages/portal/AdminRA.tsx` | same path |
++| `server/storage.ts` | same path |
++
++After copying, run `npm run dev` and go straight to the **Verification
++checklist** at the bottom of this document.
++
++If your staging project has its own local changes in any of those files, use
++the per-file patch instructions below to merge surgically.
++
++---
++
++## Per-file patch instructions
++
++---
++
++### File 1 — `client/src/pages/portal/AdminPortal.tsx`
++
++**What changed**: The admin top-level tab that previously had the label
++`"Knowledge"` now reads `"Ask Innovatr"`.
++
++**Find this line** (inside the `ADMIN_TABS` array):
++
++```ts
++{ value: "knowledge",   label: "Knowledge", testId: "tab-admin-knowledge" },
++```
++
++**Replace with:**
++
++```ts
++{ value: "knowledge",   label: "Ask Innovatr", testId: "tab-admin-knowledge" },
++```
++
++Nothing else in this file changes.
++
++---
++
++### File 2 — `client/src/pages/portal/AdminKnowledge.tsx`
++
++**What changed**:
++- The sub-tab labelled `"Ask Innovatr"` is renamed to `"Company AI Settings"`.
++- The two tabs are reordered so AI Settings appears first.
++- The default active tab changes from `"documents"` to `"ai"`.
++
++This file is small. Replace the entire tab definition array and the
++`useState` initial value.
++
++**Find the tab definitions array** (two entries, order may vary):
++
++```ts
++const TABS = [
++  { value: "documents" as const, label: "Documents",   icon: Database },
++  { value: "ai"        as const, label: "Ask Innovatr", icon: Brain   },
++];
++```
++
++**Replace with** (AI Settings first, renamed label):
++
++```ts
++const TABS = [
++  { value: "ai"        as const, label: "Company AI Settings", icon: Brain   },
++  { value: "documents" as const, label: "Documents",           icon: Database },
++];
++```
++
++**Find the useState initialiser:**
++
++```ts
++const [activeTab, setActiveTab] = useState<"ai" | "documents">("documents");
++```
++
++**Replace with:**
++
++```ts
++const [activeTab, setActiveTab] = useState<"ai" | "documents">("ai");
++```
++
++---
++
++### File 3 — `client/src/pages/portal/AdminDataManager.tsx`
++
++Four independent fixes in this file.
++
++---
++
++#### Fix 3a — Credential header on link/unlink fetch calls
++
++Every `fetch` call that adds or removes a document link was missing
++`credentials: "include"`, causing silent 401 failures in production.
++
++Search the file for every occurrence of these two patterns and add the
++credential option:
++
++**Pattern A — add link:**
++
++```ts
++fetch(`/api/admin/data-manager/${docId}/links`, {
++  method: "POST",
++  headers: { "Content-Type": "application/json" },
++  body: JSON.stringify({ linkedDocId: targetId }),
++})
++```
++
++**Replace with:**
++
++```ts
++fetch(`/api/admin/data-manager/${docId}/links`, {
++  method: "POST",
++  credentials: "include",
++  headers: { "Content-Type": "application/json" },
++  body: JSON.stringify({ linkedDocId: targetId }),
++})
++```
++
++**Pattern B — remove link:**
++
++```ts
++fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, {
++  method: "DELETE",
++})
++```
++
++**Replace with:**
++
++```ts
++fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, {
++  method: "DELETE",
++  credentials: "include",
++})
++```
++
++There are **three** places total (two add-link calls, one remove-link call).
++Search for `/api/admin/data-manager/` + `links` to find all of them.
++
++---
++
++#### Fix 3b — Upload PDF button always visible
++
++The "Upload PDF" button was hidden when `canReExtract` was `true`.
++Find the conditional that hides it and change it so the button is always shown,
++with the label switching instead.
++
++**Find** (inside the document row action buttons):
++
++```tsx
++{!canReExtract && (
++  <button onClick={() => openUploadDrawer(doc)}>
++    Upload PDF
++  </button>
++)}
++```
++
++**Replace with:**
++
++```tsx
++<button onClick={() => openUploadDrawer(doc)}>
++  {doc.storagePath ? "Replace PDF" : "Upload PDF"}
++</button>
++```
++
++> The exact surrounding JSX will differ from your version. The key change is:
++> remove the `!canReExtract` condition and add the conditional label.
++
++---
++
++#### Fix 3c — Link list cache invalidation
++
++After adding or removing a link, the link list was not refreshing because the
++TanStack Query cache was stale. Also, `targetId` needs to be captured into
++a local `const` before state is cleared, to avoid a race condition.
++
++Find your `handleAddLink` function. It will look roughly like:
++
++```ts
++async function handleAddLink() {
++  const id = selectedLinkTarget;         // ← may use different var name
++  setSelectedLinkTarget(null);           // state cleared here
++  await fetch(`/api/admin/data-manager/${docId}/links`, {
++    method: "POST",
++    credentials: "include",
++    headers: { "Content-Type": "application/json" },
++    body: JSON.stringify({ linkedDocId: id }),
++  });
++  queryClient.invalidateQueries({ queryKey: ["adminDocLinks", docId] });
++}
++```
++
++**Ensure these two things are true:**
++
++1. `targetId` (or whatever the variable is named) is captured into a `const`
++   **before** any state-clearing call:
++
++```ts
++const targetId = selectedLinkTarget;   // capture first
++setSelectedLinkTarget(null);           // then clear state
++```
++
++2. After the fetch resolves, `queryClient.invalidateQueries` is called with
++   the correct query key for the links list. The key used in this project is:
++
++```ts
++queryClient.invalidateQueries({ queryKey: ["adminDocLinks", docId] });
++```
++
++Apply the same pattern to `handleRemoveLink`.
++
++---
++
++#### Fix 3d — Migration Readiness panel rendered last
++
++The Migration Readiness panel should appear below the pipeline board and
++document list. Add `order-last` (or `CSS order: 9999`) to its container:
++
++**Find** the outermost wrapper of the Migration Readiness panel and add the
++`order-last` Tailwind class:
++
++```tsx
++{/* Before */}
++<div className="...existing classes...">
++  {/* Migration Readiness content */}
++</div>
++
++{/* After */}
++<div className="...existing classes... order-last">
++  {/* Migration Readiness content */}
++</div>
++```
++
++The panel's parent flex/grid container must allow ordering (i.e., it is a
++flex-col or grid layout). If it does not, wrap the readiness panel in:
++
++```tsx
++<div className="order-last w-full">
++  {/* Migration Readiness content */}
++</div>
++```
++
++---
++
++### File 4 — `client/src/components/portal/AskInnovatrBar.tsx`
++
++**What changed**: A `cleanSourceAnnotations()` post-processing function strips
++absent-source annotations and normalises "training knowledge" capitalisation
++from every AI response before it is rendered.
++
++**Step 1** — Add the function. Place it immediately before your
++`renderInlineMd` function (search for `function renderInlineMd`):
++
++```ts
++function cleanSourceAnnotations(text: string): string {
++  return text
++    // Remove (Source: ...) when the source text indicates absence
++    .replace(
++      /\(Source:\s*(?:[^\)]*\babsence\b[^\)]*|\[COMPANY DATA\][^\)]*)\)/gi,
++      ""
++    )
++    // Capitalise known lowercase source labels
++    .replace(/\(Source:\s*training knowledge\s*\)/gi, "(Source: Training Knowledge)")
++    // Strip double spaces left behind after removal
++    .replace(/  +/g, " ")
++    .trim();
++}
++```
++
++**Step 2** — Apply it inside `renderInlineMd`. Change the first line of that
++function from:
++
++```ts
++function renderInlineMd(text: string, key?: number) {
++  const parts = text.split(/\*\*(.+?)\*\*/g);
++```
++
++to:
++
++```ts
++function renderInlineMd(text: string, key?: number) {
++  const cleaned = cleanSourceAnnotations(text);
++  const parts = cleaned.split(/\*\*(.+?)\*\*/g);
++```
++
++And update the `return` statement below to use `parts` derived from `cleaned`
++(which it now does automatically since you replaced `text` with `cleaned`
++before the split).
++
++---
++
++### File 5 — `client/src/pages/portal/AdminRA.tsx`
++
++Three independent additions to this file.
++
++---
++
++#### Change 5a — Add constants and type
++
++At the top of the file (after your existing color constants), add:
++
++```ts
++const SPEND_RATE = 0.000000375; // blended GPT-4o-mini rate per token
++
++type TierFilter = "all" | "warning" | "critical";
++```
++
++Also ensure `Search`, `ChevronUp`, `ChevronDown` are imported from
++`lucide-react` — add them to your existing lucide import line if missing.
++
++---
++
++#### Change 5b — Add `userName` to `AdminRaThread` interface
++
++Find your `AdminRaThread` interface (or wherever threads are typed in this
++file) and add the field:
++
++```ts
++interface AdminRaThread {
++  id: string;
++  title: string | null;
++  sources: string;
++  userId: string;
++  userName?: string | null;   // ← add this
++  createdAt: string;
++  updatedAt: string;
++  messageCount: number;
++}
++```
++
++---
++
++#### Change 5c — Upgrade `UsageBarChart` component
++
++Replace the entire `UsageBarChart` component function with the version below.
++The key additions are: `open`/`search`/`tier` state, a collapsible header with
++chevron toggle, a filter bar with search input and tier filter buttons, and
++dynamic chart height based on filtered row count.
++
++```tsx
++function UsageBarChart({ rows }: { rows: ChartRow[] }) {
++  const [open, setOpen] = useState(true);
++  const [search, setSearch] = useState("");
++  const [tier, setTier] = useState<TierFilter>("all");
++
++  if (rows.length === 0) return null;
++
++  const filtered = rows.filter(r => {
++    const nameMatch = r.name.toLowerCase().includes(search.toLowerCase());
++    const tierMatch =
++      tier === "all"      ? true :
++      tier === "warning"  ? r.pct >= 80 && r.pct < 100 :
++                            r.pct >= 100;
++    return nameMatch && tierMatch;
++  });
++
++  const TIER_OPTS: { key: TierFilter; label: string; activeColor: string }[] = [
++    { key: "all",      label: "All",                activeColor: VIO      },
++    { key: "warning",  label: "At risk (≥80%)",     activeColor: AMBER_DK },
++    { key: "critical", label: "Over budget (≥100%)", activeColor: CORAL   },
++  ];
++
++  return (
++    <div className="portal-card overflow-hidden" data-testid="ra-usage-chart">
++
++      {/* ── Collapsible header ── */}
++      <button
++        type="button"
++        className="w-full text-left px-6 py-4 flex items-start gap-2 hover-elevate"
++        style={{ borderBottom: open ? `1px solid ${N200}` : undefined }}
++        onClick={() => setOpen(v => !v)}
++        data-testid="button-toggle-budget-overview"
++      >
++        <div className="flex-1 min-w-0">
++          <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
++          {open && (
++            <div className="text-xs mt-0.5 flex items-center gap-4 flex-wrap" style={{ color: N500 }}>
++              <span>Usage as a percentage of monthly token budget per company.</span>
++              <span className="flex items-center gap-3 ml-auto shrink-0">
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
++                  &lt;80%
++                </span>
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
++                  80–99%
++                </span>
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
++                  ≥100%
++                </span>
++              </span>
++            </div>
++          )}
++        </div>
++        {open
++          ? <ChevronUp   className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
++          : <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
++        }
++      </button>
++
++      {open && (
++        <>
++          {/* ── Filter bar ── */}
++          <div
++            className="px-4 py-2.5 flex items-center gap-2 flex-wrap"
++            style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}
++            onClick={e => e.stopPropagation()}
++          >
++            <div className="relative" style={{ minWidth: 160, flex: "1 1 160px" }}>
++              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none"
++                      style={{ color: N400 }} />
++              <input
++                type="text"
++                className="w-full h-7 pl-8 pr-3 text-xs rounded-md border outline-none focus:ring-1"
++                style={{ borderColor: N200, color: VDK, background: "#fff" }}
++                placeholder="Search companies…"
++                value={search}
++                onChange={e => setSearch(e.target.value)}
++                data-testid="input-budget-search"
++              />
++            </div>
++            <div className="flex items-center gap-1 shrink-0 flex-wrap">
++              {TIER_OPTS.map(({ key, label, activeColor }) => {
++                const active = tier === key;
++                return (
++                  <button
++                    key={key}
++                    type="button"
++                    onClick={() => setTier(key)}
++                    className="px-2.5 py-1 text-[11px] rounded-md border transition-colors"
++                    style={{
++                      background:  active ? activeColor : "#fff",
++                      color:       active ? "#fff" : N500,
++                      borderColor: active ? activeColor : N200,
++                    }}
++                    data-testid={`button-budget-tier-${key}`}
++                  >
++                    {label}
++                  </button>
++                );
++              })}
++            </div>
++          </div>
++
++          {/* ── Chart or empty state ── */}
++          {filtered.length > 0 ? (
++            <div className="px-4 py-5"
++                 style={{ height: Math.max(180, filtered.length * 44 + 40) }}>
++              <ResponsiveContainer width="100%" height="100%">
++                <BarChart
++                  data={filtered}
++                  layout="vertical"
++                  margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
++                  barCategoryGap="30%"
++                >
++                  <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
++                  <XAxis
++                    type="number"
++                    domain={[0, Math.max(100, ...filtered.map(r => r.pct))]}
++                    tickFormatter={v => `${v}%`}
++                    tick={{ fontSize: 10, fill: N400 }}
++                    axisLine={false}
++                    tickLine={false}
++                  />
++                  <YAxis
++                    type="category"
++                    dataKey="name"
++                    width={120}
++                    tick={{ fontSize: 11, fill: VDK }}
++                    axisLine={false}
++                    tickLine={false}
++                  />
++                  <Tooltip
++                    formatter={(value: number) => [`${value.toFixed(1)}%`, "Usage"]}
++                    contentStyle={{ fontSize: 11, borderColor: N200 }}
++                  />
++                  <Bar dataKey="pct" radius={[0, 3, 3, 0]} minPointSize={2}>
++                    {filtered.map((entry, i) => (
++                      <Cell
++                        key={i}
++                        fill={entry.pct >= 100 ? CORAL : entry.pct >= 80 ? AMBER_DK : SUCCESS}
++                      />
++                    ))}
++                  </Bar>
++                </BarChart>
++              </ResponsiveContainer>
++            </div>
++          ) : (
++            <div className="flex items-center justify-center py-10 text-xs" style={{ color: N400 }}>
++              No companies match your filter.
++            </div>
++          )}
++        </>
++      )}
++    </div>
++  );
++}
++```
++
++> **Note**: The color constants `VDK`, `VIO`, `N200`, `N400`, `N500`, `CORAL`,
++> `AMBER_DK`, `SUCCESS` must already be defined at the top of your file.
++> If `AMBER_DK` is missing, add:
++> ```ts
++> const AMBER_DK = "#B8911A";
++> ```
++
++---
++
++#### Change 5d — Conversation view: stats bar + per-message spend
++
++Inside the message view section of the admin conversation panel, locate where
++messages are rendered after loading. Replace that section with the version
++below, which adds the stats bar at the top and per-message spend under each AI
++message.
++
++Find the block that starts with your loading/empty check and contains the
++messages map. It looks like:
++
++```tsx
++) : messages.length === 0 ? (
++  <div>No messages in this thread.</div>
++) : (
++  <div className="px-4 py-4 space-y-3">
++    {messages.map(msg => (
++      <div key={msg.id} ...>
++        {msg.content}
++      </div>
++    ))}
++  </div>
++)
++```
++
++**Replace the non-empty messages branch** with:
++
++```tsx
++) : (() => {
++  const queryCount  = messages.filter(m => m.role === "user").length;
++  const totalTokens = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
++  const totalSpend  = totalTokens * SPEND_RATE;
++  return (
++    <>
++      {/* Thread stats bar */}
++      <div
++        className="flex items-center gap-4 px-5 py-2.5 flex-shrink-0 flex-wrap"
++        style={{ borderBottom: `1px solid ${N200}`, background: `${VIO}06` }}
++      >
++        <div className="flex items-center gap-1.5">
++          <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries</span>
++          <span className="text-[10px] font-bold"     style={{ color: VDK  }}>{queryCount}</span>
++        </div>
++        <div className="w-px h-3" style={{ background: N200 }} />
++        <div className="flex items-center gap-1.5">
++          <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
++          <span className="text-[10px] font-bold"     style={{ color: VDK  }}>{totalTokens.toLocaleString()}</span>
++        </div>
++        <div className="w-px h-3" style={{ background: N200 }} />
++        <div className="flex items-center gap-1.5">
++          <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
++          <span className="text-[10px] font-bold"
++                style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
++            ${totalSpend.toFixed(4)}
++          </span>
++        </div>
++      </div>
++
++      {/* Messages */}
++      <div className="px-4 py-4 space-y-3">
++        {messages.map(msg => {
++          const msgSpend = (msg.tokenCount ?? 0) * SPEND_RATE;
++          return (
++            <div
++              key={msg.id}
++              className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
++            >
++              {msg.role !== "user" && (
++                <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5"
++                     style={{ background: CORAL }}>
++                  <Brain className="w-3.5 h-3.5 text-white" />
++                </div>
++              )}
++              <div
++                className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
++                style={
++                  msg.role === "user"
++                    ? { background: VIO, color: "#fff" }
++                    : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
++                }
++              >
++                {msg.content}
++                {msg.tokenCount != null && msg.tokenCount > 0 && (
++                  <div className="mt-1.5 flex items-center gap-2 text-[9px] opacity-60">
++                    <span>{msg.tokenCount.toLocaleString()} tokens</span>
++                    <span>·</span>
++                    <span>${msgSpend.toFixed(5)}</span>
++                  </div>
++                )}
++              </div>
++            </div>
++          );
++        })}
++      </div>
++    </>
++  );
++})()
++```
++
++---
++
++#### Change 5e — Thread list: show user name and full date+time
++
++Find where individual thread cards are rendered in the thread list. Each card
++shows a title and some metadata. Add `thread.userName` and format the date to
++include time.
++
++**Add user name display** (shown in violet, below the thread title):
++
++```tsx
++{thread.userName && (
++  <span className="text-[10px]" style={{ color: VIO }}>
++    {thread.userName}
++  </span>
++)}
++```
++
++**Update the date format** from date-only to date+time:
++
++```tsx
++{/* Before */}
++{new Date(thread.createdAt).toLocaleDateString("en-GB", {
++  day: "2-digit", month: "short", year: "numeric"
++})}
++
++{/* After */}
++{new Date(thread.createdAt).toLocaleDateString("en-GB", {
++  day: "2-digit", month: "short", year: "numeric"
++})}
++{" "}
++{new Date(thread.createdAt).toLocaleTimeString("en-GB", {
++  hour: "2-digit", minute: "2-digit"
++})}
++```
++
++---
++
++### File 6 — `server/storage.ts`
++
++**What changed**: `getRaThreadsByCompany` now LEFT JOINs the `users` table so
++each returned thread includes the display name of the user who created it.
++
++**Step 1** — Update the method signature in `IStorage`:
++
++```ts
++// Before
++getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
++
++// After
++getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number; userName?: string | null })[]>;
++```
++
++**Step 2** — Update the `DatabaseStorage` implementation. Find the existing
++`getRaThreadsByCompany` method and replace the `db.select(...)` block with:
++
++```ts
++async getRaThreadsByCompany(
++  companyId: string
++): Promise<(RaThread & { messageCount: number; userName?: string | null })[]> {
++  try {
++    const threads = await db
++      .select({
++        id:        raThreads.id,
++        userId:    raThreads.userId,
++        companyId: raThreads.companyId,
++        title:     raThreads.title,
++        preview:   raThreads.preview,
++        sources:   raThreads.sources,
++        archived:  raThreads.archived,
++        createdAt: raThreads.createdAt,
++        updatedAt: raThreads.updatedAt,
++        userName:  users.name,          // ← joined from users table
++      })
++      .from(raThreads)
++      .leftJoin(users, eq(raThreads.userId, users.id))   // ← LEFT JOIN
++      .where(eq(raThreads.companyId, companyId))
++      .orderBy(desc(raThreads.updatedAt))
++      .limit(100);
++
++    if (threads.length === 0) return [];
++
++    const threadIds = threads.map(t => t.id);
++    const counts = await db
++      .select({
++        threadId: raMessages.threadId,
++        count: sql<number>`cast(count(*) as int)`,
++      })
++      .from(raMessages)
++      .where(inArray(raMessages.threadId, threadIds))
++      .groupBy(raMessages.threadId);
++
++    const countMap = new Map(counts.map(c => [c.threadId, c.count]));
++    return threads.map(t => ({ ...t, messageCount: countMap.get(t.id) ?? 0 }));
++  } catch {
++    return [];
++  }
++}
++```
++
++> **Import check**: Ensure `users` is imported from your schema at the top of
++> `storage.ts`. Search for your existing import of `raThreads` — `users` should
++> be in the same import block from `@shared/schema` or `../shared/schema`.
++
++---
++
++## Verification checklist
++
++After applying all patches and restarting the dev server:
++
++| # | What to check | Expected result |
++|---|---|---|
++| 1 | Admin portal top nav | Tab reads **"Ask Innovatr"** (not "Knowledge") |
++| 2 | Click "Ask Innovatr" tab | Lands on **"Company AI Settings"** sub-tab by default |
++| 3 | Sub-tab order | "Company AI Settings" is first, "Documents" is second |
++| 4 | Data Manager → link a document | Link persists after page reload; link list updates immediately |
++| 5 | Data Manager → document row | Shows **"Upload PDF"** if no file; **"Replace PDF"** if one exists |
++| 6 | Data Manager page layout | Migration Readiness panel is at the **bottom** of the page |
++| 7 | Ask Innovatr response | No `(Source: [COMPANY DATA] absence)` text in any response |
++| 8 | Admin RA → Token Budget section | Chevron collapses/expands the chart |
++| 9 | Admin RA → Token Budget | Search input filters companies by name live |
++| 10 | Admin RA → Token Budget | "At risk" and "Over budget" filter buttons work; chart rescales |
++| 11 | Admin RA → open a conversation | Stats bar shows Queries / Tokens / Est. spend |
++| 12 | Admin RA → AI message with tokens | Shows `N tokens · $X.XXXXX` below message |
++| 13 | Admin RA → thread list | User display name appears in violet under each thread title |
++| 14 | Admin RA → thread list | Date shows time as well as date (e.g. `03 Jul 2026 09:24`) |
++
++---
++
++## Rollback
++
++```bash
++# Replit: restore to the "before-v1.1-patch" checkpoint
++# Git:
++git reset --hard <checkpoint-sha>
++npm run dev
++```
++
++No `db:push` is needed for rollback — this patch makes no schema changes.
+-- 
+2.50.1
+
+
+From d6c2fec04d16f5b6ac5531c44ba146ceb256b95d Mon Sep 17 00:00:00 2001
+From: Replit Agent <agent@replit.com>
+Date: Fri, 3 Jul 2026 11:00:21 +0000
+Subject: [PATCH 4/4] Update staging setup and test suite documentation
+
+Saves the staging setup guide and the staging test suite as markdown files.
+
+Replit-Commit-Author: Agent
+Replit-Commit-Session-Id: 3548be53-8208-4bea-bb82-3f3a2980538b
+Replit-Commit-Checkpoint-Type: full_checkpoint
+Replit-Commit-Event-Id: 278ce40e-f2ec-4dd6-93e2-10e16b3fde6e
+Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/d3c6804e-bd4d-4dbd-8972-f77501a91dc8/3548be53-8208-4bea-bb82-3f3a2980538b/whdgpT6
+Replit-Helium-Checkpoint-Created: true
+---
+ migration-export/STAGING_SETUP.md      | 179 ++++++++++
+ migration-export/TEST_SUITE_STAGING.md | 465 +++++++++++++++++++++++++
+ 2 files changed, 644 insertions(+)
+ create mode 100644 migration-export/STAGING_SETUP.md
+ create mode 100644 migration-export/TEST_SUITE_STAGING.md
+
+diff --git a/migration-export/STAGING_SETUP.md b/migration-export/STAGING_SETUP.md
+new file mode 100644
+index 0000000..04a3df7
+--- /dev/null
++++ b/migration-export/STAGING_SETUP.md
+@@ -0,0 +1,179 @@
++# Staging Setup Guide — Ask Innovatr Staging (Replit Remix)
++
++**What this is**: Your staging project is an exact code copy of the main project.
++The database and tables already exist (created by Replit when you set up the project).
++These steps get you from a working database to a fully running app.
++
++**Time required**: approximately 10 minutes.
++
++---
++
++## What is already done
++
++- Database created and connected (Replit provisioned this automatically)
++- All database tables exist (copied or seeded from the main project)
++- Code is identical to the main project at the time of remix
++
++## What you still need to do
++
++Steps 1–5 below are required. Steps 6–7 are optional.
++
++---
++
++## Step 1 — Check the global AI settings row
++
++The AI system needs one special configuration row that controls query limits and
++the default AI provider. It may or may not have carried over with the database.
++
++1. Click the **Shell** tab at the bottom of the Replit screen.
++2. Click inside it so your cursor is active.
++3. Paste this command and press **Enter**:
++
++```
++node -e "const {Pool}=require('@neondatabase/serverless');const p=new Pool({connectionString:process.env.DATABASE_URL});p.query(\"SELECT count(*) FROM ra_settings WHERE company_id IS NULL\").then(r=>console.log('Global RA row count:',r.rows[0].count)).catch(e=>console.error(e.message))"
++```
++
++- If it prints **`Global RA row count: 1`** — you are good, skip to Step 2.
++- If it prints **`Global RA row count: 0`** — continue with Step 1b below.
++
++### Step 1b — Seed the AI settings row (only if Step 1 printed 0)
++
++Paste this entire block into the Shell and press **Enter**:
++
++```
++node -e "
++const { Pool } = require('@neondatabase/serverless');
++const pool = new Pool({ connectionString: process.env.DATABASE_URL });
++pool.query(\`
++  INSERT INTO ra_settings (
++    company_id, is_enabled, monthly_token_budget, tokens_used,
++    ai_provider, ai_model, max_tokens, credit_mode,
++    monthly_query_budget, queries_used, non_member_query_limit,
++    member_query_limit, query_budget_overridden
++  ) VALUES (
++    NULL, true, 500000, 0,
++    'openai', 'gpt-4o-mini', 7500, 'queries',
++    100, 0, 25, 25, false
++  ) ON CONFLICT DO NOTHING
++\`).then(() => { console.log('AI settings row created.'); process.exit(0); })
++  .catch(e => { console.error(e.message); process.exit(1); });
++"
++```
++
++You should see: `AI settings row created.`
++
++---
++
++## Step 2 — Add your OpenAI API key
++
++1. In the left-hand sidebar, click the **padlock icon** (labelled "Secrets" on hover).
++2. In the **Name** field type exactly:
++   ```
++   OPENAI_API_KEY
++   ```
++3. In the **Value** field, paste your OpenAI API key (starts with `sk-`).
++4. Click **"Add Secret"**.
++
++---
++
++## Step 3 — Add your Anthropic API key (if using Claude)
++
++Skip this step if you plan to use OpenAI only.
++
++1. In the Secrets panel, click **"New Secret"**.
++2. **Name**: `ANTHROPIC_API_KEY`
++3. **Value**: your Anthropic API key (starts with `sk-ant-`).
++4. Click **"Add Secret"**.
++
++---
++
++## Step 4 — Add the admin email address
++
++This is where budget alert emails and new order notifications are sent.
++
++1. In the Secrets panel, add a new secret.
++2. **Name**: `ADMIN_EMAIL`
++3. **Value**: your email address (e.g. `you@yourcompany.com`).
++4. Click **"Add Secret"**.
++
++---
++
++## Step 5 — Add the Dig integration token (optional)
++
++Only needed if you want the Dig research data integration to work in staging.
++Leave this out if you are not using Dig.
++
++1. **Name**: `DIG_ETL_SERVICE_TOKEN`
++2. **Value**: your Dig service token.
++3. Click **"Add Secret"**.
++
++---
++
++## Step 6 — Connect the Resend email integration (optional)
++
++Without this, the app works fully — budget alert emails and welcome emails just
++will not send. If you want emails to work in staging:
++
++1. In the left sidebar, look for **Tools** or the integrations icon (plug symbol).
++2. Find **Resend** in the integrations list and click **"Connect"**.
++3. Follow the prompts — you will need your Resend API key from resend.com.
++
++---
++
++## Step 7 — Start the app
++
++1. Click the **Run** button (green play triangle at the top), or find the
++   **"Start application"** workflow in the left sidebar and click its play button.
++2. Wait for the preview pane to appear on the right (30–60 seconds).
++3. The Innovatr homepage should load.
++
++---
++
++## Step 8 — Verify the app is working
++
++1. Open the app preview.
++2. Log in with the admin account:
++   - **Email**: `admin@innovatr.co.za`
++   - **Password**: `innovatr2024`
++3. Navigate to **Admin → Ask Innovatr** in the portal sidebar.
++4. You should see the **"Company AI Settings"** tab as the default landing view
++   (not "Documents" — this is one of the v1.1 changes).
++5. Press `Ctrl+K` (or `⌘K` on Mac) from any portal page — the Ask Innovatr bar
++   should open at the bottom of the screen.
++6. Type a question and press Enter — you should see a streaming response.
++
++---
++
++## Quick reference — secrets needed
++
++| Secret name | Required | What it's for |
++|---|---|---|
++| `DATABASE_URL` | Yes — already set by Replit | PostgreSQL connection |
++| `OPENAI_API_KEY` | Yes | Ask Innovatr AI queries + Data Manager analysis |
++| `ANTHROPIC_API_KEY` | Only if using Claude | Claude-based queries |
++| `ADMIN_EMAIL` | Recommended | Budget alerts, order notifications |
++| `DIG_ETL_SERVICE_TOKEN` | Only if using Dig | Dig research data proxy |
++
++> `INTERNAL_FILE_SECRET` — **do not set this manually**. It is generated
++> automatically at runtime and does not need to be in Secrets.
++
++---
++
++## Troubleshooting
++
++| Symptom | Fix |
++|---|---|
++| White screen / app won't load | Check the Shell for red errors. Usually a missing secret. |
++| "relation does not exist" error | Run `npm run db:push` in the Shell. |
++| "Budget exhausted" on first Ask query | Step 1 found 0 rows — repeat Step 1b. |
++| Login fails with correct password | Auto-seed may not have run. Restart the app and watch the console for "seeding completed". |
++| AI queries return an error | `OPENAI_API_KEY` is missing or incorrect — check Secrets. |
++| Emails not sending | Resend integration not connected (Step 6). App still works otherwise. |
++
++---
++
++## Run the test suite
++
++Once the app is running, open `migration-export/TEST_SUITE_STAGING.md` and work
++through TC-201 onwards. All of Group A (TC-201–TC-207) should pass before you
++test any features.
+diff --git a/migration-export/TEST_SUITE_STAGING.md b/migration-export/TEST_SUITE_STAGING.md
+new file mode 100644
+index 0000000..6bfa485
+--- /dev/null
++++ b/migration-export/TEST_SUITE_STAGING.md
+@@ -0,0 +1,465 @@
++# Test Suite — Ask Innovatr Staging
++**Version**: 1.0
++**Date**: 3 July 2026
++**Scope**: Full staging environment from first run — covers environment setup validation, all v1.1 polish changes, and core v1.0 feature smoke tests.
++
++Test IDs start at **TC-201** to avoid collision with the main project's existing test suite (TC-101 – TC-136).
++
++**Legend**: ✅ Pass · ❌ Fail · ⚠️ Partial
++
++---
++
++## Group A — Environment Setup
++
++### TC-201 — App starts without errors
++**Steps**:
++1. Click Run / Start application in Replit.
++2. Wait for the preview pane to load.
++3. Check the Console tab for any red error lines.
++
++**Expected**: Innovatr homepage loads in the preview. No red TypeScript or server errors in the console.
++
++---
++
++### TC-202 — Database tables created
++**Steps**:
++1. Open the Shell tab.
++2. Run: `npm run db:push`
++
++**Expected**: Output contains no errors. Tables already exist — the command is a no-op and exits cleanly.
++
++---
++
++### TC-203 — Demo seed data present
++**Steps**:
++1. Open the Shell.
++2. Run:
++```
++node -e "const {Pool}=require('@neondatabase/serverless');const p=new Pool({connectionString:process.env.DATABASE_URL});p.query('SELECT count(*) FROM companies').then(r=>console.log('Companies:',r.rows[0].count)).catch(e=>console.error(e.message))"
++```
++
++**Expected**: Prints `Companies: 2` or higher.
++
++---
++
++### TC-204 — Global AI settings row exists
++**Steps**:
++1. Open the Shell.
++2. Run:
++```
++node -e "const {Pool}=require('@neondatabase/serverless');const p=new Pool({connectionString:process.env.DATABASE_URL});p.query(\"SELECT count(*) FROM ra_settings WHERE company_id IS NULL\").then(r=>console.log('Global RA row:',r.rows[0].count)).catch(e=>console.error(e.message))"
++```
++
++**Expected**: Prints `Global RA row: 1`. If `0`, run the seed SQL from the staging setup guide (Step 10).
++
++---
++
++### TC-205 — Admin login works
++**Steps**:
++1. Open the app preview.
++2. Click the login button.
++3. Enter email `admin@innovatr.co.za` and password `innovatr2024`.
++4. Click Sign In.
++
++**Expected**: Redirected to the member portal dashboard. Admin-only nav items are visible in the sidebar.
++
++---
++
++### TC-206 — Member login works
++**Steps**:
++1. Log out if already logged in.
++2. Log in with a seeded member account.
++3. Click Sign In.
++
++**Expected**: Redirected to the member portal. Admin-only nav items are **not** visible.
++
++---
++
++### TC-207 — Logout works
++**Steps**:
++1. While logged in, find the logout button (bottom of the sidebar or user dropdown).
++2. Click Logout.
++
++**Expected**: Redirected to homepage or login. Navigating to `/portal` redirects back to login.
++
++---
++
++## Group B — Admin Navigation (v1.1)
++
++### TC-208 — Top admin tab is labelled "Ask Innovatr"
++**Steps**:
++1. Log in as admin.
++2. Navigate to the admin page (`/portal/admin`).
++3. Look at the tab row across the top.
++
++**Expected**: One tab reads **"Ask Innovatr"** — not "Knowledge".
++
++---
++
++### TC-209 — Clicking "Ask Innovatr" lands on "Company AI Settings" by default
++**Steps**:
++1. Click the **"Ask Innovatr"** tab.
++
++**Expected**: The default visible sub-tab is **"Company AI Settings"** — not "Documents".
++
++---
++
++### TC-210 — Sub-tab order is correct
++**Steps**:
++1. On the Ask Innovatr admin tab, look at the two sub-tabs.
++
++**Expected**: **"Company AI Settings"** is the first (left) tab; **"Documents"** is second.
++
++---
++
++## Group C — Admin RA: Token Budget Overview (v1.1)
++
++### TC-211 — Token Budget Overview is visible by default
++**Steps**:
++1. Navigate to Admin → Ask Innovatr → Company AI Settings.
++2. Scroll down to the Token Budget Overview bar chart.
++
++**Expected**: Chart is visible and shows at least one company row.
++
++---
++
++### TC-212 — Chart collapses on chevron click
++**Steps**:
++1. Find the **chevron icon** (▲/▼) in the top-right of the Token Budget Overview header.
++2. Click it.
++
++**Expected**: Chart body disappears. Only the header remains. Icon direction reverses.
++
++---
++
++### TC-213 — Chart re-expands on second chevron click
++**Steps**:
++1. With chart collapsed, click the chevron again.
++
++**Expected**: Chart body reappears.
++
++---
++
++### TC-214 — Search input filters companies by name
++**Steps**:
++1. Expand the chart if collapsed.
++2. Type part of a known company name in the search input (magnifying glass icon).
++
++**Expected**: Only matching companies remain. Chart rescales to the filtered set.
++
++---
++
++### TC-215 — Search shows empty state when no match
++**Steps**:
++1. Type `zzz` (or any string matching no company name) in the search input.
++
++**Expected**: "No companies match your filter." message appears.
++
++---
++
++### TC-216 — "All" filter shows all companies
++**Steps**:
++1. Click the **"All"** filter button.
++
++**Expected**: All companies visible. "All" button appears selected/highlighted.
++
++---
++
++### TC-217 — "At risk (≥80%)" filter works
++**Steps**:
++1. Click **"At risk (≥80%)"**.
++
++**Expected**: Only companies at 80%–99% budget consumption shown (or empty state if none).
++
++---
++
++### TC-218 — "Over budget (≥100%)" filter works
++**Steps**:
++1. Click **"Over budget (≥100%)"**.
++
++**Expected**: Only companies at or above 100% budget shown (or empty state if none).
++
++---
++
++## Group D — Admin RA: Conversation Inspector (v1.1)
++
++### TC-219 — Thread list shows user display name
++**Steps**:
++1. In Admin → Ask Innovatr → Company AI Settings, select a company with threads.
++2. Find the conversation thread list for that company.
++3. Look at each thread card.
++
++**Expected**: A user display name appears in **violet** below each thread title.
++
++---
++
++### TC-220 — Thread list shows date and time
++**Steps**:
++1. In the same thread list, look at the date shown on each card.
++
++**Expected**: Date includes time — e.g. `03 Jul 2026 09:24` — not just `03 Jul 2026`.
++
++---
++
++### TC-221 — Opening a thread shows the stats bar
++**Steps**:
++1. Click on any thread.
++2. Look at the top of the message area (above the first message).
++
++**Expected**: A compact bar shows three stats: **Queries**, **Tokens**, **Est. spend**.
++
++---
++
++### TC-222 — Stats bar Queries count is accurate
++**Steps**:
++1. Note the Queries number in the stats bar.
++2. Count the violet (user) message bubbles in the conversation below.
++
++**Expected**: Queries number matches the count of user messages.
++
++---
++
++### TC-223 — Stats bar shows Tokens count
++**Expected**: A non-zero number is shown (assuming the thread has at least one AI response with token data).
++
++---
++
++### TC-224 — Est. spend colour is correct
++**Expected**: Green when spend is < $0.01; coral/red when ≥ $0.01.
++
++---
++
++### TC-225 — AI messages show per-message token count and spend
++**Steps**:
++1. Look at AI (assistant) messages in the open conversation — left-aligned, grey background.
++
++**Expected**: A small line beneath each AI message reads e.g. `1,234 tokens · $0.00046`.
++
++---
++
++### TC-226 — User messages have no token/spend footer
++**Steps**:
++1. Look at user messages — right-aligned, violet background.
++
++**Expected**: No token count or spend line beneath user messages.
++
++---
++
++## Group E — Ask Innovatr Bar (v1.0 core)
++
++### TC-227 — Ask bar opens with keyboard shortcut
++**Steps**:
++1. Log in, navigate to the portal dashboard.
++2. Press `Ctrl+K` (Windows/Linux) or `⌘K` (Mac).
++
++**Expected**: Ask Innovatr floating bar opens at the bottom of the screen.
++
++---
++
++### TC-228 — Ask bar present on Explore phase page
++**Steps**:
++1. Navigate to the Explore phase.
++2. Look at the bottom of the screen.
++
++**Expected**: Ask Innovatr bar is visible or accessible via keyboard shortcut.
++
++---
++
++### TC-229 — Submitting a question returns a streamed response
++**Steps**:
++1. Open the Ask bar.
++2. Type `What are the latest consumer trends?`
++3. Press Enter or click Send.
++
++**Expected**: Response streams in word by word. No error message.
++
++---
++
++### TC-230 — No raw source annotations in response
++**Steps**:
++1. After TC-229, read through the full response text.
++
++**Expected**: No text like `(Source: [COMPANY DATA] absence)` or `(Source: [TRENDS] absence)` anywhere.
++
++---
++
++### TC-231 — "Training Knowledge" capitalisation is correct
++**Steps**:
++1. Ask a question likely answered from base training, e.g. `What is market segmentation?`
++2. Look at any source labels in the response.
++
++**Expected**: Label reads `(Source: Training Knowledge)` with capital T and K — never all-lowercase.
++
++---
++
++### TC-232 — Source selector changes data source
++**Steps**:
++1. Open the Ask bar.
++2. Select **"Innovatr Trend Library"** as the source.
++3. Submit a question about market trends.
++
++**Expected**: Response references Innovatr reports. Citations panel shows report titles.
++
++---
++
++## Group F — Data Manager (v1.0 core + v1.1 fixes)
++
++### TC-233 — Data Manager page loads
++**Steps**:
++1. Log in as admin.
++2. Navigate to Ask Innovatr → Documents tab.
++
++**Expected**: Data Manager pipeline board loads with status columns and any existing documents.
++
++---
++
++### TC-234 — Upload PDF button always visible
++**Steps**:
++1. In the document list, find a document that already has a PDF attached.
++
++**Expected**: Button reads **"Replace PDF"** — not hidden. For documents with no file, button reads **"Upload PDF"**.
++
++---
++
++### TC-235 — Upload a new PDF
++**Steps**:
++1. Click **"Upload PDF"** on a document row with no file.
++2. Select a PDF from your computer.
++
++**Expected**: Document row updates; status begins changing as processing starts.
++
++---
++
++### TC-236 — Link two documents
++**Steps**:
++1. Open any document's detail view.
++2. Find the Links section.
++3. Select another document and click **"Add link"**.
++
++**Expected**: Linked document appears in the links list immediately without page reload.
++
++---
++
++### TC-237 — Document link persists after page reload
++**Steps**:
++1. After TC-236, reload the page.
++2. Re-open the same document's detail view.
++
++**Expected**: The link from TC-236 is still there.
++
++---
++
++### TC-238 — Remove a document link
++**Steps**:
++1. In the links list, click the remove/unlink button.
++
++**Expected**: Link disappears from the list immediately without page reload.
++
++---
++
++### TC-239 — Migration Readiness panel is last on the page
++**Steps**:
++1. On the Data Manager page, scroll from top to bottom.
++
++**Expected**: Pipeline board and document list appear **above** the Migration Readiness panel. Readiness panel is the last element.
++
++---
++
++## Group G — Research Assistant (v1.0 core)
++
++### TC-240 — Research Assistant accessible from Explore phase
++**Steps**:
++1. Navigate to the Explore phase.
++2. Look for a Research Assistant chat panel.
++
++**Expected**: Chat interface is visible with text input and source selector.
++
++---
++
++### TC-241 — Sending a message in a new thread works
++**Steps**:
++1. Type a message in the Research Assistant and press Send.
++
++**Expected**: New thread created. AI response streams back.
++
++---
++
++### TC-242 — Thread is visible on Conversations page
++**Steps**:
++1. After TC-241, navigate to `/portal/conversations` (sidebar: "Conversations").
++
++**Expected**: Thread from TC-241 appears in the list with a message preview.
++
++---
++
++### TC-243 — Archiving a thread removes it from the active list
++**Steps**:
++1. On the Conversations page, click the archive/delete icon on the thread from TC-241.
++
++**Expected**: Thread disappears from the active list. No error.
++
++---
++
++## Group H — My Documents (v1.0 core)
++
++### TC-244 — My Documents page loads
++**Steps**:
++1. Log in as a member (non-admin).
++2. Navigate to `/portal/my-documents` via the sidebar.
++
++**Expected**: My Documents page loads.
++
++---
++
++### TC-245 — Upload a document
++**Steps**:
++1. Click the upload button.
++2. Select a PDF, DOCX, or CSV file.
++
++**Expected**: Document appears in the list with a processing status indicator.
++
++---
++
++### TC-246 — Uploaded document appears in Ask bar source selector
++**Steps**:
++1. After TC-245, wait for status to reach "AI Ready" (refresh to check).
++2. Open the Ask bar.
++3. Check the source selector options.
++
++**Expected**: "My Documents" is available as a source.
++
++---
++
++## Group I — Regression: Core Site Pages
++
++### TC-247 — Homepage loads
++Navigate to the root URL.
++**Expected**: Innovatr homepage renders with hero, services, and pricing sections.
++
++### TC-248 — Contact page loads
++Navigate to `/contact`.
++**Expected**: Contact form renders without errors.
++
++### TC-249 — Portal redirects unauthenticated users
++While logged out, navigate to `/portal`.
++**Expected**: Redirected to login — not a white screen or 404.
++
++### TC-250 — Ask Innovatr standalone page loads
++Navigate to `/portal/ask`.
++**Expected**: Full-page Ask Innovatr experience renders with source selector and input bar.
++
++---
++
++## Pass Criteria Summary
++
++| Group | TCs | Gate |
++|---|---|---|
++| A — Environment setup | TC-201 – TC-207 | All must pass before continuing |
++| B — Admin navigation (v1.1) | TC-208 – TC-210 | All must pass |
++| C — Token budget chart (v1.1) | TC-211 – TC-218 | All must pass |
++| D — Conversation inspector (v1.1) | TC-219 – TC-226 | All must pass |
++| E — Ask bar core | TC-227 – TC-232 | TC-229, TC-230, TC-231 are critical |
++| F — Data Manager core + fixes | TC-233 – TC-239 | TC-234, TC-237 are v1.1 regression checks |
++| G — Research Assistant | TC-240 – TC-243 | Smoke test — TC-241 is critical |
++| H — My Documents | TC-244 – TC-246 | Smoke test |
++| I — Regression | TC-247 – TC-250 | All must pass |
+-- 
+2.50.1
+

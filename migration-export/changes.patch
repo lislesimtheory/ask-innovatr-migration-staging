@@ -1,0 +1,731 @@
+diff --git a/client/src/components/portal/AskInnovatrBar.tsx b/client/src/components/portal/AskInnovatrBar.tsx
+index 84f9d83..cf14470 100644
+--- a/client/src/components/portal/AskInnovatrBar.tsx
++++ b/client/src/components/portal/AskInnovatrBar.tsx
+@@ -858,7 +858,13 @@ export function AskInnovatrBar({
+       setReportsOn(next);
+     }
+     if (key === "docs") setDocsOn(p => !p);
+-    if (key === "deep") setDeepOn(p => !p);
++    if (key === "deep") {
++      const next = !deepOn;
++      setDeepOn(next);
++      if (next && !trendsOn && !studiesOn && !reportsOn && !docsOn) {
++        setTrendsOn(true);
++      }
++    }
+   };
+ 
+   // ── Send ──────────────────────────────────────────────────────────────────
+@@ -1883,8 +1889,23 @@ export function AskInnovatrBar({
+   }
+ 
+   // ── Inline markdown helpers ────────────────────────────────────────────────
++  function cleanSourceAnnotations(text: string): string {
++    return text
++      // Remove (Source: ...) when the source text indicates absence / unavailability
++      .replace(
++        /\(Source:\s*(?:[^\)]*\babsence\b[^\)]*|\[COMPANY DATA\][^\)]*)\)/gi,
++        ""
++      )
++      // Capitalise known lowercase source labels
++      .replace(/\(Source:\s*training knowledge\s*\)/gi, "(Source: Training Knowledge)")
++      // Strip any double spaces left behind after removal
++      .replace(/  +/g, " ")
++      .trim();
++  }
++
+   function renderInlineMd(text: string, key?: number) {
+-    const parts = text.split(/\*\*(.+?)\*\*/g);
++    const cleaned = cleanSourceAnnotations(text);
++    const parts = cleaned.split(/\*\*(.+?)\*\*/g);
+     return (
+       <span key={key}>
+         {parts.map((part, i) =>
+@@ -1936,25 +1957,25 @@ export function AskInnovatrBar({
+     const flushAll = () => { flushBullets(); flushNumbered(); };
+ 
+     for (const line of lines) {
+-      if (/^# /.test(line) && !/^## /.test(line)) {
++      if (/^#{3}\s+/.test(line)) {
+         flushAll();
+         elements.push(
+-          <div key={keyIdx++} className="font-bold text-base mt-4 mb-1 border-b pb-0.5" style={{ color: VDK, borderColor: accentColor + "30" }}>
+-            {renderInlineMd(line.slice(2).trim())}
++          <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: accentColor }}>
++            {renderInlineMd(line.replace(/^#{3}\s*/, "").trim())}
+           </div>
+         );
+-      } else if (/^## /.test(line)) {
++      } else if (/^#{2}\s+/.test(line)) {
+         flushAll();
+         elements.push(
+           <div key={keyIdx++} className="font-semibold text-sm mt-3 mb-0.5" style={{ color: VDK }}>
+-            {renderInlineMd(line.slice(3).trim())}
++            {renderInlineMd(line.replace(/^#{2}\s*/, "").trim())}
+           </div>
+         );
+-      } else if (/^### /.test(line)) {
++      } else if (/^#{1}\s+/.test(line)) {
+         flushAll();
+         elements.push(
+-          <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: accentColor }}>
+-            {renderInlineMd(line.slice(4).trim())}
++          <div key={keyIdx++} className="font-bold text-base mt-4 mb-1 border-b pb-0.5" style={{ color: VDK, borderColor: accentColor + "30" }}>
++            {renderInlineMd(line.replace(/^#{1}\s*/, "").trim())}
+           </div>
+         );
+       } else if (/^[-*] /.test(line)) {
+diff --git a/client/src/pages/portal/AdminDataManager.tsx b/client/src/pages/portal/AdminDataManager.tsx
+index fffa856..3e94eb1 100644
+--- a/client/src/pages/portal/AdminDataManager.tsx
++++ b/client/src/pages/portal/AdminDataManager.tsx
+@@ -935,16 +935,20 @@ function DocDetailPanel({
+ 
+   const handleAddLink = async () => {
+     if (!linkTargetId) return;
++    const targetId = linkTargetId;
+     setLinking(true);
+     try {
+       const res = await fetch(`/api/admin/data-manager/${docId}/links`, {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+-        body: JSON.stringify({ targetId: linkTargetId }),
++        credentials: "include",
++        body: JSON.stringify({ targetId }),
+       });
+       if (!res.ok) throw new Error((await res.json()).error ?? "Link failed");
+       setLinkTargetId("");
+       await refetchLinks();
++      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/links"] });
++      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", targetId, "links"] });
+       toast({ title: "Documents linked", description: "Both documents will now be included together in AI queries." });
+     } catch (err: any) {
+       toast({ title: "Link failed", description: err.message, variant: "destructive" });
+@@ -956,9 +960,11 @@ function DocDetailPanel({
+   const handleRemoveLink = async (linkedId: string) => {
+     setUnlinkingId(linkedId);
+     try {
+-      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE" });
++      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE", credentials: "include" });
+       if (!res.ok) throw new Error((await res.json()).error ?? "Unlink failed");
+       await refetchLinks();
++      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/links"] });
++      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", linkedId, "links"] });
+       toast({ title: "Link removed" });
+     } catch (err: any) {
+       toast({ title: "Unlink failed", description: err.message, variant: "destructive" });
+@@ -1783,7 +1789,7 @@ export default function AdminDataManager() {
+         </Card>
+       ) : (
+         <div className={`grid gap-4 items-start ${selectedDocId ? "grid-cols-1 lg:grid-cols-[1fr_420px]" : "grid-cols-1"}`}>
+-          <div className="space-y-4">
++          <div className="flex flex-col gap-4">
+ 
+             {/* ── Migration Readiness Panel ──────────────────────────────────── */}
+             {(() => {
+@@ -1837,7 +1843,7 @@ export default function AdminDataManager() {
+               const MATRIX_COLS = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
+ 
+               return (
+-                <Card className={`border ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
++                <Card className={`border order-last ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
+                   <button
+                     type="button"
+                     onClick={() => setShowReadiness(v => !v)}
+@@ -2513,80 +2519,11 @@ export default function AdminDataManager() {
+                                 )}
+                               </div>
+                               {doc.extractionStatus === "ai_ready" && (adminDocLinksMap[doc.id]?.length ?? 0) > 0 && (
+-                                <div className="flex flex-wrap gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
+-                                  {(adminDocLinksMap[doc.id] ?? []).map(linkedId => {
+-                                    const linkedDoc = docs.find(d => d.id === linkedId);
+-                                    if (!linkedDoc) return null;
+-                                    return (
+-                                      <span
+-                                        key={linkedId}
+-                                        className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-700 max-w-[220px] truncate"
+-                                        title={linkedDoc.friendlyName || linkedDoc.originalName}
+-                                      >
+-                                        <Layers className="w-2.5 h-2.5 shrink-0" />
+-                                        <span className="truncate">{linkedDoc.friendlyName || linkedDoc.originalName}</span>
+-                                      </span>
+-                                    );
+-                                  })}
+-                                </div>
+-                              )}
+-                              {doc.extractionStatus === "ai_ready" && (
+-                                <div className="flex items-center gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
+-                                  <Select
+-                                    value={inlineLinkTargets[doc.id] ?? ""}
+-                                    onValueChange={v => setInlineLinkTargets(prev => ({ ...prev, [doc.id]: v }))}
+-                                  >
+-                                    <SelectTrigger className="h-7 text-[11px] min-w-0 flex-1 border-violet-200" data-testid={`select-inline-link-${doc.id}`}>
+-                                      <SelectValue placeholder="Link to related document…" />
+-                                    </SelectTrigger>
+-                                    <SelectContent>
+-                                      {(() => {
+-                                        const alreadyLinked = new Set(adminDocLinksMap[doc.id] ?? []);
+-                                        return docs.filter(d =>
+-                                          d.id !== doc.id &&
+-                                          d.docType === doc.docType &&
+-                                          d.source === "data_manager" &&
+-                                          d.extractionStatus === "ai_ready" &&
+-                                          !alreadyLinked.has(d.id)
+-                                        ).map(d => (
+-                                          <SelectItem key={d.id} value={d.id}>{d.friendlyName || d.originalName}</SelectItem>
+-                                        ));
+-                                      })()}
+-                                    </SelectContent>
+-                                  </Select>
+-                                  <Button
+-                                    size="sm"
+-                                    variant="outline"
+-                                    className="h-7 px-2 text-[11px] shrink-0 border-violet-300 text-violet-700"
+-                                    disabled={!inlineLinkTargets[doc.id] || inlineLinkingId === doc.id}
+-                                    onClick={async () => {
+-                                      const targetId = inlineLinkTargets[doc.id];
+-                                      if (!targetId) return;
+-                                      setInlineLinkingId(doc.id);
+-                                      try {
+-                                        const res = await fetch(`/api/admin/data-manager/${doc.id}/links`, {
+-                                          method: "POST",
+-                                          headers: { "Content-Type": "application/json" },
+-                                          body: JSON.stringify({ targetId }),
+-                                        });
+-                                        const data = await res.json();
+-                                        if (!res.ok) throw new Error(data.error ?? "Failed to link");
+-                                        setInlineLinkTargets(prev => { const n = { ...prev }; delete n[doc.id]; return n; });
+-                                        refetchLinksMap();
+-                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", doc.id, "links"] });
+-                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", targetId, "links"] });
+-                                        toast({ title: "Documents linked", description: "These documents will now be included together in AI queries." });
+-                                      } catch (err: any) {
+-                                        toast({ title: "Link failed", description: err.message, variant: "destructive" });
+-                                      } finally {
+-                                        setInlineLinkingId(null);
+-                                      }
+-                                    }}
+-                                    data-testid={`button-inline-link-${doc.id}`}
+-                                    title="Link these documents"
+-                                  >
+-                                    {inlineLinkingId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Layers className="w-3 h-3" />}
+-                                  </Button>
++                                <div className="flex items-center gap-1 mt-1.5">
++                                  <Layers className="w-2.5 h-2.5 text-violet-500 shrink-0" />
++                                  <span className="text-[10px] text-violet-600 font-medium">
++                                    {adminDocLinksMap[doc.id].length} linked
++                                  </span>
+                                 </div>
+                               )}
+                               {(doc.storageKey || doc.fileUrl) && (
+@@ -2766,14 +2703,12 @@ export default function AdminDataManager() {
+                                       Re-extract
+                                     </Button>
+                                   )}
+-                                  {canUploadPdf && !canReExtract && (
+-                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
+-                                      disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
+-                                      data-testid={`button-upload-pdf-${doc.id}`}>
+-                                      {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
+-                                      Upload PDF
+-                                    </Button>
+-                                  )}
++                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
++                                    disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
++                                    data-testid={`button-upload-pdf-${doc.id}`}>
++                                    {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
++                                    {hasFile ? "Replace PDF" : "Upload PDF"}
++                                  </Button>
+                                   {doc.extractionStatus === "ai_ready" && (
+                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
+                                       onClick={() => {
+@@ -2852,7 +2787,7 @@ export default function AdminDataManager() {
+                                     ) : (
+                                       <span className="text-[11px] text-amber-600">No body text</span>
+                                     )}
+-                                    {hasAnalysis && r.dmAiIndustry && (
++                                    {r.dmAiIndustry && (
+                                       <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
+                                     )}
+                                     <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+@@ -2921,7 +2856,7 @@ export default function AdminDataManager() {
+                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
+                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
+                                     <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
+-                                    {hasAnalysis && s.dmAiIndustry && (
++                                    {s.dmAiIndustry && (
+                                       <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
+                                     )}
+                                     <Badge className={`text-[10px] px-1.5 py-0 ${s.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+diff --git a/client/src/pages/portal/AdminKnowledge.tsx b/client/src/pages/portal/AdminKnowledge.tsx
+index 3176157..455d2ac 100644
+--- a/client/src/pages/portal/AdminKnowledge.tsx
++++ b/client/src/pages/portal/AdminKnowledge.tsx
+@@ -4,13 +4,13 @@ import AdminDataManager from "./AdminDataManager";
+ import AdminRA from "./AdminRA";
+ 
+ const TABS = [
++  { value: "ai" as const, label: "Company AI Settings", icon: Brain },
+   { value: "documents" as const, label: "Documents", icon: Database },
+-  { value: "ai" as const, label: "Ask Innovatr", icon: Brain },
+ ];
+ type KnowledgeTab = typeof TABS[number]["value"];
+ 
+ export default function AdminKnowledge() {
+-  const [activeTab, setActiveTab] = useState<KnowledgeTab>("documents");
++  const [activeTab, setActiveTab] = useState<KnowledgeTab>("ai");
+ 
+   return (
+     <div>
+@@ -32,8 +32,8 @@ export default function AdminKnowledge() {
+         ))}
+       </div>
+ 
+-      {activeTab === "documents" && <AdminDataManager />}
+       {activeTab === "ai" && <AdminRA />}
++      {activeTab === "documents" && <AdminDataManager />}
+     </div>
+   );
+ }
+diff --git a/client/src/pages/portal/AdminPortal.tsx b/client/src/pages/portal/AdminPortal.tsx
+index bb2aa0a..931d18a 100644
+--- a/client/src/pages/portal/AdminPortal.tsx
++++ b/client/src/pages/portal/AdminPortal.tsx
+@@ -26,7 +26,7 @@ const ADMIN_TABS: { value: AdminTab; label: string; testId: string }[] = [
+   { value: "orders",      label: "Orders",       testId: "tab-admin-orders" },
+   { value: "offers",      label: "Offers",       testId: "tab-admin-offers" },
+   { value: "casestudies", label: "Case Studies", testId: "tab-admin-casestudies" },
+-  { value: "knowledge",   label: "Knowledge",    testId: "tab-admin-knowledge" },
++  { value: "knowledge",   label: "Ask Innovatr", testId: "tab-admin-knowledge" },
+ ];
+ 
+ export default function AdminPortal() {
+diff --git a/client/src/pages/portal/AdminRA.tsx b/client/src/pages/portal/AdminRA.tsx
+index bce6fbe..0f32748 100644
+--- a/client/src/pages/portal/AdminRA.tsx
++++ b/client/src/pages/portal/AdminRA.tsx
+@@ -2,7 +2,7 @@ import { useState } from "react";
+ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+ import { apiRequest } from "@/lib/queryClient";
+ import { useToast } from "@/hooks/use-toast";
+-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User } from "lucide-react";
++import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search } from "lucide-react";
+ import { INDUSTRY_TAGS } from "@shared/tagConfig";
+ import { Skeleton } from "@/components/ui/skeleton";
+ import {
+@@ -188,11 +188,14 @@ interface AdminRaThread {
+   title: string | null;
+   sources: string;
+   userId: string;
++  userName?: string | null;
+   createdAt: string;
+   updatedAt: string;
+   messageCount: number;
+ }
+ 
++const SPEND_RATE = 0.000000375; // blended GPT-4o-mini rate per token
++
+ interface AdminRaMessage {
+   id: string;
+   threadId: string;
+@@ -345,8 +348,22 @@ function ConversationPanel({
+                   : `Conversations — ${companyName}`}
+               </div>
+               {selectedThreadId && selectedThread && (
+-                <div className="text-[10px]" style={{ color: N400 }}>
+-                  {SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources} · {selectedThread.messageCount} messages
++                <div className="text-[10px] flex items-center gap-1.5 flex-wrap" style={{ color: N400 }}>
++                  <span>{SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources}</span>
++                  <span>·</span>
++                  <span>{selectedThread.messageCount} msg{selectedThread.messageCount !== 1 ? "s" : ""}</span>
++                  {selectedThread.userName && (
++                    <>
++                      <span>·</span>
++                      <span style={{ color: VIO }}>{selectedThread.userName}</span>
++                    </>
++                  )}
++                  <span>·</span>
++                  <span>
++                    {new Date(selectedThread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
++                    {" "}
++                    {new Date(selectedThread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
++                  </span>
+                 </div>
+               )}
+             </div>
+@@ -516,6 +533,7 @@ function ConversationPanel({
+               <div>
+                 {displayList.map((thread, i) => {
+                   const dateStr = new Date(thread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
++                  const timeStr = new Date(thread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+                   return (
+                     <div
+                       key={thread.id}
+@@ -535,6 +553,11 @@ function ConversationPanel({
+                           <div className="text-sm font-medium truncate" style={{ color: VDK }}>
+                             {thread.title ?? "Untitled thread"}
+                           </div>
++                          {thread.userName && (
++                            <div className="text-[10px] font-medium truncate mt-0.5" style={{ color: VIO }}>
++                              {thread.userName}
++                            </div>
++                          )}
+                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                               style={{ background: tab === "archived" ? "#F5F5F5" : VIO_LT, color: tab === "archived" ? N400 : VIO }}>
+@@ -543,7 +566,7 @@ function ConversationPanel({
+                             <span className="text-[10px]" style={{ color: N400 }}>
+                               {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
+                             </span>
+-                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
++                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr} {timeStr}</span>
+                           </div>
+                         </div>
+                       </button>
+@@ -574,35 +597,71 @@ function ConversationPanel({
+               <div className="flex items-center justify-center h-full">
+                 <p className="text-sm" style={{ color: N400 }}>No messages in this thread.</p>
+               </div>
+-            ) : (
+-              <div className="px-4 py-4 space-y-3">
+-                {messages.map(msg => (
++            ) : (() => {
++              const queryCount = messages.filter(m => m.role === "user").length;
++              const totalTokens = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
++              const totalSpend = totalTokens * SPEND_RATE;
++              return (
++                <>
++                  {/* Thread stats bar */}
+                   <div
+-                    key={msg.id}
+-                    className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
++                    className="flex items-center gap-4 px-5 py-2.5 flex-shrink-0 flex-wrap"
++                    style={{ borderBottom: `1px solid ${N200}`, background: `${VIO}06` }}
+                   >
+-                    {msg.role !== "user" && (
+-                      <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
+-                        <Brain className="w-3.5 h-3.5 text-white" />
+-                      </div>
+-                    )}
+-                    <div
+-                      className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
+-                      style={
+-                        msg.role === "user"
+-                          ? { background: VIO, color: "#fff" }
+-                          : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
+-                      }
+-                    >
+-                      {msg.content}
+-                      {msg.tokenCount != null && msg.tokenCount > 0 && (
+-                        <div className="mt-1 text-[9px] opacity-50">{msg.tokenCount.toLocaleString()} tokens</div>
+-                      )}
++                    <div className="flex items-center gap-1.5">
++                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries</span>
++                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{queryCount}</span>
++                    </div>
++                    <div className="w-px h-3" style={{ background: N200 }} />
++                    <div className="flex items-center gap-1.5">
++                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
++                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{totalTokens.toLocaleString()}</span>
++                    </div>
++                    <div className="w-px h-3" style={{ background: N200 }} />
++                    <div className="flex items-center gap-1.5">
++                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
++                      <span className="text-[10px] font-bold" style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
++                        ${totalSpend.toFixed(4)}
++                      </span>
+                     </div>
+                   </div>
+-                ))}
+-              </div>
+-            )
++                  <div className="px-4 py-4 space-y-3">
++                    {messages.map(msg => {
++                      const msgSpend = (msg.tokenCount ?? 0) * SPEND_RATE;
++                      return (
++                        <div
++                          key={msg.id}
++                          className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
++                        >
++                          {msg.role !== "user" && (
++                            <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
++                              <Brain className="w-3.5 h-3.5 text-white" />
++                            </div>
++                          )}
++                          <div
++                            className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
++                            style={
++                              msg.role === "user"
++                                ? { background: VIO, color: "#fff" }
++                                : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
++                            }
++                          >
++                            {msg.content}
++                            {msg.tokenCount != null && msg.tokenCount > 0 && (
++                              <div className="mt-1.5 flex items-center gap-2 text-[9px] opacity-60">
++                                <span>{msg.tokenCount.toLocaleString()} tokens</span>
++                                <span>·</span>
++                                <span>${msgSpend.toFixed(5)}</span>
++                              </div>
++                            )}
++                          </div>
++                        </div>
++                      );
++                    })}
++                  </div>
++                </>
++              );
++            })()
+           )}
+         </div>
+       </div>
+@@ -1811,67 +1870,156 @@ function UsageTooltip({ active, payload }: CustomTooltipProps) {
+   );
+ }
+ 
++type TierFilter = "all" | "warning" | "critical";
++
+ function UsageBarChart({ rows }: { rows: ChartRow[] }) {
++  const [open, setOpen] = useState(true);
++  const [search, setSearch] = useState("");
++  const [tier, setTier] = useState<TierFilter>("all");
++
+   if (rows.length === 0) return null;
+ 
++  const filtered = rows.filter(r => {
++    const nameMatch = r.name.toLowerCase().includes(search.toLowerCase());
++    const tierMatch =
++      tier === "all"      ? true :
++      tier === "warning"  ? r.pct >= 80 && r.pct < 100 :
++                            r.pct >= 100;
++    return nameMatch && tierMatch;
++  });
++
++  const TIER_OPTS: { key: TierFilter; label: string; activeColor: string }[] = [
++    { key: "all",      label: "All",               activeColor: VIO     },
++    { key: "warning",  label: "At risk (≥80%)",    activeColor: AMBER_DK },
++    { key: "critical", label: "Over budget (≥100%)", activeColor: CORAL  },
++  ];
++
+   return (
+     <div className="portal-card overflow-hidden" data-testid="ra-usage-chart">
+-      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
+-        <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
+-        <div className="text-xs mt-0.5 flex items-center gap-4" style={{ color: N500 }}>
+-          <span>Usage as a percentage of monthly token budget per company.</span>
+-          <span className="flex items-center gap-3 ml-auto shrink-0">
+-            <span className="flex items-center gap-1">
+-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
+-              &lt;80%
+-            </span>
+-            <span className="flex items-center gap-1">
+-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
+-              80–99%
+-            </span>
+-            <span className="flex items-center gap-1">
+-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
+-              ≥100%
+-            </span>
+-          </span>
++      {/* ── Collapsible header ── */}
++      <button
++        type="button"
++        className="w-full text-left px-6 py-4 flex items-start gap-2 hover-elevate"
++        style={{ borderBottom: open ? `1px solid ${N200}` : undefined }}
++        onClick={() => setOpen(v => !v)}
++        data-testid="button-toggle-budget-overview"
++      >
++        <div className="flex-1 min-w-0">
++          <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
++          {open && (
++            <div className="text-xs mt-0.5 flex items-center gap-4 flex-wrap" style={{ color: N500 }}>
++              <span>Usage as a percentage of monthly token budget per company.</span>
++              <span className="flex items-center gap-3 ml-auto shrink-0">
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
++                  &lt;80%
++                </span>
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
++                  80–99%
++                </span>
++                <span className="flex items-center gap-1">
++                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
++                  ≥100%
++                </span>
++              </span>
++            </div>
++          )}
+         </div>
+-      </div>
+-      <div className="px-4 py-5" style={{ height: Math.max(180, rows.length * 44 + 40) }}>
+-        <ResponsiveContainer width="100%" height="100%">
+-          <BarChart
+-            data={rows}
+-            layout="vertical"
+-            margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
+-            barCategoryGap="30%"
++        {open
++          ? <ChevronUp className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
++          : <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
++        }
++      </button>
++
++      {open && (
++        <>
++          {/* ── Filter bar ── */}
++          <div
++            className="px-4 py-2.5 flex items-center gap-2 flex-wrap"
++            style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}
++            onClick={e => e.stopPropagation()}
+           >
+-            <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
+-            <XAxis
+-              type="number"
+-              domain={[0, Math.max(100, Math.max(...rows.map(r => r.pct)))]}
+-              tickFormatter={v => `${v}%`}
+-              tick={{ fontSize: 10, fill: N400 }}
+-              axisLine={false}
+-              tickLine={false}
+-            />
+-            <YAxis
+-              type="category"
+-              dataKey="name"
+-              width={120}
+-              tick={{ fontSize: 11, fill: VDK }}
+-              axisLine={false}
+-              tickLine={false}
+-            />
+-            <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
+-            <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
+-            <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
+-            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
+-              {rows.map((entry, i) => (
+-                <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
+-              ))}
+-            </Bar>
+-          </BarChart>
+-        </ResponsiveContainer>
+-      </div>
++            <div className="relative" style={{ minWidth: 160, flex: "1 1 160px" }}>
++              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none" style={{ color: N400 }} />
++              <input
++                type="text"
++                className="w-full h-7 pl-8 pr-3 text-xs rounded-md border outline-none focus:ring-1"
++                style={{ borderColor: N200, color: VDK, background: "#fff" }}
++                placeholder="Search companies…"
++                value={search}
++                onChange={e => setSearch(e.target.value)}
++                data-testid="input-budget-search"
++              />
++            </div>
++            <div className="flex items-center gap-1 shrink-0 flex-wrap">
++              {TIER_OPTS.map(({ key, label, activeColor }) => {
++                const active = tier === key;
++                return (
++                  <button
++                    key={key}
++                    type="button"
++                    onClick={() => setTier(key)}
++                    className="px-2.5 py-1 text-[11px] rounded-md border transition-colors"
++                    style={{
++                      background:   active ? activeColor : "#fff",
++                      color:        active ? "#fff" : N500,
++                      borderColor:  active ? activeColor : N200,
++                    }}
++                    data-testid={`button-budget-tier-${key}`}
++                  >
++                    {label}
++                  </button>
++                );
++              })}
++            </div>
++          </div>
++
++          {/* ── Chart or empty state ── */}
++          {filtered.length > 0 ? (
++            <div className="px-4 py-5" style={{ height: Math.max(180, filtered.length * 44 + 40) }}>
++              <ResponsiveContainer width="100%" height="100%">
++                <BarChart
++                  data={filtered}
++                  layout="vertical"
++                  margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
++                  barCategoryGap="30%"
++                >
++                  <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
++                  <XAxis
++                    type="number"
++                    domain={[0, Math.max(100, ...filtered.map(r => r.pct))]}
++                    tickFormatter={v => `${v}%`}
++                    tick={{ fontSize: 10, fill: N400 }}
++                    axisLine={false}
++                    tickLine={false}
++                  />
++                  <YAxis
++                    type="category"
++                    dataKey="name"
++                    width={120}
++                    tick={{ fontSize: 11, fill: VDK }}
++                    axisLine={false}
++                    tickLine={false}
++                  />
++                  <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
++                  <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
++                  <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
++                  <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
++                    {filtered.map((entry, i) => (
++                      <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
++                    ))}
++                  </Bar>
++                </BarChart>
++              </ResponsiveContainer>
++            </div>
++          ) : (
++            <div className="py-10 text-center text-xs" style={{ color: N400 }}>
++              No companies match the current filter.
++            </div>
++          )}
++        </>
++      )}
+     </div>
+   );
+ }
+diff --git a/server/storage.ts b/server/storage.ts
+index 3076c7e..7cbfea3 100644
+--- a/server/storage.ts
++++ b/server/storage.ts
+@@ -368,7 +368,7 @@ export interface IStorage {
+   getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
+   getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; declinedCount: number }>;
+   getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
+-  getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
++  getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number; userName?: string | null })[]>;
+   getDeclinedRaEventsByCompany(companyId: string): Promise<Array<{ id: string; userId: string; userEmail: string | null; query: string; createdAt: Date }>>;
+   getCompanyRaAnalytics(companyId: string): Promise<{
+     users: Array<{ userId: string; email: string | null; displayName: string | null; threadCount: number; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; lastActiveAt: Date | null }>;
+@@ -2824,9 +2824,22 @@ export class DatabaseStorage implements IStorage {
+     }
+   }
+ 
+-  async getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]> {
++  async getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number; userName?: string | null })[]> {
+     try {
+-      const threads = await db.select().from(raThreads)
++      const threads = await db.select({
++        id: raThreads.id,
++        userId: raThreads.userId,
++        companyId: raThreads.companyId,
++        title: raThreads.title,
++        preview: raThreads.preview,
++        sources: raThreads.sources,
++        archived: raThreads.archived,
++        createdAt: raThreads.createdAt,
++        updatedAt: raThreads.updatedAt,
++        userName: users.name,
++      })
++        .from(raThreads)
++        .leftJoin(users, eq(raThreads.userId, users.id))
+         .where(eq(raThreads.companyId, companyId))
+         .orderBy(desc(raThreads.updatedAt))
+         .limit(100);
