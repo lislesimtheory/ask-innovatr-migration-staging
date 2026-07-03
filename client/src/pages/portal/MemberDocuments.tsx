@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Upload, Trash2, RefreshCw, FileText, FileSpreadsheet, Loader2,
-  CheckCircle2, XCircle, Clock, Zap, AlertTriangle, FolderOpen,
+  CheckCircle2, XCircle, Clock, Zap, AlertTriangle, FolderOpen, Lock,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PortalLayout from "./PortalLayout";
@@ -90,6 +90,11 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+interface RaStatus {
+  isEnabled: boolean;
+  enableMyDocs: boolean;
+}
+
 export default function MemberDocuments() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -98,6 +103,16 @@ export default function MemberDocuments() {
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
+
+  const { data: raStatus } = useQuery<RaStatus>({
+    queryKey: ["/api/member/ra/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/member/ra/status", { credentials: "include" });
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    },
+    enabled: !!user,
+  });
 
   const { data: docs = [], isLoading } = useQuery<MemberDoc[]>({
     queryKey: ["/api/member/documents", user?.companyId],
@@ -194,6 +209,36 @@ export default function MemberDocuments() {
   }
 
   const aiReadyCount = docs.filter(d => d.isAiReady).length;
+
+  // ── Feature disabled gate ─────────────────────────────────────────────────
+  if (raStatus && raStatus.enableMyDocs === false) {
+    return (
+      <PortalLayout>
+        <div className="flex flex-col gap-6 p-6 max-w-4xl mx-auto">
+          <div>
+            <h1 className="text-2xl font-bold" style={{ color: VDK }}>My Documents</h1>
+          </div>
+          <div
+            className="rounded-xl flex flex-col items-center justify-center gap-0 py-14 px-6"
+            style={{ border: `2px solid ${VIO}25`, background: "#fff", minHeight: 220 }}
+          >
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
+              style={{ background: `${VIO}12` }}
+            >
+              <Lock className="w-5 h-5" style={{ color: VIO }} />
+            </div>
+            <div className="text-sm font-bold mb-1 text-center" style={{ color: VDK }}>
+              My Documents not included
+            </div>
+            <p className="text-xs leading-relaxed text-center max-w-xs" style={{ color: N500 }}>
+              Document upload is not enabled for your account. Contact the Innovatr team to unlock this feature.
+            </p>
+          </div>
+        </div>
+      </PortalLayout>
+    );
+  }
 
   return (
     <PortalLayout>
