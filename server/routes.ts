@@ -8492,6 +8492,21 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
+      // ── Context limits for RA thread — derived from raSet (already loaded above) ──
+      // Computed here, BEFORE clientDataPromise, so the async IIFE can safely
+      // reference threadCtxLimits.maxAggregateChars without a TDZ ReferenceError.
+      const { DEFAULT_CONTEXT_LIMITS: DQL2 } = await import("./ai-query-handler");
+      const threadCtxLimits = {
+        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL2.maxAggregateChars,
+        maxClientReportsInContext:  raSet?.maxClientReportsInContext  ?? DQL2.maxClientReportsInContext,
+        maxStudiesInContext:        raSet?.maxStudiesInContext        ?? DQL2.maxStudiesInContext,
+        maxTrendResultsInContext:   raSet?.maxTrendResultsInContext   ?? DQL2.maxTrendResultsInContext,
+        maxExtractedTextPerDoc:     raSet?.maxExtractedTextPerDoc     ?? DQL2.maxExtractedTextPerDoc,
+        maxCitationsPerSource:      raSet?.maxCitationsPerSource      ?? DQL2.maxCitationsPerSource,
+        maxTotalCitations:          raSet?.maxTotalCitations          ?? DQL2.maxTotalCitations,
+        maxChatHistoryExchanges:    raSet?.maxChatHistoryExchanges    ?? DQL2.maxChatHistoryExchanges,
+      };
+
       const clientDataPromise =
         (activeCompanyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
           ? (async () => {
@@ -8582,18 +8597,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // Library extracts are Innovatr-owned shared content — they must NOT be
       // merged into csvDataContext (company data) or the LLM mislabels them as
       // "[CompanyName]'s own document".
-      // ── Context limits for RA thread — derived from raSet (already loaded above) ──
-      const { DEFAULT_CONTEXT_LIMITS: DQL2 } = await import("./ai-query-handler");
-      const threadCtxLimits = {
-        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL2.maxAggregateChars,
-        maxClientReportsInContext: raSet?.maxClientReportsInContext  ?? DQL2.maxClientReportsInContext,
-        maxStudiesInContext:        raSet?.maxStudiesInContext        ?? DQL2.maxStudiesInContext,
-        maxTrendResultsInContext:   raSet?.maxTrendResultsInContext   ?? DQL2.maxTrendResultsInContext,
-        maxExtractedTextPerDoc:     raSet?.maxExtractedTextPerDoc     ?? DQL2.maxExtractedTextPerDoc,
-        maxCitationsPerSource:      raSet?.maxCitationsPerSource      ?? DQL2.maxCitationsPerSource,
-        maxTotalCitations:          raSet?.maxTotalCitations          ?? DQL2.maxTotalCitations,
-        maxChatHistoryExchanges:    raSet?.maxChatHistoryExchanges    ?? DQL2.maxChatHistoryExchanges,
-      };
+      // threadCtxLimits is already computed above (before clientDataPromise).
 
       const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...memberDocsContext], threadCtxLimits.maxAggregateChars);
       const libraryExtracts = capAggregateExtractedText(libraryExtractContext2, threadCtxLimits.maxAggregateChars);
