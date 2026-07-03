@@ -2855,6 +2855,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!report) return res.status(404).json({ error: "Report not found" });
       const pdfUrl = (report as any).pdfUrl as string | null;
       if (!pdfUrl) return res.status(400).json({ error: "Report has no pdfUrl" });
+      // SSRF guard: only allow relative paths rooted at /api/files/ or known storage prefixes.
+      // Reject any absolute URL that is not our own loopback so we cannot be used to probe internal networks.
+      const isRelative = pdfUrl.startsWith("/");
+      const isTrustedAbsolute = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(pdfUrl);
+      if (!isRelative && !isTrustedAbsolute) {
+        return res.status(400).json({ error: "Report pdfUrl must be a relative path (e.g. /api/files/…)" });
+      }
 
       res.json({ ok: true, message: "Extraction queued" });
 
@@ -2862,7 +2869,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const { extractDocumentText } = await import("./data-manager-extractor");
           const baseUrl = `http://127.0.0.1:${process.env.PORT ?? 5000}`;
-          const absoluteUrl = pdfUrl.startsWith('/') ? `${baseUrl}${pdfUrl}` : pdfUrl;
+          const absoluteUrl = isRelative ? `${baseUrl}${pdfUrl}` : pdfUrl;
           const fetchRes = await fetch(absoluteUrl);
           if (!fetchRes.ok) throw new Error(`HTTP ${fetchRes.status} fetching PDF`);
           const arrayBuf = await fetchRes.arrayBuffer();
@@ -9044,6 +9051,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           const charCount = extract?.extractedText?.length ?? 0;
           const extractionStatus =
             (cr as any).dmAnalysedAt ? "ai_ready"
+            : extract?.status === "scanned_pdf" ? "scanned_pdf"
             : extract?.status === "extracted" ? "extracted"
             : extract?.status === "failed" ? "failed"
             : extract?.status === "pending" ? "uploaded"
@@ -9128,6 +9136,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             // PDF-backed report — status driven by report_extracts
             if (!extract || extract.status === "pending") extractionStatus = "uploaded";
             else if (extract.status === "failed") extractionStatus = "failed";
+            else if (extract.status === "scanned_pdf") extractionStatus = "scanned_pdf";
             else if (extract.status === "extracted" && dmAnalysedAt) extractionStatus = "ai_ready";
             else extractionStatus = "extracted";
           } else if (hasBody) {
@@ -9824,6 +9833,7 @@ ${snippet}`;
         if (hasPdf) {
           if (!extract || extract.status === "pending") extractionStatus = "uploaded";
           else if (extract.status === "failed") extractionStatus = "failed";
+          else if (extract.status === "scanned_pdf") extractionStatus = "scanned_pdf";
           else if (extract.status === "extracted" && dmAnalysedAt) extractionStatus = "ai_ready";
           else extractionStatus = "extracted";
         } else if (hasBody) {
