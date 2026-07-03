@@ -1400,6 +1400,7 @@ export default function AdminDataManager() {
   const [backfillingBody, setBackfillingBody] = useState(false);
   const [trendsCategoryFilter, setTrendsCategoryFilter] = useState<string>("ALL");
   const [bulkProcessing, setBulkProcessing] = useState<Record<string, boolean>>({});
+  const [bulkQueuedCounts, setBulkQueuedCounts] = useState<Record<string, number>>({});
   const [showReadiness, setShowReadiness] = useState(false);
   const [reExtractingRowId, setReExtractingRowId] = useState<string | null>(null);
 
@@ -1662,11 +1663,13 @@ export default function AdminDataManager() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Bulk process failed");
+      const queued = data.queued ?? 0;
+      setBulkQueuedCounts(prev => ({ ...prev, [key]: queued }));
       toast({
-        title: `${data.queued} document${data.queued !== 1 ? "s" : ""} queued`,
-        description: "Processing sequentially in the background. Refresh in a moment to see progress.",
+        title: `${queued} document${queued !== 1 ? "s" : ""} queued`,
+        description: `Processing ${queued} item${queued !== 1 ? "s" : ""} sequentially in the background.`,
       });
-      setTimeout(() => { refetch(); refetchReadiness(); }, 4000);
+      setTimeout(() => { refetch(); refetchReadiness(); setBulkQueuedCounts(prev => ({ ...prev, [key]: 0 })); }, 6000);
     } catch (err: any) {
       toast({ title: "Bulk process failed", description: err.message, variant: "destructive" });
     } finally {
@@ -1744,7 +1747,7 @@ export default function AdminDataManager() {
               const bgColor = pct >= 80 ? "bg-green-50 border-green-200" : pct >= 50 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200";
               const checklist = readiness?.checklist;
               const fractions: Array<{ companyId: string; total: number; aiReady: number; pct: number }> = readiness?.companyFractions ?? [];
-              const warnedFractions = fractions.filter(f => f.pct < 50 && f.total >= 2);
+              const warnedFractions = fractions.filter(f => f.pct < 50 && f.total > 0);
               const matrix: Record<string, Record<string, number>> = readiness?.matrix ?? {};
 
               const checkItems = checklist ? [
@@ -1776,8 +1779,8 @@ export default function AdminDataManager() {
               ] : [];
               const allGreen = checkItems.length > 0 && checkItems.every(c => c.ok);
 
-              const MATRIX_ROWS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE", "No Category", "Client Reports", "Studies"];
-              const MATRIX_COLS = ["uploaded", "extracted", "analysing", "ai_ready", "failed", "scanned_pdf"] as const;
+              const MATRIX_ROWS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE", "No Category", "Client Reports", "Studies", "Member Uploads"];
+              const MATRIX_COLS = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
 
               return (
                 <Card className={`border ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
@@ -1907,22 +1910,32 @@ export default function AdminDataManager() {
                             return (
                               <div key={cat} className="flex gap-1">
                                 {uploadedCount > 0 && (
-                                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
-                                    disabled={!!bulkProcessing[`${cat}:extract:`]}
-                                    onClick={() => handleBulkProcess(cat, "extract", "trend")}
-                                    data-testid={`button-bulk-extract-${cat}`}>
-                                    {bulkProcessing[`${cat}:extract:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
-                                    Extract {uploadedCount} {cat}
-                                  </Button>
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
+                                      disabled={!!bulkProcessing[`${cat}:extract:`]}
+                                      onClick={() => handleBulkProcess(cat, "extract", "trend")}
+                                      data-testid={`button-bulk-extract-${cat}`}>
+                                      {bulkProcessing[`${cat}:extract:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
+                                      Extract {uploadedCount} {cat}
+                                    </Button>
+                                    {(bulkQueuedCounts[`${cat}:extract:`] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:extract:`]} processing…</span>
+                                    )}
+                                  </div>
                                 )}
                                 {extractedCount > 0 && (
-                                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
-                                    disabled={!!bulkProcessing[`${cat}:analyse:`]}
-                                    onClick={() => handleBulkProcess(cat, "analyse", "trend")}
-                                    data-testid={`button-bulk-analyse-${cat}`}>
-                                    {bulkProcessing[`${cat}:analyse:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
-                                    Analyse {extractedCount} {cat}
-                                  </Button>
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
+                                      disabled={!!bulkProcessing[`${cat}:analyse:`]}
+                                      onClick={() => handleBulkProcess(cat, "analyse", "trend")}
+                                      data-testid={`button-bulk-analyse-${cat}`}>
+                                      {bulkProcessing[`${cat}:analyse:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                      Analyse {extractedCount} {cat}
+                                    </Button>
+                                    {(bulkQueuedCounts[`${cat}:analyse:`] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:analyse:`]} processing…</span>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             );
@@ -1931,13 +1944,18 @@ export default function AdminDataManager() {
                             const allExtracted = docs.filter(d => d.extractionStatus === "extracted").length;
                             if (allExtracted === 0) return null;
                             return (
-                              <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-violet-300 text-violet-700"
-                                disabled={!!bulkProcessing[`ALL:analyse:`]}
-                                onClick={() => handleBulkProcess("ALL", "analyse")}
-                                data-testid="button-bulk-analyse-all">
-                                {bulkProcessing["ALL:analyse:"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
-                                Analyse all extracted ({allExtracted})
-                              </Button>
+                              <div className="flex items-center gap-1">
+                                <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-violet-300 text-violet-700"
+                                  disabled={!!bulkProcessing[`ALL:analyse:`]}
+                                  onClick={() => handleBulkProcess("ALL", "analyse")}
+                                  data-testid="button-bulk-analyse-all">
+                                  {bulkProcessing["ALL:analyse:"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                  Analyse all extracted ({allExtracted})
+                                </Button>
+                                {(bulkQueuedCounts["ALL:analyse:"] ?? 0) > 0 && (
+                                  <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:analyse:"]} remaining…</span>
+                                )}
+                              </div>
                             );
                           })()}
                         </div>
@@ -2205,7 +2223,16 @@ export default function AdminDataManager() {
                                     {doc.storageLocation}
                                   </p>
                                 </div>
-                                <div className="flex items-center gap-1.5 shrink-0 ml-1">
+                                <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                  {isDataManager && (doc.aiStatus === "failed" || doc.aiStatus === "scanned_pdf" || doc.aiStatus === "uploaded") && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-orange-300 text-orange-700"
+                                      onClick={() => handleInlineReExtract(doc.id)}
+                                      disabled={reExtractingRowId === doc.id}
+                                      data-testid={`button-re-extract-unified-${doc.id}`}
+                                      title="Re-attempt text extraction from stored file">
+                                      {reExtractingRowId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                                    </Button>
+                                  )}
                                   <span className="text-[10px] text-muted-foreground whitespace-nowrap">{dateStr}</span>
                                   <ChevronRight className={`w-4 h-4 shrink-0 transition-colors ${isSelected ? (isDataManager ? "text-violet-500" : "text-blue-500") : "text-muted-foreground"}`} />
                                 </div>
@@ -2268,7 +2295,8 @@ export default function AdminDataManager() {
                               <p className="text-sm font-medium truncate">{doc.friendlyName || doc.originalName}</p>
                               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                 {doc.extractionStatus === "scanned_pdf" && (
-                                  <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                  <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1"
+                                    title="This PDF appears to be an image scan with no extractable text. Re-upload as a text-based PDF to enable AI analysis.">
                                     <AlertTriangle className="w-2.5 h-2.5" /> Scanned PDF
                                   </Badge>
                                 )}
@@ -2513,7 +2541,8 @@ export default function AdminDataManager() {
                                   <p className="text-sm font-medium truncate">{doc.originalName}</p>
                                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                     {doc.extractionStatus === "scanned_pdf" && (
-                                      <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1">
+                                      <Badge className="bg-orange-100 text-orange-700 text-[10px] px-1.5 py-0 flex items-center gap-1"
+                                        title="This PDF appears to be an image scan with no extractable text. Re-upload as a text-based PDF to enable AI analysis.">
                                         <AlertTriangle className="w-2.5 h-2.5" /> Scanned PDF
                                       </Badge>
                                     )}
@@ -2621,8 +2650,10 @@ export default function AdminDataManager() {
                             const isSelected = selectedDocId === r.id;
                             const isAnalysing = analysingReportId === r.id;
                             const isToggling = togglingReportId === r.id;
+                            const isReExtracting = reExtractingRowId === r.id;
                             const hasAnalysis = !!r.dmAnalysedAt;
-                            const nextStep = !hasAnalysis ? (r.hasBody ? "Run AI analysis" : "Add body text") : null;
+                            const canExtractPdf = !r.hasBody && !!r.pdfUrl;
+                            const nextStep = !hasAnalysis ? (r.hasBody ? "Run AI analysis" : (r.pdfUrl ? "Extract PDF" : "Add body text")) : null;
                             return (
                               <div
                                 key={r.id}
@@ -2652,6 +2683,23 @@ export default function AdminDataManager() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
+                                  {canExtractPdf && (
+                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-orange-300 text-orange-700"
+                                      onClick={async () => {
+                                        setReExtractingRowId(r.id);
+                                        try {
+                                          await fetch(`/api/admin/reports/${r.id}/extract-pdf`, { method: "POST" });
+                                          toast({ title: "PDF extraction queued", description: "Body text will be updated shortly." });
+                                          setTimeout(() => queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] }), 4000);
+                                        } catch { toast({ title: "Extraction failed", variant: "destructive" }); }
+                                        finally { setReExtractingRowId(null); }
+                                      }}
+                                      disabled={isReExtracting}
+                                      data-testid={`button-extract-pdf-report-${r.id}`} title="Extract text from PDF">
+                                      {isReExtracting ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                                      <span className="ml-1 hidden sm:inline">{isReExtracting ? "Extracting…" : "Extract PDF"}</span>
+                                    </Button>
+                                  )}
                                   {r.hasBody && (
                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
                                       onClick={() => handleAnalyseReport(r.id)} disabled={isAnalysing}

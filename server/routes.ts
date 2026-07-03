@@ -2847,6 +2847,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Extract PDF for a single library report (admin only)
+  app.post("/api/admin/reports/:id/extract-pdf", requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { id } = req.params;
+      const report = await storage.getReport(id);
+      if (!report) return res.status(404).json({ error: "Report not found" });
+      const pdfUrl = (report as any).pdfUrl as string | null;
+      if (!pdfUrl) return res.status(400).json({ error: "Report has no pdfUrl" });
+
+      res.json({ ok: true, message: "Extraction queued" });
+
+      (async () => {
+        try {
+          const { extractDocumentText } = await import("./data-manager-extractor");
+          const fetchRes = await fetch(pdfUrl);
+          if (!fetchRes.ok) throw new Error(`HTTP ${fetchRes.status} fetching PDF`);
+          const arrayBuf = await fetchRes.arrayBuffer();
+          const buf = Buffer.from(arrayBuf);
+          const result = await extractDocumentText(buf, "pdf", report.title, id);
+          if (result.text && result.characterCount > 50) {
+            const wordCount = result.text.split(/\s+/).filter(Boolean).length;
+            await storage.upsertReportExtract({
+              sourceType: "report", sourceId: id,
+              storagePath: pdfUrl, fileName: report.title,
+              status: "extracted", extractedText: result.text,
+              pageCount: result.pageCount, wordCount, errorMessage: null, extractedAt: new Date(),
+            } as any);
+            await storage.updateReport(id, { body: result.text } as any);
+            console.log(`[extract-pdf] Extracted text from library report "${report.title}" (${wordCount} words)`);
+          } else {
+            await storage.upsertReportExtract({
+              sourceType: "report", sourceId: id,
+              storagePath: pdfUrl, fileName: report.title,
+              status: "failed", extractedText: null,
+              pageCount: null, wordCount: 0,
+              errorMessage: result.error ?? "No text extracted — likely a scanned PDF", extractedAt: new Date(),
+            } as any);
+            console.warn(`[extract-pdf] No text extracted from "${report.title}"`);
+          }
+        } catch (e: any) {
+          console.error(`[extract-pdf] Error for report ${id}:`, e?.message);
+        }
+      })().catch(console.error);
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message ?? "Extract failed" });
+    }
+  });
+
   // Report Analytics Endpoints
   app.get("/api/admin/reports/:id/analytics", requireAdmin, async (req: AuthenticatedRequest, res) => {
     try {
@@ -9360,11 +9408,12 @@ ${snippet}`;
   // Migration Readiness — status matrix, checklist, company fractions
   app.get("/api/admin/data-manager/readiness", requireAdmin, async (_req, res) => {
     try {
-      const [dmDocs, allReports, allClientReports, allStudies] = await Promise.all([
+      const [dmDocs, allReports, allClientReports, allStudies, allMemberDocs] = await Promise.all([
         storage.listDataManagerDocuments(),
         storage.getAllReports(),
         storage.getAllClientReports(),
         storage.getAllStudies(),
+        storage.getAllMemberDocuments(),
       ]);
 
       const now = Date.now();
@@ -9378,6 +9427,7 @@ ${snippet}`;
       const matrix: Record<string, ReturnType<typeof emptyRow>> = {
         IRL: emptyRow(), INSIGHTS: emptyRow(), LAUNCH: emptyRow(), INSIDE: emptyRow(),
         "No Category": emptyRow(), "Client Reports": emptyRow(), "Studies": emptyRow(),
+        "Member Uploads": emptyRow(),
       };
 
       let totalDocs = 0;
@@ -9428,6 +9478,15 @@ ${snippet}`;
         matrix["Studies"].total++;
         totalDocs++;
         if (st === "ai_ready") totalAiReady++;
+      }
+
+      for (const md of allMemberDocs) {
+        const st: StatusKey = (md as any).isAiReady ? "ai_ready" : (md as any).status ?? "uploaded";
+        const validSt = STATUSES.includes(st as any) ? st : "uploaded";
+        matrix["Member Uploads"][validSt as StatusKey]++;
+        matrix["Member Uploads"].total++;
+        totalDocs++;
+        if ((md as any).isAiReady) totalAiReady++;
       }
 
       const failedDocs = dmDocs.filter(d => d.extractionStatus === "failed");
@@ -9493,7 +9552,22 @@ ${snippet}`;
         return false;
       });
 
-      res.json({ queued: targets.length, ids: targets.map(d => d.id) });
+      // Also include library reports (reports table) for the "analyse" action
+      const libraryReportTargets: Array<{ id: string; title: string; body: string | null }> = [];
+      if (action === "analyse") {
+        const allReports = await storage.getAllReports();
+        for (const r of allReports) {
+          if ((r as any).isArchived) continue;
+          if ((r as any).dmAnalysedAt) continue; // already analysed
+          if (category && category !== "ALL" && r.category !== category) continue;
+          const hasText = !!(r.body && r.body.length > 10);
+          if (!hasText) continue;
+          libraryReportTargets.push({ id: r.id, title: r.title, body: r.body });
+        }
+      }
+
+      const totalQueued = targets.length + libraryReportTargets.length;
+      res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length, ids: targets.map(d => d.id) });
 
       (async () => {
         const { extractDocumentText } = await import("./data-manager-extractor");
@@ -9523,6 +9597,36 @@ ${snippet}`;
             }
           } catch (e: any) {
             console.error(`[bulk-process] doc ${doc.id}:`, e?.message);
+          }
+        }
+        // Process library reports for "analyse" action
+        if (action === "analyse" && libraryReportTargets.length > 0) {
+          try {
+            const OpenAI = (await import("openai")).default;
+            const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+            for (const r of libraryReportTargets) {
+              try {
+                const snippet = (r.body ?? "").slice(0, 8000);
+                const completion = await client.chat.completions.create({
+                  model: "gpt-4o-mini",
+                  messages: [{ role: "user", content: `Analyse the following report text and return a JSON object with: "summary" (2-3 sentence summary), "industry" (primary industry), "tags" (5-10 relevant meta tags array). Respond with only valid JSON, no markdown.\n\n${snippet}` }],
+                  max_completion_tokens: 600,
+                });
+                const raw = completion.choices[0]?.message?.content ?? "{}";
+                let parsed: any = {};
+                try { const m = raw.match(/\{[\s\S]*\}/); parsed = JSON.parse(m?.[0] ?? "{}"); } catch { parsed = {}; }
+                await storage.updateReport(r.id, {
+                  dmAiSummary: parsed.summary ?? null,
+                  dmAiIndustry: parsed.industry ?? null,
+                  dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+                  dmAnalysedAt: new Date(),
+                } as any);
+              } catch (re: any) {
+                console.error(`[bulk-process] report ${r.id}:`, re?.message);
+              }
+            }
+          } catch (oe: any) {
+            console.error("[bulk-process] OpenAI init error:", oe?.message);
           }
         }
       })().catch(console.error);
