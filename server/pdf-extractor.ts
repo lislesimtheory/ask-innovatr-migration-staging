@@ -29,6 +29,16 @@ const LOCAL_STATIC_ROOTS = [
  * the allowed static roots to prevent path traversal.
  */
 async function fetchFileBuffer(storagePath: string): Promise<Buffer | null> {
+  // ── Normalise path ─────────────────────────────────────────────────────────
+  // Strip repeated /api/files/ prefixes. Some DB entries store a path like
+  // "/api/files//api/files/client_reports/..." (double prefix from old upload bug).
+  // External http(s) URLs pass through unchanged.
+  if (!storagePath.startsWith("http://") && !storagePath.startsWith("https://")) {
+    while (storagePath.startsWith("/api/files/")) {
+      storagePath = storagePath.slice("/api/files/".length);
+    }
+  }
+
   // ── External URL ──────────────────────────────────────────────────────────
   if (storagePath.startsWith("http://") || storagePath.startsWith("https://")) {
     try {

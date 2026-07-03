@@ -26,8 +26,8 @@ export const DEFAULT_CONTEXT_LIMITS: ContextLimits = {
   maxStudiesInContext: 8,
   maxTrendResultsInContext: 8,
   maxExtractedTextPerDoc: 6000,
-  maxCitationsPerSource: 2,
-  maxTotalCitations: 6,
+  maxCitationsPerSource: 5,
+  maxTotalCitations: 8,
   maxChatHistoryExchanges: 5,
 };
 
@@ -300,7 +300,8 @@ export async function fetchAndSummarizeAsset(
   }
 
   try {
-    const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
+    let storagePath = fileUrl;
+    while (storagePath.startsWith("/api/files/")) storagePath = storagePath.slice("/api/files/".length);
     const buffer = await downloadFile(storagePath);
     if (!buffer) return null;
 

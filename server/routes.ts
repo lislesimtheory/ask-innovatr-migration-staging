@@ -2640,7 +2640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const report = await storage.createReport(validatedData);
       // Trigger PDF extraction if a PDF file was attached
       if (report.pdfUrl) {
-        const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+        let sp = report.pdfUrl; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
         const fn = sp.split("/").pop() ?? "report.pdf";
         extractAndStore("report", report.id, sp, fn).catch(console.error);
       }
@@ -2660,7 +2660,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.updateReport(id, req.body);
       // Re-extract when the PDF URL changes
       if (req.body.pdfUrl) {
-        const sp = req.body.pdfUrl.startsWith("/api/files/") ? req.body.pdfUrl.slice("/api/files/".length) : req.body.pdfUrl;
+        let sp = req.body.pdfUrl; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
         const fn = sp.split("/").pop() ?? "report.pdf";
         extractAndStore("report", id, sp, fn).catch(console.error);
       }
@@ -2784,7 +2784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const report = await storage.getReport(id);
       if (!report) return res.status(404).json({ error: "Report not found" });
       if (!report.pdfUrl) return res.status(400).json({ error: "Report has no PDF attached" });
-      const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+      let sp = report.pdfUrl; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
       const fn = sp.split("/").pop() ?? "report.pdf";
       extractAndStore("report", id, sp, fn).catch(console.error);
       res.json({ success: true, message: "Extraction started" });
@@ -3966,7 +3966,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           const fileUrl = report.pdfUrl!;
-          const storagePath = fileUrl.startsWith("/api/files/") ? fileUrl.slice("/api/files/".length) : fileUrl;
+          let storagePath = fileUrl; while (storagePath.startsWith("/api/files/")) storagePath = storagePath.slice("/api/files/".length);
           const buffer = await downloadFile(storagePath);
           if (!buffer) {
             pageCountCache.set(report.id, { pageCount: null, cachedAt: now });
@@ -4116,7 +4116,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const report = await storage.getClientReport(id);
       if (!report) return res.status(404).json({ error: "Client report not found" });
       if (!report.pdfUrl) return res.status(400).json({ error: "Client report has no PDF attached" });
-      const sp = report.pdfUrl.startsWith("/api/files/") ? report.pdfUrl.slice("/api/files/".length) : report.pdfUrl;
+      let sp = report.pdfUrl; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
       const fn = sp.split("/").pop() ?? "report.pdf";
       extractAndStore("client_report", id, sp, fn).catch(console.error);
       res.json({ success: true, message: "Extraction started" });
@@ -9654,7 +9654,7 @@ ${snippet}`;
           if (extractedSet.has(r.id)) continue; // already extracted
           if (category && category !== "ALL" && (r as any).category !== category) continue;
           const raw = (r as any).pdfUrl as string;
-          const sp = raw.startsWith("/api/files/") ? raw.slice("/api/files/".length) : raw;
+          let sp = raw; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
           libraryExtractTargets.push({ type: "report", id: r.id, storagePath: sp, filename: sp.split("/").pop() ?? "report.pdf" });
         }
       }
@@ -9669,7 +9669,7 @@ ${snippet}`;
           if (extractedSet.has(cr.id)) continue; // already extracted
           if ((cr as any).isArchived) continue;
           const raw = (cr as any).pdfUrl as string;
-          const sp = raw.startsWith("/api/files/") ? raw.slice("/api/files/".length) : raw;
+          let sp = raw; while (sp.startsWith("/api/files/")) sp = sp.slice("/api/files/".length);
           clientExtractTargets.push({ type: "client_report", id: cr.id, storagePath: sp, filename: sp.split("/").pop() ?? "file.pdf" });
         }
       }
@@ -10058,8 +10058,8 @@ ${snippet}`;
         if (clientReport) {
           if (!clientReport.pdfUrl) return res.status(400).json({ error: "Client report has no PDF URL for re-extraction" });
           const { extractAndStore } = await import("./pdf-extractor");
-          // Strip /api/files/ prefix so the extractor doesn't double-prepend it
-          const crPath = clientReport.pdfUrl.startsWith("/api/files/") ? clientReport.pdfUrl.slice("/api/files/".length) : clientReport.pdfUrl;
+          // Strip all /api/files/ prefix repetitions so the extractor gets a clean storage key
+          let crPath = clientReport.pdfUrl; while (crPath.startsWith("/api/files/")) crPath = crPath.slice("/api/files/".length);
           await extractAndStore("client_report", clientReport.id, crPath, clientReport.title);
           const updatedExtract = await storage.getReportExtract("client_report", clientReport.id);
           return res.json({ id: clientReport.id, source: "client_report", extractionStatus: updatedExtract?.status ?? "extracted" });
@@ -10090,8 +10090,8 @@ ${snippet}`;
             return res.json({ id: libraryReport.id, source: "report", extractionStatus: "extracted" });
           }
           const { extractAndStore: extractAndStoreRpt } = await import("./pdf-extractor");
-          // Strip /api/files/ prefix so the extractor doesn't double-prepend it
-          const rptPath = libraryReport.pdfUrl.startsWith("/api/files/") ? libraryReport.pdfUrl.slice("/api/files/".length) : libraryReport.pdfUrl;
+          // Strip all /api/files/ prefix repetitions so the extractor gets a clean storage key
+          let rptPath = libraryReport.pdfUrl; while (rptPath.startsWith("/api/files/")) rptPath = rptPath.slice("/api/files/".length);
           await extractAndStoreRpt("report", libraryReport.id, rptPath, libraryReport.title);
           const updatedExtract = await storage.getReportExtract("report", libraryReport.id);
           const extractionStatus = updatedExtract?.status ?? "extracted";
