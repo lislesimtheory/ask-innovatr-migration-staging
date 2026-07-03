@@ -1895,6 +1895,7 @@ export function AskInnovatrBar({
     const lines = content.split("\n");
     const elements: JSX.Element[] = [];
     const bulletBuffer: string[] = [];
+    const numberedBuffer: { n: string; text: string }[] = [];
     let keyIdx = 0;
 
     const flushBullets = () => {
@@ -1913,30 +1914,60 @@ export function AskInnovatrBar({
       }
     };
 
+    const flushNumbered = () => {
+      if (numberedBuffer.length > 0) {
+        elements.push(
+          <ol key={`ol-${keyIdx++}`} className="flex flex-col gap-0.5 my-1 pl-1">
+            {numberedBuffer.map((item, i) => (
+              <li key={i} className="flex gap-1.5 items-start text-sm leading-relaxed" style={{ color: VDK }}>
+                <span className="flex-shrink-0 text-xs font-semibold mt-[0.1em] min-w-[14px]" style={{ color: accentColor }}>{item.n}.</span>
+                <span>{renderInlineMd(item.text)}</span>
+              </li>
+            ))}
+          </ol>
+        );
+        numberedBuffer.length = 0;
+      }
+    };
+
+    const flushAll = () => { flushBullets(); flushNumbered(); };
+
     for (const line of lines) {
-      if (/^## /.test(line)) {
-        flushBullets();
+      if (/^# /.test(line) && !/^## /.test(line)) {
+        flushAll();
+        elements.push(
+          <div key={keyIdx++} className="font-bold text-base mt-4 mb-1 border-b pb-0.5" style={{ color: VDK, borderColor: accentColor + "30" }}>
+            {renderInlineMd(line.slice(2).trim())}
+          </div>
+        );
+      } else if (/^## /.test(line)) {
+        flushAll();
         elements.push(
           <div key={keyIdx++} className="font-semibold text-sm mt-3 mb-0.5" style={{ color: VDK }}>
             {renderInlineMd(line.slice(3).trim())}
           </div>
         );
       } else if (/^### /.test(line)) {
-        flushBullets();
+        flushAll();
         elements.push(
-          <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: VDK }}>
+          <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: accentColor }}>
             {renderInlineMd(line.slice(4).trim())}
           </div>
         );
       } else if (/^[-*] /.test(line)) {
+        flushNumbered();
         bulletBuffer.push(line.slice(2).trim());
-      } else if (line.trim() === "") {
+      } else if (/^\d+\. /.test(line)) {
         flushBullets();
+        const m = line.match(/^(\d+)\. (.+)/);
+        if (m) numberedBuffer.push({ n: m[1], text: m[2].trim() });
+      } else if (line.trim() === "") {
+        flushAll();
         if (elements.length > 0) {
           elements.push(<div key={keyIdx++} className="h-1.5" />);
         }
       } else {
-        flushBullets();
+        flushAll();
         elements.push(
           <p key={keyIdx++} className="text-sm leading-relaxed" style={{ color: VDK }}>
             {renderInlineMd(line)}
@@ -1944,7 +1975,7 @@ export function AskInnovatrBar({
         );
       }
     }
-    flushBullets();
+    flushAll();
 
     return (
       <div className="flex flex-col gap-0.5">

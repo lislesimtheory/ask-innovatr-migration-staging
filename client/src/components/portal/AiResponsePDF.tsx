@@ -2,6 +2,98 @@ import { Document, Page, View, Text, StyleSheet, Svg, Rect } from '@react-pdf/re
 import { BRAND } from '@/lib/pdf-brand';
 import type { AiPdfProps } from '@/lib/downloadAiPdf';
 
+// ── Markdown helpers for PDF ───────────────────────────────────────────────
+
+/** Strip all inline markdown markers from a string (for plain-text PDF nodes) */
+function stripMdInline(s: string): string {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/_(.+?)_/g, '$1')
+    .replace(/`(.+?)`/g, '$1');
+}
+
+const mdStyles = StyleSheet.create({
+  h1: { fontSize: 12, fontWeight: 'bold', color: BRAND.dark, marginTop: 8, marginBottom: 3 },
+  h2: { fontSize: 10.5, fontWeight: 'bold', color: BRAND.dark, marginTop: 6, marginBottom: 2 },
+  h3: { fontSize: 9.5, fontWeight: 'bold', color: BRAND.violet, marginTop: 4, marginBottom: 1 },
+  para: { fontSize: 9.5, color: BRAND.bodyText, lineHeight: 1.6, marginBottom: 2 },
+  bulletRow: { flexDirection: 'row', marginBottom: 2, paddingLeft: 4 },
+  bulletDot: { fontSize: 9.5, color: BRAND.coral, width: 10, marginTop: 0 },
+  bulletText: { fontSize: 9.5, color: BRAND.bodyText, lineHeight: 1.5, flex: 1 },
+  numRow: { flexDirection: 'row', marginBottom: 2, paddingLeft: 4 },
+  numLabel: { fontSize: 9.5, color: BRAND.coral, width: 14, fontWeight: 'bold' },
+  numText: { fontSize: 9.5, color: BRAND.bodyText, lineHeight: 1.5, flex: 1 },
+  spacer: { height: 4 },
+});
+
+/** Renders a block of markdown text as proper PDF elements */
+function MdContent({ text }: { text: string }) {
+  const lines = text.split('\n');
+  const elements: JSX.Element[] = [];
+  const bulletBuf: string[] = [];
+  const numberedBuf: { n: string; body: string }[] = [];
+  let key = 0;
+
+  const flushBullets = () => {
+    if (!bulletBuf.length) return;
+    bulletBuf.forEach((b, i) => {
+      elements.push(
+        <View key={key++} style={mdStyles.bulletRow}>
+          <Text style={mdStyles.bulletDot}>{'\u2022'}</Text>
+          <Text style={mdStyles.bulletText}>{stripMdInline(b)}</Text>
+        </View>
+      );
+    });
+    bulletBuf.length = 0;
+  };
+
+  const flushNumbered = () => {
+    if (!numberedBuf.length) return;
+    numberedBuf.forEach(({ n, body }) => {
+      elements.push(
+        <View key={key++} style={mdStyles.numRow}>
+          <Text style={mdStyles.numLabel}>{n}.</Text>
+          <Text style={mdStyles.numText}>{stripMdInline(body)}</Text>
+        </View>
+      );
+    });
+    numberedBuf.length = 0;
+  };
+
+  const flushAll = () => { flushBullets(); flushNumbered(); };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (/^# /.test(line) && !/^## /.test(line)) {
+      flushAll();
+      elements.push(<Text key={key++} style={mdStyles.h1}>{stripMdInline(line.slice(2).trim())}</Text>);
+    } else if (/^## /.test(line) && !/^### /.test(line)) {
+      flushAll();
+      elements.push(<Text key={key++} style={mdStyles.h2}>{stripMdInline(line.slice(3).trim())}</Text>);
+    } else if (/^### /.test(line)) {
+      flushAll();
+      elements.push(<Text key={key++} style={mdStyles.h3}>{stripMdInline(line.slice(4).trim())}</Text>);
+    } else if (/^[-*] /.test(line)) {
+      flushNumbered();
+      bulletBuf.push(line.slice(2).trim());
+    } else if (/^\d+\. /.test(line)) {
+      flushBullets();
+      const m = line.match(/^(\d+)\. (.+)/);
+      if (m) numberedBuf.push({ n: m[1], body: m[2].trim() });
+    } else if (line.trim() === '') {
+      flushAll();
+      elements.push(<View key={key++} style={mdStyles.spacer} />);
+    } else {
+      flushAll();
+      elements.push(<Text key={key++} style={mdStyles.para}>{stripMdInline(line)}</Text>);
+    }
+  }
+  flushAll();
+
+  return <View>{elements}</View>;
+}
+
 export type { AiPdfProps };
 
 function extractNumericValue(text: string): { value: number; display: string } | null {
@@ -480,7 +572,7 @@ export function AiResponsePDF({
         {summary.length > 0 && (
           <View style={styles.summaryBox}>
             <Text style={styles.summaryLabel}>SUMMARY</Text>
-            <Text style={styles.summaryText}>{summary}</Text>
+            <MdContent text={summary} />
           </View>
         )}
 
@@ -494,7 +586,7 @@ export function AiResponsePDF({
                   <Text style={styles.findingNumText}>{i + 1}</Text>
                 </View>
                 <View style={styles.findingBody}>
-                  <Text style={styles.findingText}>{f.text}</Text>
+                  <Text style={styles.findingText}>{stripMdInline(f.text)}</Text>
                   {f.sourceTitle && (
                     <Text style={styles.findingSource}>
                       {f.sourceTitle}{f.series ? ` \u00B7 ${f.series}` : ''}
@@ -525,7 +617,7 @@ export function AiResponsePDF({
                   <View style={styles.recNumCircle}>
                     <Text style={styles.recNumText}>{i + 1}</Text>
                   </View>
-                  <Text style={styles.recText}>{recActionText(r)}</Text>
+                  <Text style={styles.recText}>{stripMdInline(recActionText(r))}</Text>
                 </View>
               </View>
             ))}
