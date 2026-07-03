@@ -1889,8 +1889,23 @@ export function AskInnovatrBar({
   }
 
   // ── Inline markdown helpers ────────────────────────────────────────────────
+  function cleanSourceAnnotations(text: string): string {
+    return text
+      // Remove (Source: ...) when the source text indicates absence / unavailability
+      .replace(
+        /\(Source:\s*(?:[^\)]*\babsence\b[^\)]*|\[COMPANY DATA\][^\)]*)\)/gi,
+        ""
+      )
+      // Capitalise known lowercase source labels
+      .replace(/\(Source:\s*training knowledge\s*\)/gi, "(Source: Training Knowledge)")
+      // Strip any double spaces left behind after removal
+      .replace(/  +/g, " ")
+      .trim();
+  }
+
   function renderInlineMd(text: string, key?: number) {
-    const parts = text.split(/\*\*(.+?)\*\*/g);
+    const cleaned = cleanSourceAnnotations(text);
+    const parts = cleaned.split(/\*\*(.+?)\*\*/g);
     return (
       <span key={key}>
         {parts.map((part, i) =>
