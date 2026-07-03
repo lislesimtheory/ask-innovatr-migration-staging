@@ -223,7 +223,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                   </SidebarMenuBadge>
                 )}
               </SidebarMenuItem>
-              <SidebarMenuItem>
+              {/* <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isAsk}
                   tooltip="Ask Innovatr"
@@ -233,7 +233,7 @@ export default function PortalLayout({ children }: PortalLayoutProps) {
                   <MessageSquare />
                   <span>Ask Innovatr</span>
                 </SidebarMenuButton>
-              </SidebarMenuItem>
+              </SidebarMenuItem> */}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isConversations}
