@@ -37,9 +37,9 @@ function MdContent({ text }: { text: string }) {
 
   const flushBullets = () => {
     if (!bulletBuf.length) return;
-    bulletBuf.forEach((b, i) => {
+    bulletBuf.forEach((b) => {
       elements.push(
-        <View key={key++} style={mdStyles.bulletRow}>
+        <View key={key++} style={mdStyles.bulletRow} wrap={false}>
           <Text style={mdStyles.bulletDot}>{'\u2022'}</Text>
           <Text style={mdStyles.bulletText}>{stripMdInline(b)}</Text>
         </View>
@@ -52,7 +52,7 @@ function MdContent({ text }: { text: string }) {
     if (!numberedBuf.length) return;
     numberedBuf.forEach(({ n, body }) => {
       elements.push(
-        <View key={key++} style={mdStyles.numRow}>
+        <View key={key++} style={mdStyles.numRow} wrap={false}>
           <Text style={mdStyles.numLabel}>{n}.</Text>
           <Text style={mdStyles.numText}>{stripMdInline(body)}</Text>
         </View>
@@ -570,7 +570,7 @@ export function AiResponsePDF({
 
         {/* ── Summary — light violet tint ──────────────────── */}
         {summary.length > 0 && (
-          <View style={styles.summaryBox}>
+          <View style={styles.summaryBox} wrap={false}>
             <Text style={styles.summaryLabel}>SUMMARY</Text>
             <MdContent text={summary} />
           </View>
@@ -579,11 +579,32 @@ export function AiResponsePDF({
         {/* ── Key Findings — coral overline, violet numbering ─ */}
         {findings.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.findingsSectionLabel}>KEY FINDINGS</Text>
-            {findings.slice(0, 5).map((f, i) => (
-              <View key={i} style={styles.findingCard}>
+            {/* Label + first card kept together so the heading is never orphaned */}
+            <View wrap={false}>
+              <Text style={styles.findingsSectionLabel}>KEY FINDINGS</Text>
+              {(() => {
+                const f = findings[0];
+                return (
+                  <View style={styles.findingCard}>
+                    <View style={styles.findingNumCircle}>
+                      <Text style={styles.findingNumText}>1</Text>
+                    </View>
+                    <View style={styles.findingBody}>
+                      <Text style={styles.findingText}>{stripMdInline(f.text)}</Text>
+                      {f.sourceTitle && (
+                        <Text style={styles.findingSource}>
+                          {f.sourceTitle}{f.series ? ` \u00B7 ${f.series}` : ''}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })()}
+            </View>
+            {findings.slice(1, 5).map((f, i) => (
+              <View key={i + 1} style={styles.findingCard} wrap={false}>
                 <View style={styles.findingNumCircle}>
-                  <Text style={styles.findingNumText}>{i + 1}</Text>
+                  <Text style={styles.findingNumText}>{i + 2}</Text>
                 </View>
                 <View style={styles.findingBody}>
                   <Text style={styles.findingText}>{stripMdInline(f.text)}</Text>
@@ -600,7 +621,7 @@ export function AiResponsePDF({
 
         {/* ── Bar chart (numeric findings only) ───────────── */}
         {chartItems.length >= 1 && (
-          <View style={styles.chartSection}>
+          <View style={styles.chartSection} wrap={false}>
             <Text style={styles.chartLabel}>NUMERIC FINDINGS</Text>
             <FindingsBarChart items={chartItems} />
           </View>
@@ -609,13 +630,30 @@ export function AiResponsePDF({
         {/* ── Recommended Next Steps — cyan left accent ────── */}
         {recommendations.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>RECOMMENDED NEXT STEPS</Text>
-            {recommendations.slice(0, 5).map((r, i) => (
-              <View key={i} style={styles.recCard}>
+            {/* Label + first card kept together */}
+            <View wrap={false}>
+              <Text style={styles.sectionLabel}>RECOMMENDED NEXT STEPS</Text>
+              {(() => {
+                const r = recommendations[0];
+                return (
+                  <View style={styles.recCard}>
+                    <View style={styles.recAccent} />
+                    <View style={styles.recContent}>
+                      <View style={styles.recNumCircle}>
+                        <Text style={styles.recNumText}>1</Text>
+                      </View>
+                      <Text style={styles.recText}>{stripMdInline(recActionText(r))}</Text>
+                    </View>
+                  </View>
+                );
+              })()}
+            </View>
+            {recommendations.slice(1, 5).map((r, i) => (
+              <View key={i + 1} style={styles.recCard} wrap={false}>
                 <View style={styles.recAccent} />
                 <View style={styles.recContent}>
                   <View style={styles.recNumCircle}>
-                    <Text style={styles.recNumText}>{i + 1}</Text>
+                    <Text style={styles.recNumText}>{i + 2}</Text>
                   </View>
                   <Text style={styles.recText}>{stripMdInline(recActionText(r))}</Text>
                 </View>
@@ -627,9 +665,26 @@ export function AiResponsePDF({
         {/* ── Source Reports ──────────────────────────────── */}
         {citations.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>SOURCE REPORTS</Text>
-            {citations.slice(0, 6).map((c, i) => (
-              <View key={i} style={styles.citCard}>
+            {/* Label + first card kept together */}
+            <View wrap={false}>
+              <Text style={styles.sectionLabel}>SOURCE REPORTS</Text>
+              {(() => {
+                const c = citations[0];
+                return (
+                  <View style={styles.citCard}>
+                    <Text style={styles.citTitle}>{c.title}</Text>
+                    {c.excerpt && (
+                      <Text style={styles.citExcerpt}>
+                        {c.excerpt.slice(0, 130)}{c.excerpt.length > 130 ? '\u2026' : ''}
+                      </Text>
+                    )}
+                    {c.series && <Text style={styles.citSeries}>{c.series}</Text>}
+                  </View>
+                );
+              })()}
+            </View>
+            {citations.slice(1, 6).map((c, i) => (
+              <View key={i + 1} style={styles.citCard} wrap={false}>
                 <Text style={styles.citTitle}>{c.title}</Text>
                 {c.excerpt && (
                   <Text style={styles.citExcerpt}>
