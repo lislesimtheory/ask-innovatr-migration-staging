@@ -1084,12 +1084,6 @@
     }
   });
 
-  // Stream a reply — saves user + assistant messages to DB, streams tokens via SSE
-  app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
-    try {
-      const userId = req.user!.id;
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // SECTION 3 — /api/admin/ra/* + /api/ai/ra/threads/:threadId/chat
 // ═══════════════════════════════════════════════════════════════════════════════
   app.post("/api/ai/ra/threads/:threadId/chat", requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -1615,9 +1609,6 @@
     });
   }
 
-  app.get("/api/member/dig/studies", requireAuth, async (req: AuthenticatedRequest, res) => {
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // SECTION 4 — /api/member/dig/*  (Dig ETL proxy)
 // ═══════════════════════════════════════════════════════════════════════════════
   app.get("/api/member/dig/studies", requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -3055,7 +3046,4 @@ ${snippet}`;
 
   // ─── End Data Manager API ──────────────────────────────────────────────────
 
-  const httpServer = createServer(app);
 
-  return httpServer;
-}
