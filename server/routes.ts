@@ -9419,10 +9419,12 @@ ${snippet}`;
         storage.listReportExtracts(),
         storage.getAllCompanies(),
       ]);
-      // Build a fast lookup from sourceId → extract record (for reports table)
+      // Build fast lookups from sourceId → extract record
       const reportExtractMap = new Map<string, any>();
+      const clientReportExtractMap = new Map<string, any>();
       for (const ex of allExtracts) {
         if (ex.sourceType === "report") reportExtractMap.set(ex.sourceId, ex);
+        else if (ex.sourceType === "client_report") clientReportExtractMap.set(ex.sourceId, ex);
       }
       // DM docs that were pushed to library — their library report must not be double-counted
       const pushedReportIds = new Set(dmDocs.filter(d => d.pushedReportId).map(d => d.pushedReportId!));
@@ -9489,11 +9491,26 @@ ${snippet}`;
       }
 
       for (const cr of allClientReports.filter((cr: any) => !cr.isArchived)) {
+        const extract = clientReportExtractMap.get(cr.id);
+        const dmAnalysedAt = (cr as any).dmAnalysedAt;
         const hasPdf = !!(cr as any).pdfUrl;
-        const st: StatusKey = hasPdf ? "extracted" : "uploaded";
+        let st: StatusKey;
+        if (dmAnalysedAt) {
+          st = "ai_ready";
+        } else if (extract) {
+          const exSt = extract.status as string;
+          if (exSt === "failed") st = "failed";
+          else if (exSt === "scanned_pdf") st = "scanned_pdf";
+          else if (exSt === "extracted") st = "extracted";
+          else st = "uploaded";
+        } else {
+          // No extract record — use pdfUrl as uploaded indicator
+          st = hasPdf ? "uploaded" : "uploaded";
+        }
         matrix["Client Reports"][st]++;
         matrix["Client Reports"].total++;
         totalDocs++;
+        if (st === "ai_ready") totalAiReady++;
       }
 
       for (const s of allStudies) {
@@ -9515,11 +9532,20 @@ ${snippet}`;
         if ((md as any).isAiReady) totalAiReady++;
       }
 
-      const failedDocs = dmDocs.filter(d => d.extractionStatus === "failed");
-      const stuckAnalysing = dmDocs.filter(d =>
+      // Check failures/stuck across all tracked sources
+      const failedDmDocs = dmDocs.filter(d => d.extractionStatus === "failed");
+      const failedExtracts = allExtracts.filter(ex =>
+        (ex.status === "failed" || ex.status === "scanned_pdf") &&
+        !pushedReportIds.has(ex.sourceId) // avoid double-counting DM-pushed reports
+      );
+      const failedMemberDocs = allMemberDocs.filter(md => (md as any).status === "failed");
+      const failedDocs = [...failedDmDocs, ...failedExtracts, ...failedMemberDocs];
+
+      const stuckDmDocs = dmDocs.filter(d =>
         d.extractionStatus === "analysing" &&
         (d as any).updatedAt && (now - new Date((d as any).updatedAt).getTime()) > TEN_MIN_MS
       );
+      const stuckAnalysing = stuckDmDocs;
       const pushedWithoutReportId = dmDocs.filter(d => d.pushedToLibrary && !d.pushedReportId);
 
       const companyMap = new Map<string, { total: number; aiReady: number }>();

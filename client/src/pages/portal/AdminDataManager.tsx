@@ -2578,11 +2578,13 @@ export default function AdminDataManager() {
 
                 {/* Trend Library — driven by unified docs (source==="report", non-companyOnly) */}
                 {docTab === "trends" && (() => {
-                  const TREND_CATS = ["ALL", "IRL", "INSIGHTS", "LAUNCH", "INSIDE", "MISSING"] as const;
+                  const TREND_CATS = ["ALL", "IRL", "INSIGHTS", "LAUNCH", "INSIDE"] as const;
                   const allTrendDocs = docs.filter(d => d.source === "report" && d.accessLevel !== "companyOnly");
+                  // Docs with missing category fold into INSIGHTS (consistent with server-side default)
+                  const normaliseCategory = (cat: string | null | undefined) =>
+                    (cat && ["IRL", "INSIGHTS", "LAUNCH", "INSIDE"].includes(cat)) ? cat : "INSIGHTS";
                   const catFiltered = trendsCategoryFilter === "ALL" ? allTrendDocs
-                    : trendsCategoryFilter === "MISSING" ? allTrendDocs.filter(d => !d.reportCategory)
-                    : allTrendDocs.filter(d => d.reportCategory === trendsCategoryFilter);
+                    : allTrendDocs.filter(d => normaliseCategory(d.reportCategory) === trendsCategoryFilter);
                   const trendDocs = catFiltered.filter(d => !trendsSearch || d.originalName.toLowerCase().includes(trendsSearch.toLowerCase()));
                   const needsAttention = allTrendDocs.filter(d => !d.characterCount).length;
                   const missingCategoryCount = allTrendDocs.filter(d => !d.reportCategory).length;
@@ -2593,8 +2595,7 @@ export default function AdminDataManager() {
                         {TREND_CATS.map(cat => {
                           const isActive = trendsCategoryFilter === cat;
                           const count = cat === "ALL" ? allTrendDocs.length
-                            : cat === "MISSING" ? missingCategoryCount
-                            : allTrendDocs.filter(d => d.reportCategory === cat).length;
+                            : allTrendDocs.filter(d => normaliseCategory(d.reportCategory) === cat).length;
                           if (cat !== "ALL" && count === 0) return null;
                           return (
                             <button
@@ -2603,17 +2604,22 @@ export default function AdminDataManager() {
                               data-testid={`pill-cat-${cat.toLowerCase()}`}
                               className={`text-[11px] font-medium px-2.5 py-1 rounded-full transition-colors border ${
                                 isActive
-                                  ? cat === "MISSING" ? "bg-yellow-100 border-yellow-400 text-yellow-800" : "bg-violet-100 border-violet-400 text-violet-800"
+                                  ? "bg-violet-100 border-violet-400 text-violet-800"
                                   : "bg-white border-gray-200 text-muted-foreground hover:border-gray-300"
                               }`}
                             >
-                              {cat === "MISSING" ? "No Category" : cat}
+                              {cat}
                               <span className={`ml-1.5 px-1 rounded text-[10px] ${isActive ? "bg-violet-200 text-violet-700" : "bg-gray-100 text-gray-500"}`}>
                                 {count}
                               </span>
                             </button>
                           );
                         })}
+                        {missingCategoryCount > 0 && (
+                          <span className="text-[10px] text-amber-600 ml-1" title={`${missingCategoryCount} trend(s) without a category — grouped under INSIGHTS`}>
+                            ({missingCategoryCount} uncategorised → INSIGHTS)
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b bg-gray-50/60">
@@ -2815,7 +2821,8 @@ export default function AdminDataManager() {
                                       onClick={async () => {
                                         setReExtractingRowId(r.id);
                                         try {
-                                          await fetch(`/api/admin/reports/${r.id}/extract-pdf`, { method: "POST" });
+                                          const res = await fetch(`/api/admin/reports/${r.id}/extract-pdf`, { method: "POST" });
+                                          if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? `Server error ${res.status}`); }
                                           toast({ title: "PDF extraction queued", description: "Body text will be updated shortly." });
                                           setTimeout(() => queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/reports"] }), 4000);
                                         } catch { toast({ title: "Extraction failed", variant: "destructive" }); }
