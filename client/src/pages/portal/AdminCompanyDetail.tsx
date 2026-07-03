@@ -1095,7 +1095,7 @@ export default function AdminCompanyDetail() {
         </div>
 
         {/* Knowledge readiness fraction warning */}
-        {knowledgeFraction && knowledgeFraction.total > 0 && knowledgeFraction.pct < 80 && (
+        {knowledgeFraction && knowledgeFraction.total > 0 && knowledgeFraction.pct < 50 && (
           <div className="flex items-start gap-3 px-4 py-3 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-800" data-testid="banner-knowledge-fraction">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
             <div>

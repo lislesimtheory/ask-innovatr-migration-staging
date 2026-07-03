@@ -9549,13 +9549,25 @@ ${snippet}`;
       const stuckAnalysing = stuckDmDocs;
       const pushedWithoutReportId = dmDocs.filter(d => d.pushedToLibrary && !d.pushedReportId);
 
+      // Per-company fraction: counts DM client/study docs + allClientReports so the
+      // fraction reflects the full canonical corpus shown in the readiness matrix.
       const companyMap = new Map<string, { total: number; aiReady: number }>();
-      for (const doc of dmDocs.filter(d => d.docType === "client" || d.docType === "study")) {
-        const cid = doc.companyId ?? "__none__";
-        if (!companyMap.has(cid)) companyMap.set(cid, { total: 0, aiReady: 0 });
-        const entry = companyMap.get(cid)!;
+      const addToCompanyMap = (cid: string | null | undefined, isAiReady: boolean) => {
+        const key = cid ?? "__none__";
+        if (!companyMap.has(key)) companyMap.set(key, { total: 0, aiReady: 0 });
+        const entry = companyMap.get(key)!;
         entry.total++;
-        if (doc.extractionStatus === "ai_ready") entry.aiReady++;
+        if (isAiReady) entry.aiReady++;
+      };
+      for (const doc of dmDocs.filter(d => d.docType === "client" || d.docType === "study")) {
+        addToCompanyMap(doc.companyId, doc.extractionStatus === "ai_ready");
+      }
+      for (const cr of allClientReports.filter((cr: any) => !cr.isArchived)) {
+        // Avoid double-counting DM docs that overlap with client_reports table
+        addToCompanyMap((cr as any).companyId, !!(cr as any).dmAnalysedAt);
+      }
+      for (const s of allStudies) {
+        addToCompanyMap((s as any).companyId, !!(s as any).dmAnalysedAt);
       }
 
       const companyFractions = [...companyMap.entries()]
@@ -9630,8 +9642,57 @@ ${snippet}`;
         }
       }
 
-      const totalQueued = targets.length + libraryReportTargets.length;
-      res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length, ids: targets.map(d => d.id) });
+      // Include client_reports table rows for the "analyse" action (same corpus as matrix)
+      const clientReportTargets: Array<{ id: string; title: string; body: string | null }> = [];
+      if (action === "analyse" && (!docType || docType === "client")) {
+        const [allCrs, allExtracts] = await Promise.all([storage.getAllClientReports(), storage.listReportExtracts()]);
+        const crExtractMap = new Map<string, any>();
+        for (const ex of allExtracts) {
+          if (ex.sourceType === "client_report" && ex.extractedText) crExtractMap.set(ex.sourceId, ex);
+        }
+        for (const cr of allCrs) {
+          if ((cr as any).isArchived) continue;
+          if ((cr as any).dmAnalysedAt) continue;
+          const ext = crExtractMap.get(cr.id);
+          const text = ext?.extractedText ?? (cr as any).description ?? null;
+          if (!text || text.length < 50) continue;
+          clientReportTargets.push({ id: cr.id, title: (cr as any).title ?? cr.id, body: text });
+        }
+      }
+
+      // Include studies table rows for the "analyse" action (same corpus as matrix)
+      const studyTargets: Array<{ id: string; title: string; body: string | null }> = [];
+      if (action === "analyse" && (!docType || docType === "study")) {
+        const allSt = await storage.getAllStudies();
+        for (const s of allSt) {
+          if ((s as any).dmAnalysedAt) continue;
+          const text = (s as any).description ?? null;
+          if (!text || text.length < 50) continue;
+          studyTargets.push({ id: s.id, title: (s as any).title ?? s.id, body: text });
+        }
+      }
+
+      const totalQueued = targets.length + libraryReportTargets.length + clientReportTargets.length + studyTargets.length;
+      res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length + clientReportTargets.length + studyTargets.length, ids: targets.map(d => d.id) });
+
+      const analyseWithOpenAI = async (id: string, title: string, body: string, updateFn: (parsed: any) => Promise<void>) => {
+        try {
+          const OpenAI = (await import("openai")).default;
+          const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+          const snippet = body.slice(0, 8000);
+          const completion = await client.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [{ role: "user", content: `Analyse the following document text and return a JSON object with: "summary" (2-3 sentence summary), "industry" (primary industry), "tags" (5-10 relevant meta tags array). Respond with only valid JSON, no markdown.\n\n${snippet}` }],
+            max_completion_tokens: 600,
+          });
+          const raw = completion.choices[0]?.message?.content ?? "{}";
+          let parsed: any = {};
+          try { const m = raw.match(/\{[\s\S]*\}/); parsed = JSON.parse(m?.[0] ?? "{}"); } catch { parsed = {}; }
+          await updateFn(parsed);
+        } catch (e: any) {
+          console.error(`[bulk-process] analyse error for ${id}:`, e?.message);
+        }
+      };
 
       (async () => {
         const { extractDataManagerDocument } = await import("./data-manager-analysis");
@@ -9651,34 +9712,37 @@ ${snippet}`;
           }
         }
         // Process library reports for "analyse" action
-        if (action === "analyse" && libraryReportTargets.length > 0) {
-          try {
-            const OpenAI = (await import("openai")).default;
-            const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-            for (const r of libraryReportTargets) {
-              try {
-                const snippet = (r.body ?? "").slice(0, 8000);
-                const completion = await client.chat.completions.create({
-                  model: "gpt-4o-mini",
-                  messages: [{ role: "user", content: `Analyse the following report text and return a JSON object with: "summary" (2-3 sentence summary), "industry" (primary industry), "tags" (5-10 relevant meta tags array). Respond with only valid JSON, no markdown.\n\n${snippet}` }],
-                  max_completion_tokens: 600,
-                });
-                const raw = completion.choices[0]?.message?.content ?? "{}";
-                let parsed: any = {};
-                try { const m = raw.match(/\{[\s\S]*\}/); parsed = JSON.parse(m?.[0] ?? "{}"); } catch { parsed = {}; }
-                await storage.updateReport(r.id, {
-                  dmAiSummary: parsed.summary ?? null,
-                  dmAiIndustry: parsed.industry ?? null,
-                  dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
-                  dmAnalysedAt: new Date(),
-                } as any);
-              } catch (re: any) {
-                console.error(`[bulk-process] report ${r.id}:`, re?.message);
-              }
-            }
-          } catch (oe: any) {
-            console.error("[bulk-process] OpenAI init error:", oe?.message);
-          }
+        for (const r of libraryReportTargets) {
+          await analyseWithOpenAI(r.id, r.title, r.body ?? "", async (parsed) => {
+            await storage.updateReport(r.id, {
+              dmAiSummary: parsed.summary ?? null,
+              dmAiIndustry: parsed.industry ?? null,
+              dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+              dmAnalysedAt: new Date(),
+            } as any);
+          });
+        }
+        // Process client_reports rows for "analyse" action
+        for (const cr of clientReportTargets) {
+          await analyseWithOpenAI(cr.id, cr.title, cr.body ?? "", async (parsed) => {
+            await storage.updateClientReport(cr.id, {
+              dmAiSummary: parsed.summary ?? null,
+              dmAiIndustry: parsed.industry ?? null,
+              dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+              dmAnalysedAt: new Date(),
+            } as any);
+          });
+        }
+        // Process studies rows for "analyse" action
+        for (const s of studyTargets) {
+          await analyseWithOpenAI(s.id, s.title, s.body ?? "", async (parsed) => {
+            await storage.updateStudy(s.id, {
+              dmAiSummary: parsed.summary ?? null,
+              dmAiIndustry: parsed.industry ?? null,
+              dmMetaTags: Array.isArray(parsed.tags) ? parsed.tags : [],
+              dmAnalysedAt: new Date(),
+            } as any);
+          });
         }
       })().catch(console.error);
     } catch (err: any) {
