@@ -320,7 +320,116 @@ import { ResearchAssistant } from "@/components/portal/ResearchAssistant";
 
 ---
 
-## Step 8 — Seed initial RA settings
+## Step 8 — Add portal sidebar and navigation links
+
+The new pages need to be reachable from your portal layout's sidebar and
+phase topbar. This step is **required** — without it, members and admins
+cannot discover or navigate to the new features.
+
+### Member sidebar links
+
+Open the component that renders your portal sidebar (e.g. `PortalSidebar.tsx`
+or `PortalLayout.tsx`) and add the following items to the appropriate nav
+groups:
+
+```tsx
+import { MessageSquare, FileText, Search } from "lucide-react";
+
+// ── Member nav group (Explore / Research) ──
+{ label: "Ask Innovatr", href: "/portal/ask",            icon: Search },
+{ label: "Conversations", href: "/portal/conversations",  icon: MessageSquare },
+{ label: "My Documents",  href: "/portal/my-documents",   icon: FileText },
+```
+
+If your sidebar uses `SidebarMenuItem` / `SidebarMenuButton` (Shadcn sidebar),
+the pattern is:
+
+```tsx
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/ask">
+      <Search />
+      <span>Ask Innovatr</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/conversations">
+      <MessageSquare />
+      <span>Conversations</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/my-documents">
+      <FileText />
+      <span>My Documents</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+```
+
+### Admin sidebar links
+
+In your admin nav group (usually gated by `user.role === 'ADMIN'`), add:
+
+```tsx
+import { Bot, Database, BookOpen } from "lucide-react";
+
+{ label: "Research AI",   href: "/portal/admin/ra",            icon: Bot },
+{ label: "Data Manager",  href: "/portal/admin/data-manager",  icon: Database },
+{ label: "Knowledge Base",href: "/portal/admin/knowledge",     icon: BookOpen },
+```
+
+Shadcn sidebar pattern:
+
+```tsx
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/admin/ra">
+      <Bot />
+      <span>Research AI</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/admin/data-manager">
+      <Database />
+      <span>Data Manager</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+<SidebarMenuItem>
+  <SidebarMenuButton asChild>
+    <Link href="/portal/admin/knowledge">
+      <BookOpen />
+      <span>Knowledge Base</span>
+    </Link>
+  </SidebarMenuButton>
+</SidebarMenuItem>
+```
+
+### Phase topbar quick-links (optional)
+
+If your portal has a phase topbar, add a shortcut to the Ask bar alongside
+the existing phase navigation:
+
+```tsx
+<Button variant="ghost" size="sm" asChild>
+  <Link href="/portal/ask">Ask Innovatr</Link>
+</Button>
+```
+
+**Done state**: All 6 new pages are reachable from the sidebar. No 404 on
+direct navigation. Active link is highlighted by your existing sidebar's
+`data-[active=true]` styling.
+
+---
+
+## Step 9 — Seed initial RA settings  <!-- was Step 8 -->
 
 The `ra_settings` table needs a global default row (companyId = NULL) before
 any queries can be served. Run once against your database:
@@ -347,7 +456,7 @@ WHERE company_id IS NULL;
 
 ---
 
-## Step 9 — Place PDF report files
+## Step 10 — Place PDF report files
 
 `server/pdf-library.ts` expects these directories to contain the referenced PDFs:
 
@@ -362,7 +471,7 @@ URL fetching natively and requires no local files.
 
 ---
 
-## Step 10 — Start the server and run smoke tests
+## Step 11 — Start the server and run smoke tests
 
 ```bash
 npm run dev
@@ -371,7 +480,7 @@ npm run dev
 Watch for these log lines on startup:
 
 - No TypeScript errors (check terminal for red `TS` errors)
-- `[storage] ra_settings global row found` (or create it if missing — Step 8)
+- `[storage] ra_settings global row found` (or create it if missing — Step 9)
 - Server listens on the expected port
 
 Then run through the smoke tests in `TEST_PLAN.md` (TC-001 through TC-028).
@@ -385,7 +494,7 @@ Then run through the smoke tests in `TEST_PLAN.md` (TC-001 through TC-028).
 | TypeScript errors in server files | Check import paths in copied server files match your project's `./app-storage`, `./storage` exports |
 | `db:push` breaks existing tables | Drop the 9 new tables (SQL in Step 3), restore `shared/schema.ts` from git |
 | LLM calls fail with 401 | Verify `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` are set correctly |
-| "Budget exhausted" on first query | Re-run Step 8 seed SQL to create global `ra_settings` row |
+| "Budget exhausted" on first query | Re-run Step 9 seed SQL to create global `ra_settings` row |
 | Dig routes return 500 | Verify `DIG_ETL_SERVICE_TOKEN` is set and the Dig ETL API is reachable |
 | Vision extraction crashes | Install `poppler-utils` / `pdftoppm` or disable vision by setting `isVisualPDF` to always return `false` |
 | Data Manager `:id` routes match static paths | Verify static routes are registered before `/:id` — see Section 5 header in `routes-patch.ts` |
