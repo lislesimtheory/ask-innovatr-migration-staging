@@ -1812,66 +1812,83 @@ function UsageTooltip({ active, payload }: CustomTooltipProps) {
 }
 
 function UsageBarChart({ rows }: { rows: ChartRow[] }) {
+  const [open, setOpen] = useState(true);
   if (rows.length === 0) return null;
 
   return (
     <div className="portal-card overflow-hidden" data-testid="ra-usage-chart">
-      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
-        <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
-        <div className="text-xs mt-0.5 flex items-center gap-4" style={{ color: N500 }}>
-          <span>Usage as a percentage of monthly token budget per company.</span>
-          <span className="flex items-center gap-3 ml-auto shrink-0">
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
-              &lt;80%
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
-              80–99%
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
-              ≥100%
-            </span>
-          </span>
+      <button
+        type="button"
+        className="w-full text-left px-6 py-4 flex items-start gap-2 hover-elevate"
+        style={{ borderBottom: open ? `1px solid ${N200}` : undefined }}
+        onClick={() => setOpen(v => !v)}
+        data-testid="button-toggle-budget-overview"
+      >
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
+          {open && (
+            <div className="text-xs mt-0.5 flex items-center gap-4" style={{ color: N500 }}>
+              <span>Usage as a percentage of monthly token budget per company.</span>
+              <span className="flex items-center gap-3 ml-auto shrink-0">
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
+                  &lt;80%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
+                  80–99%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
+                  ≥100%
+                </span>
+              </span>
+            </div>
+          )}
         </div>
-      </div>
-      <div className="px-4 py-5" style={{ height: Math.max(180, rows.length * 44 + 40) }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={rows}
-            layout="vertical"
-            margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
-            barCategoryGap="30%"
-          >
-            <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
-            <XAxis
-              type="number"
-              domain={[0, Math.max(100, Math.max(...rows.map(r => r.pct)))]}
-              tickFormatter={v => `${v}%`}
-              tick={{ fontSize: 10, fill: N400 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              type="category"
-              dataKey="name"
-              width={120}
-              tick={{ fontSize: 11, fill: VDK }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
-            <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
-            <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
-            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
-              {rows.map((entry, i) => (
-                <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+        {open
+          ? <ChevronUp className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
+          : <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
+        }
+      </button>
+      {open && (
+        <div className="px-4 py-5" style={{ height: Math.max(180, rows.length * 44 + 40) }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={rows}
+              layout="vertical"
+              margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
+              barCategoryGap="30%"
+            >
+              <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
+              <XAxis
+                type="number"
+                domain={[0, Math.max(100, Math.max(...rows.map(r => r.pct)))]}
+                tickFormatter={v => `${v}%`}
+                tick={{ fontSize: 10, fill: N400 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                type="category"
+                dataKey="name"
+                width={120}
+                tick={{ fontSize: 11, fill: VDK }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
+              <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
+              <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
+              <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
+                {rows.map((entry, i) => (
+                  <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </div>
   );
 }
