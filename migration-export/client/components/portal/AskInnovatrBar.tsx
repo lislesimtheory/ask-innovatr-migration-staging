@@ -858,7 +858,13 @@ export function AskInnovatrBar({
       setReportsOn(next);
     }
     if (key === "docs") setDocsOn(p => !p);
-    if (key === "deep") setDeepOn(p => !p);
+    if (key === "deep") {
+      const next = !deepOn;
+      setDeepOn(next);
+      if (next && !trendsOn && !studiesOn && !reportsOn && !docsOn) {
+        setTrendsOn(true);
+      }
+    }
   };
 
   // ── Send ──────────────────────────────────────────────────────────────────
@@ -1883,8 +1889,23 @@ export function AskInnovatrBar({
   }
 
   // ── Inline markdown helpers ────────────────────────────────────────────────
+  function cleanSourceAnnotations(text: string): string {
+    return text
+      // Remove (Source: ...) when the source text indicates absence / unavailability
+      .replace(
+        /\(Source:\s*(?:[^\)]*\babsence\b[^\)]*|\[COMPANY DATA\][^\)]*)\)/gi,
+        ""
+      )
+      // Capitalise known lowercase source labels
+      .replace(/\(Source:\s*training knowledge\s*\)/gi, "(Source: Training Knowledge)")
+      // Strip any double spaces left behind after removal
+      .replace(/  +/g, " ")
+      .trim();
+  }
+
   function renderInlineMd(text: string, key?: number) {
-    const parts = text.split(/\*\*(.+?)\*\*/g);
+    const cleaned = cleanSourceAnnotations(text);
+    const parts = cleaned.split(/\*\*(.+?)\*\*/g);
     return (
       <span key={key}>
         {parts.map((part, i) =>
@@ -1936,25 +1957,25 @@ export function AskInnovatrBar({
     const flushAll = () => { flushBullets(); flushNumbered(); };
 
     for (const line of lines) {
-      if (/^# /.test(line) && !/^## /.test(line)) {
-        flushAll();
-        elements.push(
-          <div key={keyIdx++} className="font-bold text-base mt-4 mb-1 border-b pb-0.5" style={{ color: VDK, borderColor: accentColor + "30" }}>
-            {renderInlineMd(line.slice(2).trim())}
-          </div>
-        );
-      } else if (/^## /.test(line)) {
-        flushAll();
-        elements.push(
-          <div key={keyIdx++} className="font-semibold text-sm mt-3 mb-0.5" style={{ color: VDK }}>
-            {renderInlineMd(line.slice(3).trim())}
-          </div>
-        );
-      } else if (/^### /.test(line)) {
+      if (/^#{3}\s+/.test(line)) {
         flushAll();
         elements.push(
           <div key={keyIdx++} className="font-medium text-sm mt-2 mb-0.5" style={{ color: accentColor }}>
-            {renderInlineMd(line.slice(4).trim())}
+            {renderInlineMd(line.replace(/^#{3}\s*/, "").trim())}
+          </div>
+        );
+      } else if (/^#{2}\s+/.test(line)) {
+        flushAll();
+        elements.push(
+          <div key={keyIdx++} className="font-semibold text-sm mt-3 mb-0.5" style={{ color: VDK }}>
+            {renderInlineMd(line.replace(/^#{2}\s*/, "").trim())}
+          </div>
+        );
+      } else if (/^#{1}\s+/.test(line)) {
+        flushAll();
+        elements.push(
+          <div key={keyIdx++} className="font-bold text-base mt-4 mb-1 border-b pb-0.5" style={{ color: VDK, borderColor: accentColor + "30" }}>
+            {renderInlineMd(line.replace(/^#{1}\s*/, "").trim())}
           </div>
         );
       } else if (/^[-*] /.test(line)) {

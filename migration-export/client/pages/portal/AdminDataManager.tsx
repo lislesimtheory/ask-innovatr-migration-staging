@@ -935,16 +935,20 @@ function DocDetailPanel({
 
   const handleAddLink = async () => {
     if (!linkTargetId) return;
+    const targetId = linkTargetId;
     setLinking(true);
     try {
       const res = await fetch(`/api/admin/data-manager/${docId}/links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetId: linkTargetId }),
+        credentials: "include",
+        body: JSON.stringify({ targetId }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Link failed");
       setLinkTargetId("");
       await refetchLinks();
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/links"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", targetId, "links"] });
       toast({ title: "Documents linked", description: "Both documents will now be included together in AI queries." });
     } catch (err: any) {
       toast({ title: "Link failed", description: err.message, variant: "destructive" });
@@ -956,9 +960,11 @@ function DocDetailPanel({
   const handleRemoveLink = async (linkedId: string) => {
     setUnlinkingId(linkedId);
     try {
-      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/data-manager/${docId}/links/${linkedId}`, { method: "DELETE", credentials: "include" });
       if (!res.ok) throw new Error((await res.json()).error ?? "Unlink failed");
       await refetchLinks();
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager/links"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", linkedId, "links"] });
       toast({ title: "Link removed" });
     } catch (err: any) {
       toast({ title: "Unlink failed", description: err.message, variant: "destructive" });
@@ -1783,7 +1789,7 @@ export default function AdminDataManager() {
         </Card>
       ) : (
         <div className={`grid gap-4 items-start ${selectedDocId ? "grid-cols-1 lg:grid-cols-[1fr_420px]" : "grid-cols-1"}`}>
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
 
             {/* ── Migration Readiness Panel ──────────────────────────────────── */}
             {(() => {
@@ -1837,7 +1843,7 @@ export default function AdminDataManager() {
               const MATRIX_COLS = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
 
               return (
-                <Card className={`border ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
+                <Card className={`border order-last ${showReadiness ? "" : bgColor}`} data-testid="panel-migration-readiness">
                   <button
                     type="button"
                     onClick={() => setShowReadiness(v => !v)}
@@ -2513,80 +2519,11 @@ export default function AdminDataManager() {
                                 )}
                               </div>
                               {doc.extractionStatus === "ai_ready" && (adminDocLinksMap[doc.id]?.length ?? 0) > 0 && (
-                                <div className="flex flex-wrap gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
-                                  {(adminDocLinksMap[doc.id] ?? []).map(linkedId => {
-                                    const linkedDoc = docs.find(d => d.id === linkedId);
-                                    if (!linkedDoc) return null;
-                                    return (
-                                      <span
-                                        key={linkedId}
-                                        className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-700 max-w-[220px] truncate"
-                                        title={linkedDoc.friendlyName || linkedDoc.originalName}
-                                      >
-                                        <Layers className="w-2.5 h-2.5 shrink-0" />
-                                        <span className="truncate">{linkedDoc.friendlyName || linkedDoc.originalName}</span>
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              {doc.extractionStatus === "ai_ready" && (
-                                <div className="flex items-center gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
-                                  <Select
-                                    value={inlineLinkTargets[doc.id] ?? ""}
-                                    onValueChange={v => setInlineLinkTargets(prev => ({ ...prev, [doc.id]: v }))}
-                                  >
-                                    <SelectTrigger className="h-7 text-[11px] min-w-0 flex-1 border-violet-200" data-testid={`select-inline-link-${doc.id}`}>
-                                      <SelectValue placeholder="Link to related document…" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {(() => {
-                                        const alreadyLinked = new Set(adminDocLinksMap[doc.id] ?? []);
-                                        return docs.filter(d =>
-                                          d.id !== doc.id &&
-                                          d.docType === doc.docType &&
-                                          d.source === "data_manager" &&
-                                          d.extractionStatus === "ai_ready" &&
-                                          !alreadyLinked.has(d.id)
-                                        ).map(d => (
-                                          <SelectItem key={d.id} value={d.id}>{d.friendlyName || d.originalName}</SelectItem>
-                                        ));
-                                      })()}
-                                    </SelectContent>
-                                  </Select>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 px-2 text-[11px] shrink-0 border-violet-300 text-violet-700"
-                                    disabled={!inlineLinkTargets[doc.id] || inlineLinkingId === doc.id}
-                                    onClick={async () => {
-                                      const targetId = inlineLinkTargets[doc.id];
-                                      if (!targetId) return;
-                                      setInlineLinkingId(doc.id);
-                                      try {
-                                        const res = await fetch(`/api/admin/data-manager/${doc.id}/links`, {
-                                          method: "POST",
-                                          headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({ targetId }),
-                                        });
-                                        const data = await res.json();
-                                        if (!res.ok) throw new Error(data.error ?? "Failed to link");
-                                        setInlineLinkTargets(prev => { const n = { ...prev }; delete n[doc.id]; return n; });
-                                        refetchLinksMap();
-                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", doc.id, "links"] });
-                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", targetId, "links"] });
-                                        toast({ title: "Documents linked", description: "These documents will now be included together in AI queries." });
-                                      } catch (err: any) {
-                                        toast({ title: "Link failed", description: err.message, variant: "destructive" });
-                                      } finally {
-                                        setInlineLinkingId(null);
-                                      }
-                                    }}
-                                    data-testid={`button-inline-link-${doc.id}`}
-                                    title="Link these documents"
-                                  >
-                                    {inlineLinkingId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Layers className="w-3 h-3" />}
-                                  </Button>
+                                <div className="flex items-center gap-1 mt-1.5">
+                                  <Layers className="w-2.5 h-2.5 text-violet-500 shrink-0" />
+                                  <span className="text-[10px] text-violet-600 font-medium">
+                                    {adminDocLinksMap[doc.id].length} linked
+                                  </span>
                                 </div>
                               )}
                               {(doc.storageKey || doc.fileUrl) && (
@@ -2766,14 +2703,12 @@ export default function AdminDataManager() {
                                       Re-extract
                                     </Button>
                                   )}
-                                  {canUploadPdf && !canReExtract && (
-                                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
-                                      disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
-                                      data-testid={`button-upload-pdf-${doc.id}`}>
-                                      {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
-                                      Upload PDF
-                                    </Button>
-                                  )}
+                                  <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-amber-300 text-amber-700"
+                                    disabled={isUploading} onClick={() => handleUploadTrendPdf(doc.id)}
+                                    data-testid={`button-upload-pdf-${doc.id}`}>
+                                    {isUploading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Upload className="w-3 h-3 mr-1" />}
+                                    {hasFile ? "Replace PDF" : "Upload PDF"}
+                                  </Button>
                                   {doc.extractionStatus === "ai_ready" && (
                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-violet-300 text-violet-700"
                                       onClick={() => {
@@ -2852,7 +2787,7 @@ export default function AdminDataManager() {
                                     ) : (
                                       <span className="text-[11px] text-amber-600">No body text</span>
                                     )}
-                                    {hasAnalysis && r.dmAiIndustry && (
+                                    {r.dmAiIndustry && (
                                       <Badge className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-700">{r.dmAiIndustry}</Badge>
                                     )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${r.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
@@ -2921,7 +2856,7 @@ export default function AdminDataManager() {
                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-300 text-blue-700">{s.companyName}</Badge>
                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0">{s.studyType}</Badge>
                                     <Badge className="text-[10px] px-1.5 py-0 bg-gray-100 text-gray-700">{s.status}</Badge>
-                                    {hasAnalysis && s.dmAiIndustry && (
+                                    {s.dmAiIndustry && (
                                       <Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700">{s.dmAiIndustry}</Badge>
                                     )}
                                     <Badge className={`text-[10px] px-1.5 py-0 ${s.dmAvailable ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>

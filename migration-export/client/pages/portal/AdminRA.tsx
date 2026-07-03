@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search } from "lucide-react";
 import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -188,10 +188,13 @@ interface AdminRaThread {
   title: string | null;
   sources: string;
   userId: string;
+  userName?: string | null;
   createdAt: string;
   updatedAt: string;
   messageCount: number;
 }
+
+const SPEND_RATE = 0.000000375; // blended GPT-4o-mini rate per token
 
 interface AdminRaMessage {
   id: string;
@@ -345,8 +348,22 @@ function ConversationPanel({
                   : `Conversations — ${companyName}`}
               </div>
               {selectedThreadId && selectedThread && (
-                <div className="text-[10px]" style={{ color: N400 }}>
-                  {SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources} · {selectedThread.messageCount} messages
+                <div className="text-[10px] flex items-center gap-1.5 flex-wrap" style={{ color: N400 }}>
+                  <span>{SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources}</span>
+                  <span>·</span>
+                  <span>{selectedThread.messageCount} msg{selectedThread.messageCount !== 1 ? "s" : ""}</span>
+                  {selectedThread.userName && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: VIO }}>{selectedThread.userName}</span>
+                    </>
+                  )}
+                  <span>·</span>
+                  <span>
+                    {new Date(selectedThread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                    {" "}
+                    {new Date(selectedThread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
                 </div>
               )}
             </div>
@@ -516,6 +533,7 @@ function ConversationPanel({
               <div>
                 {displayList.map((thread, i) => {
                   const dateStr = new Date(thread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  const timeStr = new Date(thread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
                   return (
                     <div
                       key={thread.id}
@@ -535,6 +553,11 @@ function ConversationPanel({
                           <div className="text-sm font-medium truncate" style={{ color: VDK }}>
                             {thread.title ?? "Untitled thread"}
                           </div>
+                          {thread.userName && (
+                            <div className="text-[10px] font-medium truncate mt-0.5" style={{ color: VIO }}>
+                              {thread.userName}
+                            </div>
+                          )}
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded"
                               style={{ background: tab === "archived" ? "#F5F5F5" : VIO_LT, color: tab === "archived" ? N400 : VIO }}>
@@ -543,7 +566,7 @@ function ConversationPanel({
                             <span className="text-[10px]" style={{ color: N400 }}>
                               {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
                             </span>
-                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
+                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr} {timeStr}</span>
                           </div>
                         </div>
                       </button>
@@ -574,35 +597,71 @@ function ConversationPanel({
               <div className="flex items-center justify-center h-full">
                 <p className="text-sm" style={{ color: N400 }}>No messages in this thread.</p>
               </div>
-            ) : (
-              <div className="px-4 py-4 space-y-3">
-                {messages.map(msg => (
+            ) : (() => {
+              const queryCount = messages.filter(m => m.role === "user").length;
+              const totalTokens = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+              const totalSpend = totalTokens * SPEND_RATE;
+              return (
+                <>
+                  {/* Thread stats bar */}
                   <div
-                    key={msg.id}
-                    className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
+                    className="flex items-center gap-4 px-5 py-2.5 flex-shrink-0 flex-wrap"
+                    style={{ borderBottom: `1px solid ${N200}`, background: `${VIO}06` }}
                   >
-                    {msg.role !== "user" && (
-                      <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
-                        <Brain className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    )}
-                    <div
-                      className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
-                      style={
-                        msg.role === "user"
-                          ? { background: VIO, color: "#fff" }
-                          : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
-                      }
-                    >
-                      {msg.content}
-                      {msg.tokenCount != null && msg.tokenCount > 0 && (
-                        <div className="mt-1 text-[9px] opacity-50">{msg.tokenCount.toLocaleString()} tokens</div>
-                      )}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries</span>
+                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{queryCount}</span>
+                    </div>
+                    <div className="w-px h-3" style={{ background: N200 }} />
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
+                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{totalTokens.toLocaleString()}</span>
+                    </div>
+                    <div className="w-px h-3" style={{ background: N200 }} />
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
+                      <span className="text-[10px] font-bold" style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
+                        ${totalSpend.toFixed(4)}
+                      </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            )
+                  <div className="px-4 py-4 space-y-3">
+                    {messages.map(msg => {
+                      const msgSpend = (msg.tokenCount ?? 0) * SPEND_RATE;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
+                        >
+                          {msg.role !== "user" && (
+                            <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
+                              <Brain className="w-3.5 h-3.5 text-white" />
+                            </div>
+                          )}
+                          <div
+                            className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
+                            style={
+                              msg.role === "user"
+                                ? { background: VIO, color: "#fff" }
+                                : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
+                            }
+                          >
+                            {msg.content}
+                            {msg.tokenCount != null && msg.tokenCount > 0 && (
+                              <div className="mt-1.5 flex items-center gap-2 text-[9px] opacity-60">
+                                <span>{msg.tokenCount.toLocaleString()} tokens</span>
+                                <span>·</span>
+                                <span>${msgSpend.toFixed(5)}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()
           )}
         </div>
       </div>
@@ -1811,67 +1870,156 @@ function UsageTooltip({ active, payload }: CustomTooltipProps) {
   );
 }
 
+type TierFilter = "all" | "warning" | "critical";
+
 function UsageBarChart({ rows }: { rows: ChartRow[] }) {
+  const [open, setOpen] = useState(true);
+  const [search, setSearch] = useState("");
+  const [tier, setTier] = useState<TierFilter>("all");
+
   if (rows.length === 0) return null;
+
+  const filtered = rows.filter(r => {
+    const nameMatch = r.name.toLowerCase().includes(search.toLowerCase());
+    const tierMatch =
+      tier === "all"      ? true :
+      tier === "warning"  ? r.pct >= 80 && r.pct < 100 :
+                            r.pct >= 100;
+    return nameMatch && tierMatch;
+  });
+
+  const TIER_OPTS: { key: TierFilter; label: string; activeColor: string }[] = [
+    { key: "all",      label: "All",               activeColor: VIO     },
+    { key: "warning",  label: "At risk (≥80%)",    activeColor: AMBER_DK },
+    { key: "critical", label: "Over budget (≥100%)", activeColor: CORAL  },
+  ];
 
   return (
     <div className="portal-card overflow-hidden" data-testid="ra-usage-chart">
-      <div className="px-6 py-4" style={{ borderBottom: `1px solid ${N200}` }}>
-        <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
-        <div className="text-xs mt-0.5 flex items-center gap-4" style={{ color: N500 }}>
-          <span>Usage as a percentage of monthly token budget per company.</span>
-          <span className="flex items-center gap-3 ml-auto shrink-0">
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
-              &lt;80%
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
-              80–99%
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
-              ≥100%
-            </span>
-          </span>
+      {/* ── Collapsible header ── */}
+      <button
+        type="button"
+        className="w-full text-left px-6 py-4 flex items-start gap-2 hover-elevate"
+        style={{ borderBottom: open ? `1px solid ${N200}` : undefined }}
+        onClick={() => setOpen(v => !v)}
+        data-testid="button-toggle-budget-overview"
+      >
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold" style={{ color: VDK }}>Token Budget Overview</div>
+          {open && (
+            <div className="text-xs mt-0.5 flex items-center gap-4 flex-wrap" style={{ color: N500 }}>
+              <span>Usage as a percentage of monthly token budget per company.</span>
+              <span className="flex items-center gap-3 ml-auto shrink-0">
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SUCCESS }} />
+                  &lt;80%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: AMBER_DK }} />
+                  80–99%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: CORAL }} />
+                  ≥100%
+                </span>
+              </span>
+            </div>
+          )}
         </div>
-      </div>
-      <div className="px-4 py-5" style={{ height: Math.max(180, rows.length * 44 + 40) }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={rows}
-            layout="vertical"
-            margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
-            barCategoryGap="30%"
+        {open
+          ? <ChevronUp className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
+          : <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" style={{ color: N400 }} />
+        }
+      </button>
+
+      {open && (
+        <>
+          {/* ── Filter bar ── */}
+          <div
+            className="px-4 py-2.5 flex items-center gap-2 flex-wrap"
+            style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}
+            onClick={e => e.stopPropagation()}
           >
-            <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
-            <XAxis
-              type="number"
-              domain={[0, Math.max(100, Math.max(...rows.map(r => r.pct)))]}
-              tickFormatter={v => `${v}%`}
-              tick={{ fontSize: 10, fill: N400 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              type="category"
-              dataKey="name"
-              width={120}
-              tick={{ fontSize: 11, fill: VDK }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
-            <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
-            <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
-            <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
-              {rows.map((entry, i) => (
-                <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+            <div className="relative" style={{ minWidth: 160, flex: "1 1 160px" }}>
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none" style={{ color: N400 }} />
+              <input
+                type="text"
+                className="w-full h-7 pl-8 pr-3 text-xs rounded-md border outline-none focus:ring-1"
+                style={{ borderColor: N200, color: VDK, background: "#fff" }}
+                placeholder="Search companies…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                data-testid="input-budget-search"
+              />
+            </div>
+            <div className="flex items-center gap-1 shrink-0 flex-wrap">
+              {TIER_OPTS.map(({ key, label, activeColor }) => {
+                const active = tier === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTier(key)}
+                    className="px-2.5 py-1 text-[11px] rounded-md border transition-colors"
+                    style={{
+                      background:   active ? activeColor : "#fff",
+                      color:        active ? "#fff" : N500,
+                      borderColor:  active ? activeColor : N200,
+                    }}
+                    data-testid={`button-budget-tier-${key}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── Chart or empty state ── */}
+          {filtered.length > 0 ? (
+            <div className="px-4 py-5" style={{ height: Math.max(180, filtered.length * 44 + 40) }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={filtered}
+                  layout="vertical"
+                  margin={{ top: 0, right: 24, bottom: 0, left: 8 }}
+                  barCategoryGap="30%"
+                >
+                  <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={N200} />
+                  <XAxis
+                    type="number"
+                    domain={[0, Math.max(100, ...filtered.map(r => r.pct))]}
+                    tickFormatter={v => `${v}%`}
+                    tick={{ fontSize: 10, fill: N400 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={120}
+                    tick={{ fontSize: 11, fill: VDK }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={<UsageTooltip />} cursor={{ fill: `${N200}55` }} />
+                  <ReferenceLine x={80} stroke={AMBER_DK} strokeDasharray="4 3" strokeWidth={1.5} />
+                  <ReferenceLine x={100} stroke={CORAL} strokeDasharray="4 3" strokeWidth={1.5} />
+                  <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={24}>
+                    {filtered.map((entry, i) => (
+                      <Cell key={`cell-${i}`} fill={barColor(entry.pct)} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="py-10 text-center text-xs" style={{ color: N400 }}>
+              No companies match the current filter.
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

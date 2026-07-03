@@ -4,13 +4,13 @@ import AdminDataManager from "./AdminDataManager";
 import AdminRA from "./AdminRA";
 
 const TABS = [
+  { value: "ai" as const, label: "Company AI Settings", icon: Brain },
   { value: "documents" as const, label: "Documents", icon: Database },
-  { value: "ai" as const, label: "Ask Innovatr", icon: Brain },
 ];
 type KnowledgeTab = typeof TABS[number]["value"];
 
 export default function AdminKnowledge() {
-  const [activeTab, setActiveTab] = useState<KnowledgeTab>("documents");
+  const [activeTab, setActiveTab] = useState<KnowledgeTab>("ai");
 
   return (
     <div>
@@ -32,8 +32,8 @@ export default function AdminKnowledge() {
         ))}
       </div>
 
-      {activeTab === "documents" && <AdminDataManager />}
       {activeTab === "ai" && <AdminRA />}
+      {activeTab === "documents" && <AdminDataManager />}
     </div>
   );
 }
