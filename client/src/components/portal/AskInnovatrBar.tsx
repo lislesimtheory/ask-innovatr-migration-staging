@@ -1042,7 +1042,10 @@ export function AskInnovatrBar({
         })();
       }
 
-      void queryClient.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
+      // Delay slightly so the server's fire-and-forget counter increment has time to persist
+      setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: ["/api/member/ra/status"] });
+      }, 800);
     } catch (e: unknown) {
       if (e instanceof Error && e.name === "AbortError") return;
       const rawMsg = e instanceof Error ? e.message : "Something went wrong.";

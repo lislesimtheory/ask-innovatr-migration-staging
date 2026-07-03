@@ -7693,6 +7693,15 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       sendEvent({ type: "done" });
       res.end();
+
+      // Increment query counter for authenticated users when creditMode is "queries"
+      if (req.user) {
+        const askTrackingId = companyId ?? req.user.id;
+        const askCreditMode = (raSet as any)?.creditMode ?? "queries";
+        if (askCreditMode === "queries") {
+          storage.incrementRaQueries(askTrackingId).catch(e => console.error("Ask query increment failed:", e));
+        }
+      }
     } catch (error: any) {
       console.error("AI query error:", error);
       const statusCode: number = error?.status ?? error?.statusCode ?? 0;
