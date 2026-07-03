@@ -1672,22 +1672,34 @@ export default function AdminDataManager() {
       });
 
       if (queued > 0) {
-        // Poll every 3 s to show a real remaining count derived from the live docs list
+        // Poll every 3 s using the readiness matrix — covers all sources (DM docs,
+        // library reports, client_reports, studies) exactly as the UI matrix does.
+        const TREND_CATS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE"] as const;
         const poll = setInterval(async () => {
           try {
-            const pollRes = await fetch("/api/admin/data-manager");
+            const pollRes = await fetch("/api/admin/data-manager/readiness");
             if (!pollRes.ok) return;
-            const pollDocs: any[] = await pollRes.json();
-            const remaining = pollDocs.filter((d: any) => {
-              if (docType && d.docType !== docType) return false;
-              if (category && category !== "ALL" && d.docType === "trend") {
-                const cat = d.reportCategory || "INSIGHTS";
-                if (cat !== category) return false;
-              }
-              if (action === "extract") return d.extractionStatus === "uploaded" && !!d.storageKey;
-              if (action === "analyse") return d.extractionStatus === "extracted" || d.extractionStatus === "analysed";
-              return false;
-            }).length;
+            const rd = await pollRes.json();
+            const matrix = rd?.matrix ?? {};
+            let remaining = 0;
+            if (action === "extract") {
+              // Count "uploaded" across applicable matrix rows
+              const cats = !docType || docType === "trend"
+                ? (category && category !== "ALL" ? [category] : [...TREND_CATS])
+                : docType === "client" ? ["Client Reports"]
+                : docType === "study" ? ["Studies"]
+                : [...TREND_CATS, "Client Reports", "Studies"];
+              remaining = cats.reduce((s: number, c: string) => s + ((matrix[c] ?? {})["uploaded"] ?? 0), 0);
+            } else {
+              // Count "extracted" + "analysed" across applicable matrix rows
+              const cats = !docType || docType === "trend"
+                ? (category && category !== "ALL" ? [category] : [...TREND_CATS])
+                : docType === "client" ? ["Client Reports"]
+                : docType === "study" ? ["Studies"]
+                : [...TREND_CATS, "Client Reports", "Studies"];
+              remaining = cats.reduce((s: number, c: string) =>
+                s + ((matrix[c] ?? {})["extracted"] ?? 0) + ((matrix[c] ?? {})["analysed"] ?? 0), 0);
+            }
             setBulkQueuedCounts(prev => ({ ...prev, [key]: remaining }));
             if (remaining === 0) {
               clearInterval(poll);
@@ -1816,7 +1828,7 @@ export default function AdminDataManager() {
                   detail: checklist.atLeastOneAiReadyPerCompany?.ok ? null :
                     `${checklist.atLeastOneAiReadyPerCompany?.companiesWithNoReady?.length} company/companies with no AI-ready docs — upload and process client documents for each`,
                   fixLabel: "View client docs",
-                  fixAction: checklist.atLeastOneAiReadyPerCompany?.ok ? undefined : () => { setDocTab("all_docs"); setAllDocsSourceFilter("client"); },
+                  fixAction: checklist.atLeastOneAiReadyPerCompany?.ok ? undefined : () => { setDocTab("all_docs"); setAllDocsSourceFilter("data_manager"); },
                 },
               ] : [];
               const allGreen = checkItems.length > 0 && checkItems.every(c => c.ok);

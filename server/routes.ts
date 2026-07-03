@@ -9627,6 +9627,43 @@ ${snippet}`;
         return false;
       });
 
+      // --- Bulk-extract non-DM sources (library reports and client_reports with pdfUrl) ---
+      // These appear in the readiness matrix as "uploaded" but are NOT DM documents,
+      // so they must be included explicitly in the extract action.
+      const allExtracts = action === "extract" ? await storage.listReportExtracts() : [];
+      const extractedSet = new Set(allExtracts.filter(e => e.status === "extracted" || e.status === "ai_ready").map(e => e.sourceId));
+
+      // Library reports with a pdfUrl that lack a successful extract record
+      type LibraryExtractTarget = { type: "report"; id: string; storagePath: string; filename: string };
+      const libraryExtractTargets: LibraryExtractTarget[] = [];
+      if (action === "extract" && (!docType || docType === "trend")) {
+        const allReports = await storage.getAllReports();
+        for (const r of allReports) {
+          if (!(r as any).pdfUrl) continue;
+          if (extractedSet.has(r.id)) continue; // already extracted
+          if (category && category !== "ALL" && (r as any).category !== category) continue;
+          const raw = (r as any).pdfUrl as string;
+          const sp = raw.startsWith("/api/files/") ? raw.slice("/api/files/".length) : raw;
+          libraryExtractTargets.push({ type: "report", id: r.id, storagePath: sp, filename: sp.split("/").pop() ?? "report.pdf" });
+        }
+      }
+
+      // Client reports with a pdfUrl that lack a successful extract record
+      type ClientExtractTarget = { type: "client_report"; id: string; storagePath: string; filename: string };
+      const clientExtractTargets: ClientExtractTarget[] = [];
+      if (action === "extract" && (!docType || docType === "client")) {
+        const allCrs = await storage.getAllClientReports();
+        for (const cr of allCrs) {
+          if (!(cr as any).pdfUrl) continue;
+          if (extractedSet.has(cr.id)) continue; // already extracted
+          if ((cr as any).isArchived) continue;
+          const raw = (cr as any).pdfUrl as string;
+          const sp = raw.startsWith("/api/files/") ? raw.slice("/api/files/".length) : raw;
+          clientExtractTargets.push({ type: "client_report", id: cr.id, storagePath: sp, filename: sp.split("/").pop() ?? "file.pdf" });
+        }
+      }
+      // --- End non-DM extract targets ---
+
       // Also include library reports (reports table) for the "analyse" action
       // Only when not scoped to client/study docTypes (those are DM-only doc types)
       const libraryReportTargets: Array<{ id: string; title: string; body: string | null }> = [];
@@ -9672,8 +9709,8 @@ ${snippet}`;
         }
       }
 
-      const totalQueued = targets.length + libraryReportTargets.length + clientReportTargets.length + studyTargets.length;
-      res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length + clientReportTargets.length + studyTargets.length, ids: targets.map(d => d.id) });
+      const totalQueued = targets.length + libraryExtractTargets.length + clientExtractTargets.length + libraryReportTargets.length + clientReportTargets.length + studyTargets.length;
+      res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length + clientReportTargets.length + studyTargets.length + libraryExtractTargets.length + clientExtractTargets.length, ids: targets.map(d => d.id) });
 
       const analyseWithOpenAI = async (id: string, title: string, body: string, updateFn: (parsed: any) => Promise<void>) => {
         try {
@@ -9709,6 +9746,22 @@ ${snippet}`;
             }
           } catch (e: any) {
             console.error(`[bulk-process] doc ${doc.id}:`, e?.message);
+          }
+        }
+        // Bulk-extract library reports (reports table) that have pdfUrl but no extract record
+        for (const r of libraryExtractTargets) {
+          try {
+            await extractAndStore(r.type, r.id, r.storagePath, r.filename);
+          } catch (e: any) {
+            console.error(`[bulk-process] extract library report ${r.id}:`, e?.message);
+          }
+        }
+        // Bulk-extract client_reports that have pdfUrl but no extract record
+        for (const cr of clientExtractTargets) {
+          try {
+            await extractAndStore(cr.type, cr.id, cr.storagePath, cr.filename);
+          } catch (e: any) {
+            console.error(`[bulk-process] extract client_report ${cr.id}:`, e?.message);
           }
         }
         // Process library reports for "analyse" action
