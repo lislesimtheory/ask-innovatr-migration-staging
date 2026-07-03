@@ -7355,7 +7355,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       filename: r.title,
                       reportTitle: r.title,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
-                      extractedText: text.slice(0, ctxLimits.maxExtractedTextPerDoc),
+                      extractedText: text,
                       aiSummary: (r as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
@@ -7375,7 +7375,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       filename: s.title,
                       reportTitle: `${s.title} (${s.companyName})`,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
-                      extractedText: text.slice(0, ctxLimits.maxExtractedTextPerDoc),
+                      extractedText: text,
                       aiSummary: (s as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
@@ -7445,7 +7445,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   columns:          [],
                   numericStats:     {},
                   categoricalStats: {},
-                  extractedText:    (d.extractedText ?? d.aiSummary ?? "").slice(0, ctxLimits.maxExtractedTextPerDoc),
+                  extractedText:    d.extractedText ?? d.aiSummary ?? "",
                   aiSummary:        d.aiSummary ?? null,
                 } as CsvDataSummary));
               } catch {
