@@ -2351,12 +2351,12 @@ export default function AdminDataManager() {
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
-                                  {(isDataManager || !doc.isAiReady) && (doc.aiStatus === "failed" || doc.aiStatus === "scanned_pdf" || doc.aiStatus === "uploaded") && (
+                                  {isDataManager && (doc.aiStatus === "failed" || doc.aiStatus === "uploaded") && (
                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-orange-300 text-orange-700"
                                       onClick={() => handleInlineReExtract(doc.id)}
                                       disabled={reExtractingRowId === doc.id}
                                       data-testid={`button-re-extract-unified-${doc.id}`}
-                                      title={isDataManager ? "Re-attempt text extraction from stored file" : "Re-run AI analysis for this member document"}>
+                                      title="Re-attempt text extraction from stored file">
                                       {reExtractingRowId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                                     </Button>
                                   )}
@@ -2407,7 +2407,7 @@ export default function AdminDataManager() {
                         const canAnalyse = doc.extractionStatus === "extracted" && analysingId !== doc.id;
                         const company = companies.find(c => c.id === doc.companyId);
 
-                        const canReExtract = !!(doc as any).storageKey && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf");
+                        const canReExtract = !!(doc as any).storageKey && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed");
                         const isReExtracting = reExtractingRowId === doc.id;
 
                         return (
@@ -2658,9 +2658,9 @@ export default function AdminDataManager() {
                             const isReExtracting = reExtractingRowId === doc.id;
                             const canUploadPdf = !doc.characterCount;
                             const hasFile = !!(doc.fileUrl || doc.storageKey);
-                            const canReExtract = hasFile && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf");
+                            const canReExtract = hasFile && (doc.extractionStatus === "uploaded" || doc.extractionStatus === "failed");
                             const nextStep = doc.extractionStatus !== "ai_ready" ? (
-                              doc.extractionStatus === "scanned_pdf" ? "Re-upload as text PDF" :
+                              doc.extractionStatus === "scanned_pdf" ? null : // warning badge only — no actionable next step
                               doc.extractionStatus === "failed" ? (hasFile ? "Re-extract text" : "Upload a PDF") :
                               doc.extractionStatus === "extracted" || doc.extractionStatus === "analysed" ? "Run AI analysis" :
                               hasFile ? "Extract text" : "Add a PDF"
@@ -2700,7 +2700,7 @@ export default function AdminDataManager() {
                                       <span className="text-[11px] text-amber-600">No text</span>
                                     )}
                                     {nextStep && (
-                                      <span className={`text-[11px] ${doc.extractionStatus === "failed" || doc.extractionStatus === "scanned_pdf" ? "text-red-600" : "text-blue-600"}`}>→ {nextStep}</span>
+                                      <span className={`text-[11px] ${doc.extractionStatus === "failed" ? "text-red-600" : "text-blue-600"}`}>→ {nextStep}</span>
                                     )}
                                   </div>
                                   {(doc.storageKey || doc.fileUrl) && (

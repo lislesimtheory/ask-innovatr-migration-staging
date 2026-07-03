@@ -2879,14 +2879,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.updateReport(id, { body: result.text } as any);
             console.log(`[extract-pdf] Extracted text from library report "${report.title}" (${wordCount} words)`);
           } else {
+            // No text found — treat as scanned/image PDF (not a processing failure)
             await storage.upsertReportExtract({
               sourceType: "report", sourceId: id,
               storagePath: pdfUrl, fileName: report.title,
-              status: "failed", extractedText: null,
+              status: "scanned_pdf", extractedText: null,
               pageCount: null, wordCount: 0,
               errorMessage: result.error ?? "No text extracted — likely a scanned PDF", extractedAt: new Date(),
             } as any);
-            console.warn(`[extract-pdf] No text extracted from "${report.title}"`);
+            console.warn(`[extract-pdf] No text extracted from "${report.title}" — marked as scanned_pdf`);
           }
         } catch (e: any) {
           console.error(`[extract-pdf] Error for report ${id}:`, e?.message);
