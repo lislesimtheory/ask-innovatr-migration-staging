@@ -368,7 +368,7 @@ export interface IStorage {
   getRaNotificationLog(limit?: number): Promise<RaNotificationLog[]>;
   getRaMessageStatsByCompanyId(companyId: string): Promise<{ count: number; lastAt: Date | null; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; declinedCount: number }>;
   getRaMonthlySpend(companyId: string | null, since: Date | null): Promise<{ inputTokens: number; outputTokens: number; estimatedSpendUsd: number }>;
-  getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]>;
+  getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number; userName?: string | null })[]>;
   getDeclinedRaEventsByCompany(companyId: string): Promise<Array<{ id: string; userId: string; userEmail: string | null; query: string; createdAt: Date }>>;
   getCompanyRaAnalytics(companyId: string): Promise<{
     users: Array<{ userId: string; email: string | null; displayName: string | null; threadCount: number; messageCount: number; inputTokens: number; outputTokens: number; estimatedSpendUsd: number; lastActiveAt: Date | null }>;
@@ -2824,9 +2824,22 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number })[]> {
+  async getRaThreadsByCompany(companyId: string): Promise<(RaThread & { messageCount: number; userName?: string | null })[]> {
     try {
-      const threads = await db.select().from(raThreads)
+      const threads = await db.select({
+        id: raThreads.id,
+        userId: raThreads.userId,
+        companyId: raThreads.companyId,
+        title: raThreads.title,
+        preview: raThreads.preview,
+        sources: raThreads.sources,
+        archived: raThreads.archived,
+        createdAt: raThreads.createdAt,
+        updatedAt: raThreads.updatedAt,
+        userName: users.name,
+      })
+        .from(raThreads)
+        .leftJoin(users, eq(raThreads.userId, users.id))
         .where(eq(raThreads.companyId, companyId))
         .orderBy(desc(raThreads.updatedAt))
         .limit(100);

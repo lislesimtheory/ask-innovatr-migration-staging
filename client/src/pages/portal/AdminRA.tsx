@@ -188,10 +188,13 @@ interface AdminRaThread {
   title: string | null;
   sources: string;
   userId: string;
+  userName?: string | null;
   createdAt: string;
   updatedAt: string;
   messageCount: number;
 }
+
+const SPEND_RATE = 0.000000375; // blended GPT-4o-mini rate per token
 
 interface AdminRaMessage {
   id: string;
@@ -345,8 +348,22 @@ function ConversationPanel({
                   : `Conversations — ${companyName}`}
               </div>
               {selectedThreadId && selectedThread && (
-                <div className="text-[10px]" style={{ color: N400 }}>
-                  {SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources} · {selectedThread.messageCount} messages
+                <div className="text-[10px] flex items-center gap-1.5 flex-wrap" style={{ color: N400 }}>
+                  <span>{SOURCE_LABELS[selectedThread.sources] ?? selectedThread.sources}</span>
+                  <span>·</span>
+                  <span>{selectedThread.messageCount} msg{selectedThread.messageCount !== 1 ? "s" : ""}</span>
+                  {selectedThread.userName && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: VIO }}>{selectedThread.userName}</span>
+                    </>
+                  )}
+                  <span>·</span>
+                  <span>
+                    {new Date(selectedThread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                    {" "}
+                    {new Date(selectedThread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
                 </div>
               )}
             </div>
@@ -516,6 +533,7 @@ function ConversationPanel({
               <div>
                 {displayList.map((thread, i) => {
                   const dateStr = new Date(thread.updatedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  const timeStr = new Date(thread.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
                   return (
                     <div
                       key={thread.id}
@@ -535,6 +553,11 @@ function ConversationPanel({
                           <div className="text-sm font-medium truncate" style={{ color: VDK }}>
                             {thread.title ?? "Untitled thread"}
                           </div>
+                          {thread.userName && (
+                            <div className="text-[10px] font-medium truncate mt-0.5" style={{ color: VIO }}>
+                              {thread.userName}
+                            </div>
+                          )}
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded"
                               style={{ background: tab === "archived" ? "#F5F5F5" : VIO_LT, color: tab === "archived" ? N400 : VIO }}>
@@ -543,7 +566,7 @@ function ConversationPanel({
                             <span className="text-[10px]" style={{ color: N400 }}>
                               {thread.messageCount} msg{thread.messageCount !== 1 ? "s" : ""}
                             </span>
-                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr}</span>
+                            <span className="text-[10px]" style={{ color: N400 }}>{dateStr} {timeStr}</span>
                           </div>
                         </div>
                       </button>
@@ -574,35 +597,71 @@ function ConversationPanel({
               <div className="flex items-center justify-center h-full">
                 <p className="text-sm" style={{ color: N400 }}>No messages in this thread.</p>
               </div>
-            ) : (
-              <div className="px-4 py-4 space-y-3">
-                {messages.map(msg => (
+            ) : (() => {
+              const queryCount = messages.filter(m => m.role === "user").length;
+              const totalTokens = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+              const totalSpend = totalTokens * SPEND_RATE;
+              return (
+                <>
+                  {/* Thread stats bar */}
                   <div
-                    key={msg.id}
-                    className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
+                    className="flex items-center gap-4 px-5 py-2.5 flex-shrink-0 flex-wrap"
+                    style={{ borderBottom: `1px solid ${N200}`, background: `${VIO}06` }}
                   >
-                    {msg.role !== "user" && (
-                      <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
-                        <Brain className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    )}
-                    <div
-                      className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
-                      style={
-                        msg.role === "user"
-                          ? { background: VIO, color: "#fff" }
-                          : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
-                      }
-                    >
-                      {msg.content}
-                      {msg.tokenCount != null && msg.tokenCount > 0 && (
-                        <div className="mt-1 text-[9px] opacity-50">{msg.tokenCount.toLocaleString()} tokens</div>
-                      )}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries</span>
+                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{queryCount}</span>
+                    </div>
+                    <div className="w-px h-3" style={{ background: N200 }} />
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
+                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{totalTokens.toLocaleString()}</span>
+                    </div>
+                    <div className="w-px h-3" style={{ background: N200 }} />
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
+                      <span className="text-[10px] font-bold" style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
+                        ${totalSpend.toFixed(4)}
+                      </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            )
+                  <div className="px-4 py-4 space-y-3">
+                    {messages.map(msg => {
+                      const msgSpend = (msg.tokenCount ?? 0) * SPEND_RATE;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex ${msg.role === "user" ? "justify-end" : "items-start gap-2"}`}
+                        >
+                          {msg.role !== "user" && (
+                            <div className="w-7 h-7 rounded-xl flex-shrink-0 flex items-center justify-center mt-0.5" style={{ background: CORAL }}>
+                              <Brain className="w-3.5 h-3.5 text-white" />
+                            </div>
+                          )}
+                          <div
+                            className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
+                            style={
+                              msg.role === "user"
+                                ? { background: VIO, color: "#fff" }
+                                : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
+                            }
+                          >
+                            {msg.content}
+                            {msg.tokenCount != null && msg.tokenCount > 0 && (
+                              <div className="mt-1.5 flex items-center gap-2 text-[9px] opacity-60">
+                                <span>{msg.tokenCount.toLocaleString()} tokens</span>
+                                <span>·</span>
+                                <span>${msgSpend.toFixed(5)}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()
           )}
         </div>
       </div>
