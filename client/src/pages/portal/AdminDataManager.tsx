@@ -2023,6 +2023,24 @@ export default function AdminDataManager() {
                                   </Button>
                                 )}
                               </div>
+                              {doc.extractionStatus === "ai_ready" && (adminDocLinksMap[doc.id]?.length ?? 0) > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
+                                  {(adminDocLinksMap[doc.id] ?? []).map(linkedId => {
+                                    const linkedDoc = docs.find(d => d.id === linkedId);
+                                    if (!linkedDoc) return null;
+                                    return (
+                                      <span
+                                        key={linkedId}
+                                        className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-700 max-w-[220px] truncate"
+                                        title={linkedDoc.friendlyName || linkedDoc.originalName}
+                                      >
+                                        <Layers className="w-2.5 h-2.5 shrink-0" />
+                                        <span className="truncate">{linkedDoc.friendlyName || linkedDoc.originalName}</span>
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              )}
                               {doc.extractionStatus === "ai_ready" && (
                                 <div className="flex items-center gap-1 mt-1.5" onClick={e => e.stopPropagation()}>
                                   <Select
@@ -2065,6 +2083,8 @@ export default function AdminDataManager() {
                                         if (!res.ok) throw new Error(data.error ?? "Failed to link");
                                         setInlineLinkTargets(prev => { const n = { ...prev }; delete n[doc.id]; return n; });
                                         refetchLinksMap();
+                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", doc.id, "links"] });
+                                        queryClient.invalidateQueries({ queryKey: ["/api/admin/data-manager", targetId, "links"] });
                                         toast({ title: "Documents linked", description: "These documents will now be included together in AI queries." });
                                       } catch (err: any) {
                                         toast({ title: "Link failed", description: err.message, variant: "destructive" });
