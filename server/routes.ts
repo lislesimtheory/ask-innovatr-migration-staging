@@ -7388,16 +7388,48 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             })()
           : Promise.resolve([] as CsvDataSummary[]);
 
+      // Fetch company client reports so the ASK endpoint has the same structural
+      // context as the RA thread handler.  When the caller provides explicit
+      // clientReportIds, only those reports are included (bypass count cap);
+      // otherwise all company reports are fetched and capped by ctxLimits.
+      const clientReportContextPromise: Promise<ClientReportContext[]> =
+        (companyId && (sources === "research" || sources === "client_reports" || sources === "combined"))
+          ? (async (): Promise<ClientReportContext[]> => {
+              try {
+                const allReports = await storage.getClientReportsByCompanyId(companyId!);
+                const clientReportIds = parsed.data.clientReportIds;
+                const selected = (clientReportIds && clientReportIds.length > 0)
+                  ? allReports.filter((r: ClientReport) => clientReportIds.includes(r.id))
+                  : allReports;
+                return selected.map((cr: ClientReport) => ({
+                  title: cr.title,
+                  description: cr.description ?? undefined,
+                  studyType: cr.studyType ?? undefined,
+                  industry: cr.industry ?? undefined,
+                  verbatim1: cr.verbatim1 ?? undefined,
+                  verbatim2: cr.verbatim2 ?? undefined,
+                  topIdeaLabel: cr.topIdeaLabel ?? undefined,
+                  topIdeaIdeaScore: cr.topIdeaIdeaScore ?? undefined,
+                  topIdeaInterest: cr.topIdeaInterest ?? undefined,
+                  pdfUrl: cr.pdfUrl ?? undefined,
+                }));
+              } catch {
+                return [];
+              }
+            })()
+          : Promise.resolve([] as ClientReportContext[]);
+
       // ── Phase 3: gather all data, then decide whether to use LLM ──────────
       // Authenticated company users get a real LLM response that reads their
       // actual report PDFs. Public/unauthenticated users get the fast template path.
-      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext, industryReportContext, memberDocContext] = await Promise.all([
+      const [trendResults, libraryExtractContext, dataManagerContext, explicitLibraryContext, industryReportContext, memberDocContext, clientReportContextFromASK] = await Promise.all([
         pdfSearchPromise,
         libraryExtractPromise,
         dataManagerDocsPromise,
         explicitLibraryContextPromise,
         industryReportContextPromise,
         memberDocContextPromise,
+        clientReportContextPromise,
       ]);
       const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext, ...memberDocContext], ctxLimits.maxAggregateChars);
 
@@ -7443,7 +7475,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           companyName: company?.name,
           companyIndustry: company?.industry,
           studies,
-          clientReportContext: [],
+          clientReportContext: clientReportContextFromASK,
           csvDataContext,
           trendResults: filteredTrendResults,
           conversationHistory: (history ?? []).map(m => ({ role: m.role === "ai" ? "assistant" : "user" as const, content: m.content })),
@@ -8383,7 +8415,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Load prior conversation — structured for LLM history, plain string for PDF search
       const priorMessages = await storage.getRaMessagesByThread(threadId);
-      const chatHistoryDepth = (raSet?.maxChatHistoryExchanges ?? 10) * 2;
+      const chatHistoryDepth = (raSet?.maxChatHistoryExchanges ?? 5) * 2;
       const conversationHistory = priorMessages.slice(-chatHistoryDepth).map(m => ({
         role: m.role as "user" | "assistant",
         content: m.content,

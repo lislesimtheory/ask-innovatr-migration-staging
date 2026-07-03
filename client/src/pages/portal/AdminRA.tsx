@@ -1171,12 +1171,25 @@ function EditDrawer({
 
             {/* ── Context & Quality Limits ── */}
             <div className="rounded-xl p-4 space-y-4" style={{ background: "#F5F8FF", border: `1px solid ${VIO}22` }}>
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
-                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>Context &amp; Quality Limits</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>Context &amp; Quality Limits</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => saveMutation.mutate()}
+                  disabled={saveMutation.isPending}
+                  className="flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors"
+                  style={{ background: VIO, color: "#fff", opacity: saveMutation.isPending ? 0.6 : 1 }}
+                  data-testid="ra-btn-save-context-limits"
+                >
+                  {saveMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                  Save limits
+                </button>
               </div>
               <div className="text-xs mb-3" style={{ color: N500 }}>
-                Control how much data is passed to the AI model and how many citations are surfaced. Higher limits improve response quality but use more tokens.
+                Control how much data is passed to the AI model and how many citations are surfaced. Higher limits improve response quality but use more tokens. Use "Reset" on any row to restore its default.
               </div>
 
               {/* Sub-group: Document context */}
@@ -1196,8 +1209,11 @@ function EditDrawer({
                       data-testid="ra-input-max-aggregate-chars"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>chars total</span>
+                    <button type="button" title="Reset to default (300000)" onClick={() => setMaxAggregateCharsVal("300000")} className="shrink-0" data-testid="ra-reset-max-aggregate-chars">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total extracted text across all documents before proportional trimming.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total extracted text across all documents before proportional trimming. Default: 300,000.</div>
                 </div>
 
                 <div>
@@ -1213,8 +1229,11 @@ function EditDrawer({
                       data-testid="ra-input-max-extracted-text"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>chars / doc</span>
+                    <button type="button" title="Reset to default (6000)" onClick={() => setMaxExtractedTextVal("6000")} className="shrink-0" data-testid="ra-reset-max-extracted-text">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Character cap applied per library report or study in the admin test chat.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Character cap per library report or study in the prompt. Default: 6,000.</div>
                 </div>
 
                 <div>
@@ -1230,8 +1249,11 @@ function EditDrawer({
                       data-testid="ra-input-max-trend-results"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>results</span>
+                    <button type="button" title="Reset to default (8)" onClick={() => setMaxTrendResultsVal("8")} className="shrink-0" data-testid="ra-reset-max-trend-results">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>How many trend library excerpts to include in the LLM prompt.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Trend library excerpts included in the LLM prompt (bypassed for explicit selections). Default: 8.</div>
                 </div>
 
                 <div>
@@ -1247,8 +1269,11 @@ function EditDrawer({
                       data-testid="ra-input-max-client-reports"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>reports</span>
+                    <button type="button" title="Reset to default (6)" onClick={() => setMaxClientReportsVal("6")} className="shrink-0" data-testid="ra-reset-max-client-reports">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Maximum client PDF reports to include in the LLM context block.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Max client PDF reports in the LLM context (bypassed for explicit selections). Default: 6.</div>
                 </div>
 
                 <div>
@@ -1264,8 +1289,11 @@ function EditDrawer({
                       data-testid="ra-input-max-studies"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>studies</span>
+                    <button type="button" title="Reset to default (8)" onClick={() => setMaxStudiesVal("8")} className="shrink-0" data-testid="ra-reset-max-studies">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Maximum research studies included in the LLM context block.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Research studies included in the LLM context (bypassed for explicit selections). Default: 8.</div>
                 </div>
 
                 <div>
@@ -1281,8 +1309,11 @@ function EditDrawer({
                       data-testid="ra-input-max-chat-history"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>exchanges</span>
+                    <button type="button" title="Reset to default (5)" onClick={() => setMaxChatHistoryVal("5")} className="shrink-0" data-testid="ra-reset-max-chat-history">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Prior conversation turns sent to the LLM (1 exchange = 1 user + 1 AI message).</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Prior conversation turns sent to the LLM (1 exchange = 1 user + 1 AI message). Default: 5.</div>
                 </div>
               </div>
 
@@ -1303,8 +1334,11 @@ function EditDrawer({
                       data-testid="ra-input-max-citations-per-source"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>per source</span>
+                    <button type="button" title="Reset to default (2)" onClick={() => setMaxCitationsPerSourceVal("2")} className="shrink-0" data-testid="ra-reset-max-citations-per-source">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Max citations shown per source category (Data Manager, Client Reports, Trends).</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Citations shown per source category (Data Manager, Client Reports, Trends). Default: 2.</div>
                 </div>
 
                 <div>
@@ -1320,8 +1354,11 @@ function EditDrawer({
                       data-testid="ra-input-max-total-citations"
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>findings</span>
+                    <button type="button" title="Reset to default (6)" onClick={() => setMaxTotalCitationsVal("6")} className="shrink-0" data-testid="ra-reset-max-total-citations">
+                      <RotateCcw className="w-3.5 h-3.5" style={{ color: N400 }} />
+                    </button>
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total key findings / insights shown in the response sidebar.</div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total key findings / insights shown in the response sidebar. Default: 6.</div>
                 </div>
               </div>
             </div>

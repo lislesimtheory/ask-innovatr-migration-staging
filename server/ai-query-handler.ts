@@ -539,7 +539,7 @@ export function extractFindings(
   }
 
   // 3. Trend library findings
-  for (const result of results.slice(0, Math.min(4, limits.maxTrendResultsInContext))) {
+  for (const result of results.slice(0, limits.maxTrendResultsInContext)) {
     const sentences = result.excerpt
       .split(/(?<=[.!?])\s+/)
       .filter(s => s.length > 40 && s.length < 250);
@@ -681,7 +681,7 @@ export function buildCitations(
   }
 
   // Layer 3: Trend library results
-  for (const r of trendResults.slice(0, Math.min(4, limits.maxCitationsPerSource))) {
+  for (const r of trendResults.slice(0, limits.maxCitationsPerSource)) {
     citations.push({
       id: r.entry.id,
       title: r.entry.title,
