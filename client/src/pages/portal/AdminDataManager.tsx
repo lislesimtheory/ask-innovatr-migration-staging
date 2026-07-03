@@ -2351,12 +2351,12 @@ export default function AdminDataManager() {
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0 ml-1" onClick={e => e.stopPropagation()}>
-                                  {isDataManager && (doc.aiStatus === "failed" || doc.aiStatus === "scanned_pdf" || doc.aiStatus === "uploaded") && (
+                                  {(isDataManager || !doc.isAiReady) && (doc.aiStatus === "failed" || doc.aiStatus === "scanned_pdf" || doc.aiStatus === "uploaded") && (
                                     <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] border-orange-300 text-orange-700"
                                       onClick={() => handleInlineReExtract(doc.id)}
                                       disabled={reExtractingRowId === doc.id}
                                       data-testid={`button-re-extract-unified-${doc.id}`}
-                                      title="Re-attempt text extraction from stored file">
+                                      title={isDataManager ? "Re-attempt text extraction from stored file" : "Re-run AI analysis for this member document"}>
                                       {reExtractingRowId === doc.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                                     </Button>
                                   )}

@@ -9532,10 +9532,10 @@ ${snippet}`;
         if ((md as any).isAiReady) totalAiReady++;
       }
 
-      // Check failures/stuck across all tracked sources
+      // Check failures/stuck across all tracked sources (scanned_pdf is a warning state, not "failed")
       const failedDmDocs = dmDocs.filter(d => d.extractionStatus === "failed");
       const failedExtracts = allExtracts.filter(ex =>
-        (ex.status === "failed" || ex.status === "scanned_pdf") &&
+        ex.status === "failed" &&
         !pushedReportIds.has(ex.sourceId) // avoid double-counting DM-pushed reports
       );
       const failedMemberDocs = allMemberDocs.filter(md => (md as any).status === "failed");
@@ -9647,7 +9647,8 @@ ${snippet}`;
                   characterCount: result.characterCount, extractionStatus: "extracted",
                   extractionMethod: result.extractionMethod, extractedAt: new Date(), errorMessage: null,
                 } as any);
-                await runDataManagerAnalysis(doc.id);
+                // Do NOT auto-analyse here — bulk extract stops at "extracted" so the
+                // operator can inspect before running AI analysis as a separate step.
               } else {
                 const isVis = ["pdf","pptx","ppt"].includes((doc as any).fileType ?? "");
                 await storage.updateDataManagerDocument(doc.id, {
