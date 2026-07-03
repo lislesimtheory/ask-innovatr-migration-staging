@@ -9634,29 +9634,15 @@ ${snippet}`;
       res.json({ queued: totalQueued, dmCount: targets.length, reportCount: libraryReportTargets.length, ids: targets.map(d => d.id) });
 
       (async () => {
-        const { extractDocumentText } = await import("./data-manager-extractor");
-        const { downloadFile: dlFile } = await import("./app-storage");
+        const { extractDataManagerDocument } = await import("./data-manager-analysis");
         for (const doc of targets) {
           try {
             if (action === "extract") {
-              const buf = await dlFile((doc as any).storageKey);
-              if (!buf) continue;
-              const result = await extractDocumentText(buf, (doc as any).fileType, doc.originalName, doc.id);
-              if (result.text && result.characterCount > 0) {
-                await storage.updateDataManagerDocument(doc.id, {
-                  extractedText: result.text, pageCount: result.pageCount,
-                  characterCount: result.characterCount, extractionStatus: "extracted",
-                  extractionMethod: result.extractionMethod, extractedAt: new Date(), errorMessage: null,
-                } as any);
-                // Do NOT auto-analyse here — bulk extract stops at "extracted" so the
-                // operator can inspect before running AI analysis as a separate step.
-              } else {
-                const isVis = ["pdf","pptx","ppt"].includes((doc as any).fileType ?? "");
-                await storage.updateDataManagerDocument(doc.id, {
-                  extractionStatus: isVis ? "scanned_pdf" : "failed",
-                  errorMessage: result.error ?? "No text extracted",
-                } as any);
-              }
+              // Canonical extraction pipeline: PDF / DOCX / PPTX / CSV all handled
+              // inside extractDataManagerDocument (via data-manager-extractor + mammoth).
+              // Do NOT auto-analyse here — bulk extract stops at "extracted" so the
+              // operator can inspect before running AI analysis as a separate step.
+              await extractDataManagerDocument(doc.id);
             } else {
               await runDataManagerAnalysis(doc.id);
             }

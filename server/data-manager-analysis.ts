@@ -1,6 +1,64 @@
 import { storage } from "./storage";
 
 /**
+ * Extract text from a stored Data Manager document file (PDF / DOCX / PPTX / CSV).
+ * Advances status: uploaded → extracted (or → scanned_pdf / failed on error).
+ * Does NOT run AI analysis — call runDataManagerAnalysis separately.
+ * Returns true when text was successfully extracted.
+ */
+export async function extractDataManagerDocument(docId: string): Promise<boolean> {
+  const doc = await storage.getDataManagerDocument(docId);
+  if (!doc) return false;
+
+  const storageKey = (doc as any).storageKey as string | undefined;
+  if (!storageKey) {
+    await storage.updateDataManagerDocument(docId, {
+      extractionStatus: "failed",
+      errorMessage: "No stored file found for this document.",
+    } as any);
+    return false;
+  }
+
+  const { downloadFile } = await import("./app-storage");
+  const { extractDocumentText } = await import("./data-manager-extractor");
+
+  const buffer = await downloadFile(storageKey);
+  if (!buffer) {
+    await storage.updateDataManagerDocument(docId, {
+      extractionStatus: "failed",
+      errorMessage: "File could not be downloaded from storage.",
+    } as any);
+    return false;
+  }
+
+  const fileType = ((doc as any).fileType ?? "").toLowerCase();
+  const result = await extractDocumentText(buffer, fileType, doc.originalName, docId);
+
+  if (result.text && result.characterCount > 0) {
+    await storage.updateDataManagerDocument(docId, {
+      extractedText: result.text,
+      pageCount: result.pageCount,
+      characterCount: result.characterCount,
+      extractionStatus: "extracted",
+      extractionMethod: result.extractionMethod,
+      extractedAt: new Date(),
+      errorMessage: null,
+    } as any);
+    return true;
+  }
+
+  // No text — distinguish image-only / scanned visual docs from true failures
+  const isVisualDoc = ["pdf", "pptx", "ppt"].includes(fileType);
+  await storage.updateDataManagerDocument(docId, {
+    extractionStatus: isVisualDoc ? "scanned_pdf" : "failed",
+    errorMessage: isVisualDoc
+      ? "No extractable text found — this appears to be an image-only or scanned document."
+      : (result.error ?? "No text could be extracted from this file."),
+  } as any);
+  return false;
+}
+
+/**
  * Run OpenAI analysis on an already-extracted Data Manager document.
  * Advances status: extracted/analysed → analysing → ai_ready
  * On failure, reverts to "extracted" with an error message.

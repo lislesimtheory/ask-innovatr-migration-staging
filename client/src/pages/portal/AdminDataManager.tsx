@@ -1670,7 +1670,40 @@ export default function AdminDataManager() {
         title: `${queued} document${queued !== 1 ? "s" : ""} queued`,
         description: `Processing ${queued} item${queued !== 1 ? "s" : ""} sequentially in the background.`,
       });
-      setTimeout(() => { refetch(); refetchReadiness(); setBulkQueuedCounts(prev => ({ ...prev, [key]: 0 })); }, 6000);
+
+      if (queued > 0) {
+        // Poll every 3 s to show a real remaining count derived from the live docs list
+        const poll = setInterval(async () => {
+          try {
+            const pollRes = await fetch("/api/admin/data-manager");
+            if (!pollRes.ok) return;
+            const pollDocs: any[] = await pollRes.json();
+            const remaining = pollDocs.filter((d: any) => {
+              if (docType && d.docType !== docType) return false;
+              if (category && category !== "ALL" && d.docType === "trend") {
+                const cat = d.reportCategory || "INSIGHTS";
+                if (cat !== category) return false;
+              }
+              if (action === "extract") return d.extractionStatus === "uploaded" && !!d.storageKey;
+              if (action === "analyse") return d.extractionStatus === "extracted" || d.extractionStatus === "analysed";
+              return false;
+            }).length;
+            setBulkQueuedCounts(prev => ({ ...prev, [key]: remaining }));
+            if (remaining === 0) {
+              clearInterval(poll);
+              refetch();
+              refetchReadiness();
+            }
+          } catch { /* ignore transient poll errors */ }
+        }, 3000);
+        // Safety cap: stop after 10 minutes regardless
+        setTimeout(() => {
+          clearInterval(poll);
+          setBulkQueuedCounts(prev => ({ ...prev, [key]: 0 }));
+          refetch();
+          refetchReadiness();
+        }, 600000);
+      }
     } catch (err: any) {
       toast({ title: "Bulk process failed", description: err.message, variant: "destructive" });
     } finally {

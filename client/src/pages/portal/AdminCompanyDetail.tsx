@@ -86,6 +86,7 @@ import {
   FolderOpen,
   CheckCircle2,
   XCircle,
+  AlertTriangle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -342,6 +343,9 @@ export default function AdminCompanyDetail() {
   const [extractStatuses, setExtractStatuses] = useState<Record<string, { status: string }>>({});
   const [reExtractLoading, setReExtractLoading] = useState<string | null>(null);
 
+  // Knowledge readiness fraction for this company
+  const [knowledgeFraction, setKnowledgeFraction] = useState<{ total: number; aiReady: number; pct: number } | null>(null);
+
   const companyId = params?.companyId;
 
   const fetchCompany = async () => {
@@ -543,6 +547,19 @@ export default function AdminCompanyDetail() {
     if (companyId) {
       fetchAllData();
     }
+  }, [companyId]);
+
+  // Fetch Knowledge Manager readiness fraction for this company
+  useEffect(() => {
+    if (!companyId) return;
+    fetch("/api/admin/data-manager/readiness")
+      .then(r => r.ok ? r.json() : null)
+      .then((data: any) => {
+        if (!data?.companyFractions) return;
+        const match = data.companyFractions.find((f: any) => f.companyId === companyId);
+        if (match) setKnowledgeFraction({ total: match.total, aiReady: match.aiReady, pct: match.pct });
+      })
+      .catch(() => {});
   }, [companyId]);
 
   // Auto-load CSV data files for all reports once they're fetched
@@ -1076,6 +1093,22 @@ export default function AdminCompanyDetail() {
             testId="kpi-pro-credits"
           />
         </div>
+
+        {/* Knowledge readiness fraction warning */}
+        {knowledgeFraction && knowledgeFraction.total > 0 && knowledgeFraction.pct < 80 && (
+          <div className="flex items-start gap-3 px-4 py-3 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-800" data-testid="banner-knowledge-fraction">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-medium">Knowledge Manager: low AI-readiness</span>
+              <span className="ml-2 text-amber-700">
+                {knowledgeFraction.aiReady} of {knowledgeFraction.total} client document{knowledgeFraction.total !== 1 ? "s" : ""} are AI-ready ({knowledgeFraction.pct}%).
+              </span>
+              <a href="/portal/knowledge" className="ml-2 underline text-amber-700 hover:text-amber-900 font-medium">
+                Open Knowledge Manager →
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Company Header */}
         <Card>
