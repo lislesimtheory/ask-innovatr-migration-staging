@@ -358,7 +358,7 @@ export interface IStorage {
   /** Exact match only — no global fallback. Returns undefined if no row exists for this companyId. */
   getExactRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
   upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "queriesUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden" | "creditMode" | "monthlyQueryBudget" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "maxAggregateChars" | "maxClientReportsInContext" | "maxStudiesInContext" | "maxTrendResultsInContext" | "maxExtractedTextPerDoc" | "maxCitationsPerSource" | "maxTotalCitations" | "maxChatHistoryExchanges">>): Promise<RaSettings>;
-  cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride">>): Promise<void>;
+  cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride" | "maxAggregateChars" | "maxClientReportsInContext" | "maxStudiesInContext" | "maxTrendResultsInContext" | "maxExtractedTextPerDoc" | "maxCitationsPerSource" | "maxTotalCitations" | "maxChatHistoryExchanges">>): Promise<void>;
   getAllRaSettings(): Promise<RaSettings[]>;
   incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
   getRaPromptTemplate(key: string): Promise<RaPromptTemplate | undefined>;
@@ -2663,7 +2663,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride">>): Promise<void> {
+  async cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride" | "maxAggregateChars" | "maxClientReportsInContext" | "maxStudiesInContext" | "maxTrendResultsInContext" | "maxExtractedTextPerDoc" | "maxCitationsPerSource" | "maxTotalCitations" | "maxChatHistoryExchanges">>): Promise<void> {
     if (Object.keys(data).length === 0) return;
     // Update all company rows (companyId IS NOT NULL) with the platform-level fields.
     // Never touch usage counters (tokensUsed, queriesUsed, budgetResetAt) or monthlyQueryBudget.

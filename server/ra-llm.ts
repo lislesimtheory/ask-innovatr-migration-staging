@@ -42,6 +42,21 @@ export interface RaLlmOptions {
   providerConfig?: ProviderConfig;
   maxTokens?: number | null;
   contextLimits?: ContextLimits;
+  /**
+   * When true, user explicitly selected specific trend reports — skip count-capping
+   * so all explicitly-chosen results are always included in the prompt.
+   */
+  explicitTrendSelection?: boolean;
+  /**
+   * When true, user explicitly selected specific client reports — skip count-capping
+   * so all explicitly-chosen reports are always included in the prompt.
+   */
+  explicitClientReportSelection?: boolean;
+  /**
+   * When true, user explicitly selected specific studies — skip count-capping
+   * so all explicitly-chosen studies are always included in the prompt.
+   */
+  explicitStudySelection?: boolean;
 }
 
 // ── Model capability helpers ──────────────────────────────────────────────────
@@ -379,7 +394,11 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
   if (trendResults.length > 0 || hasLibraryExtracts) {
     const parts: string[] = [];
     if (trendResults.length > 0) {
-      const excerpts = trendResults.slice(0, limits.maxTrendResultsInContext).map((r, i) =>
+      // When the user explicitly selected specific trend reports, include ALL of them (no count cap).
+      const trendSlice = opts.explicitTrendSelection
+        ? trendResults
+        : trendResults.slice(0, limits.maxTrendResultsInContext);
+      const excerpts = trendSlice.map((r, i) =>
         `[${i + 1}] "${r.entry.title}" (${r.entry.series} series)\n${r.excerpt.slice(0, 400)}`
       ).join("\n\n");
       parts.push(excerpts);
@@ -404,7 +423,8 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
     if (hasPrivate) {
       const portfolioItems: string[] = [];
 
-      studies.slice(0, limits.maxStudiesInContext).forEach(s => {
+      const studiesSlice = opts.explicitStudySelection ? studies : studies.slice(0, limits.maxStudiesInContext);
+      studiesSlice.forEach(s => {
         const scoreStr = s.scores
           ? Object.entries(s.scores).slice(0, 4).map(([k, v]) => `${k}: ${v}%`).join(", ")
           : null;
@@ -413,7 +433,8 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
         );
       });
 
-      clientReportContext.slice(0, limits.maxClientReportsInContext).forEach(cr => {
+      const crSlice = opts.explicitClientReportSelection ? clientReportContext : clientReportContext.slice(0, limits.maxClientReportsInContext);
+      crSlice.forEach(cr => {
         const lines = [`• [Report] "${cr.title}"${cr.studyType ? ` (${cr.studyType})` : ""}${cr.industry ? ` — ${cr.industry}` : ""}`];
         if (cr.description) lines.push(`  Description: ${cr.description.slice(0, 200)}`);
         if (cr.topIdeaLabel) lines.push(`  Top concept: "${cr.topIdeaLabel}" — IDEA score ${cr.topIdeaIdeaScore ?? "N/A"}${cr.topIdeaInterest != null ? `, ${cr.topIdeaInterest}% interest` : ""}`);

@@ -1149,13 +1149,13 @@ export const raSettings = pgTable("ra_settings", {
   queryBudgetOverridden: boolean("query_budget_overridden").notNull().default(false), // true = admin set explicit budget, ignore tier default
   // ── Context & quality limits ─────────────────────────────────────────────────
   maxAggregateChars: integer("max_aggregate_chars").notNull().default(300000),     // total chars of extracted text across all docs
-  maxClientReportsInContext: integer("max_client_reports_in_context").notNull().default(20), // client reports in LLM prompt
-  maxStudiesInContext: integer("max_studies_in_context").notNull().default(20),    // studies in LLM prompt
-  maxTrendResultsInContext: integer("max_trend_results_in_context").notNull().default(12),   // trend library results in LLM prompt
-  maxExtractedTextPerDoc: integer("max_extracted_text_per_doc").notNull().default(8000),     // chars of extracted text per document
-  maxCitationsPerSource: integer("max_citations_per_source").notNull().default(5), // citations shown per source type in sidebar
-  maxTotalCitations: integer("max_total_citations").notNull().default(10),         // total citations/findings returned
-  maxChatHistoryExchanges: integer("max_chat_history_exchanges").notNull().default(10), // prior exchanges sent to LLM
+  maxClientReportsInContext: integer("max_client_reports_in_context").notNull().default(6),  // client reports in LLM prompt
+  maxStudiesInContext: integer("max_studies_in_context").notNull().default(8),     // studies in LLM prompt
+  maxTrendResultsInContext: integer("max_trend_results_in_context").notNull().default(8),    // trend library results in LLM prompt
+  maxExtractedTextPerDoc: integer("max_extracted_text_per_doc").notNull().default(6000),     // chars of extracted text per document
+  maxCitationsPerSource: integer("max_citations_per_source").notNull().default(2), // citations shown per source type in sidebar
+  maxTotalCitations: integer("max_total_citations").notNull().default(6),          // total citations/findings returned
+  maxChatHistoryExchanges: integer("max_chat_history_exchanges").notNull().default(5), // prior exchanges sent to LLM
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

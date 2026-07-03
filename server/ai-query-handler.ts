@@ -22,13 +22,13 @@ export interface ContextLimits {
 
 export const DEFAULT_CONTEXT_LIMITS: ContextLimits = {
   maxAggregateChars: 300000,
-  maxClientReportsInContext: 20,
-  maxStudiesInContext: 20,
-  maxTrendResultsInContext: 12,
-  maxExtractedTextPerDoc: 8000,
-  maxCitationsPerSource: 5,
-  maxTotalCitations: 10,
-  maxChatHistoryExchanges: 10,
+  maxClientReportsInContext: 6,
+  maxStudiesInContext: 8,
+  maxTrendResultsInContext: 8,
+  maxExtractedTextPerDoc: 6000,
+  maxCitationsPerSource: 2,
+  maxTotalCitations: 6,
+  maxChatHistoryExchanges: 5,
 };
 
 export interface AIFinding {

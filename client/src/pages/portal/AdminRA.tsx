@@ -697,13 +697,13 @@ function EditDrawer({
 
   // Context limit effective values — fall back to saved settings, then code defaults
   const effMaxAggregateChars    = maxAggregateCharsVal    !== "" ? maxAggregateCharsVal    : String(settings?.maxAggregateChars    ?? 300000);
-  const effMaxClientReports     = maxClientReportsVal     !== "" ? maxClientReportsVal     : String(settings?.maxClientReportsInContext ?? 20);
-  const effMaxStudies           = maxStudiesVal           !== "" ? maxStudiesVal           : String(settings?.maxStudiesInContext      ?? 20);
-  const effMaxTrendResults      = maxTrendResultsVal      !== "" ? maxTrendResultsVal      : String(settings?.maxTrendResultsInContext  ?? 12);
-  const effMaxExtractedText     = maxExtractedTextVal     !== "" ? maxExtractedTextVal     : String(settings?.maxExtractedTextPerDoc    ?? 8000);
-  const effMaxCitationsPerSource= maxCitationsPerSourceVal !== "" ? maxCitationsPerSourceVal : String(settings?.maxCitationsPerSource  ?? 5);
-  const effMaxTotalCitations    = maxTotalCitationsVal    !== "" ? maxTotalCitationsVal    : String(settings?.maxTotalCitations         ?? 10);
-  const effMaxChatHistory       = maxChatHistoryVal       !== "" ? maxChatHistoryVal       : String(settings?.maxChatHistoryExchanges   ?? 10);
+  const effMaxClientReports     = maxClientReportsVal     !== "" ? maxClientReportsVal     : String(settings?.maxClientReportsInContext ?? 6);
+  const effMaxStudies           = maxStudiesVal           !== "" ? maxStudiesVal           : String(settings?.maxStudiesInContext      ?? 8);
+  const effMaxTrendResults      = maxTrendResultsVal      !== "" ? maxTrendResultsVal      : String(settings?.maxTrendResultsInContext  ?? 8);
+  const effMaxExtractedText     = maxExtractedTextVal     !== "" ? maxExtractedTextVal     : String(settings?.maxExtractedTextPerDoc    ?? 6000);
+  const effMaxCitationsPerSource= maxCitationsPerSourceVal !== "" ? maxCitationsPerSourceVal : String(settings?.maxCitationsPerSource  ?? 2);
+  const effMaxTotalCitations    = maxTotalCitationsVal    !== "" ? maxTotalCitationsVal    : String(settings?.maxTotalCitations         ?? 6);
+  const effMaxChatHistory       = maxChatHistoryVal       !== "" ? maxChatHistoryVal       : String(settings?.maxChatHistoryExchanges   ?? 5);
 
   // Industry — stored on the company record, not ra_settings
   const [industryVal, setIndustryVal] = useState<string | null>(null);
@@ -757,13 +757,13 @@ function EditDrawer({
         } : {}),
         // Context & quality limits
         maxAggregateChars:         parseInt(effMaxAggregateChars, 10)     || 300000,
-        maxClientReportsInContext:  parseInt(effMaxClientReports, 10)      || 20,
-        maxStudiesInContext:        parseInt(effMaxStudies, 10)            || 20,
-        maxTrendResultsInContext:   parseInt(effMaxTrendResults, 10)       || 12,
-        maxExtractedTextPerDoc:    parseInt(effMaxExtractedText, 10)       || 8000,
-        maxCitationsPerSource:     parseInt(effMaxCitationsPerSource, 10)  || 5,
-        maxTotalCitations:         parseInt(effMaxTotalCitations, 10)      || 10,
-        maxChatHistoryExchanges:   parseInt(effMaxChatHistory, 10)         || 10,
+        maxClientReportsInContext:  parseInt(effMaxClientReports, 10)      || 6,
+        maxStudiesInContext:        parseInt(effMaxStudies, 10)            || 8,
+        maxTrendResultsInContext:   parseInt(effMaxTrendResults, 10)       || 8,
+        maxExtractedTextPerDoc:    parseInt(effMaxExtractedText, 10)       || 6000,
+        maxCitationsPerSource:     parseInt(effMaxCitationsPerSource, 10)  || 2,
+        maxTotalCitations:         parseInt(effMaxTotalCitations, 10)      || 6,
+        maxChatHistoryExchanges:   parseInt(effMaxChatHistory, 10)         || 5,
       });
     },
     onSuccess: () => {

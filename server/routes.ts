@@ -7051,6 +7051,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     // studies table. Admin-only — used by the Data Manager test chat "Reports" and "Studies" tabs.
     libraryReportIds: z.array(z.string()).optional(),
     libraryStudyIds:  z.array(z.string()).optional(),
+    // clientReportIds: explicit client-report IDs selected by the user — bypass count cap.
+    clientReportIds:  z.array(z.string()).optional(),
     history: z.array(z.object({
       role:    z.enum(["user", "ai"]),
       content: z.string().max(12000),
@@ -7094,18 +7096,37 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         buildCitations,
         fetchAndSummarizeAsset,
         capAggregateExtractedText,
+        DEFAULT_CONTEXT_LIMITS: DQL,
       } = await import("./ai-query-handler");
 
-      // ── Phase 1 (parallel): gather studies + company/industry info ─────────
-      // These fast DB lookups run concurrently so neither blocks the other.
-      const [studiesRaw, company] = await Promise.all([
+      // ── Phase 1 (parallel): gather studies + company/industry info + RA settings ──
+      // RA settings are fetched early so ctxLimits is available to per-doc slice
+      // callbacks defined in Phase 2 — avoiding hardcoded character caps.
+      const [studiesRaw, company, companyRaSet, globalRaSet] = await Promise.all([
         (companyId && (sources === "research" || sources === "studies" || sources === "combined"))
           ? storage.getStudiesByCompanyId(companyId).catch((): Study[] => [])
           : Promise.resolve([] as Study[]),
         companyId
           ? storage.getCompany(companyId).catch(() => null)
           : Promise.resolve(null),
+        companyId
+          ? storage.getExactRaSettings(companyId).catch(() => null)
+          : Promise.resolve(null),
+        storage.getExactRaSettings(null).catch(() => null),
       ]);
+      const raSet = companyRaSet ?? globalRaSet;
+
+      // Compute context limits once — used in Phase 2 promise callbacks and LLM call.
+      const ctxLimits = {
+        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL.maxAggregateChars,
+        maxClientReportsInContext: raSet?.maxClientReportsInContext  ?? DQL.maxClientReportsInContext,
+        maxStudiesInContext:       raSet?.maxStudiesInContext        ?? DQL.maxStudiesInContext,
+        maxTrendResultsInContext:  raSet?.maxTrendResultsInContext   ?? DQL.maxTrendResultsInContext,
+        maxExtractedTextPerDoc:    raSet?.maxExtractedTextPerDoc     ?? DQL.maxExtractedTextPerDoc,
+        maxCitationsPerSource:     raSet?.maxCitationsPerSource      ?? DQL.maxCitationsPerSource,
+        maxTotalCitations:         raSet?.maxTotalCitations          ?? DQL.maxTotalCitations,
+        maxChatHistoryExchanges:   raSet?.maxChatHistoryExchanges    ?? DQL.maxChatHistoryExchanges,
+      };
 
       const studies: ResearchStudy[] = studiesRaw.map((s: Study) => ({
         title: s.title,
@@ -7268,7 +7289,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       filename: r.title,
                       reportTitle: r.title,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
-                      extractedText: text.slice(0, 6000),
+                      extractedText: text.slice(0, ctxLimits.maxExtractedTextPerDoc),
                       aiSummary: (r as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
@@ -7288,7 +7309,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                       filename: s.title,
                       reportTitle: `${s.title} (${s.companyName})`,
                       rowCount: 0, columns: [], numericStats: {}, categoricalStats: {},
-                      extractedText: text.slice(0, 4000),
+                      extractedText: text.slice(0, ctxLimits.maxExtractedTextPerDoc),
                       aiSummary: (s as any).dmAiSummary ?? null,
                     } as CsvDataSummary);
                   }
@@ -7331,7 +7352,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                     columns: [],
                     numericStats: {},
                     categoricalStats: {},
-                    extractedText: text.slice(0, 4000),
+                    extractedText: text.slice(0, ctxLimits.maxExtractedTextPerDoc),
                     aiSummary: (r as any).dmAiSummary ?? null,
                   } as CsvDataSummary;
                 });
@@ -7358,7 +7379,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   columns:          [],
                   numericStats:     {},
                   categoricalStats: {},
-                  extractedText:    (d.extractedText ?? d.aiSummary ?? "").slice(0, 5000),
+                  extractedText:    (d.extractedText ?? d.aiSummary ?? "").slice(0, ctxLimits.maxExtractedTextPerDoc),
                   aiSummary:        d.aiSummary ?? null,
                 } as CsvDataSummary));
               } catch {
@@ -7378,7 +7399,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         industryReportContextPromise,
         memberDocContextPromise,
       ]);
-      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext, ...memberDocContext]);
+      const csvDataContext = capAggregateExtractedText([...libraryExtractContext, ...dataManagerContext, ...explicitLibraryContext, ...industryReportContext, ...memberDocContext], ctxLimits.maxAggregateChars);
 
       // Apply optional report title filter — only used when the user has selected
       // specific trend reports from the library selector in the UI.
@@ -7393,31 +7414,15 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // ── Resolve provider config: company settings → global defaults ──────────
       const { checkProviderAccess } = await import("./ra-llm");
-      // Use exact-match fetches so we can merge company values with global fallback.
-      // getRaSettings falls back to the global row if a company has NO row at all.
-      // getExactRaSettings never falls back, so we can coalesce manually below.
-      const companyRaSet = companyId ? await storage.getExactRaSettings(companyId) : null;
-      const globalRaSet  = await storage.getExactRaSettings(null);
-      const raSet = companyRaSet ?? globalRaSet;
+      // raSet and ctxLimits were computed in Phase 1 (above) so they are already available.
+      // Compute providerConfig from the phase-1 values (companyRaSet / globalRaSet are the
+      // same variables captured in Phase 1 — no second DB round-trip needed).
       const providerConfig = companyId ? {
         provider: (companyRaSet?.aiProvider || globalRaSet?.aiProvider || null) as any,
         model:    companyRaSet?.aiModel    || globalRaSet?.aiModel    || null,
         apiKey:   companyRaSet?.aiApiKey   || globalRaSet?.aiApiKey   || null,
         baseUrl:  companyRaSet?.aiBaseUrl  || globalRaSet?.aiBaseUrl  || null,
       } : undefined;
-
-      // ── Context limits — merge active settings row with code defaults ─────────
-      const { DEFAULT_CONTEXT_LIMITS: DQL } = await import("./ai-query-handler");
-      const ctxLimits = {
-        maxAggregateChars:          raSet?.maxAggregateChars          ?? DQL.maxAggregateChars,
-        maxClientReportsInContext:  raSet?.maxClientReportsInContext   ?? DQL.maxClientReportsInContext,
-        maxStudiesInContext:         raSet?.maxStudiesInContext         ?? DQL.maxStudiesInContext,
-        maxTrendResultsInContext:    raSet?.maxTrendResultsInContext    ?? DQL.maxTrendResultsInContext,
-        maxExtractedTextPerDoc:      raSet?.maxExtractedTextPerDoc      ?? DQL.maxExtractedTextPerDoc,
-        maxCitationsPerSource:       raSet?.maxCitationsPerSource       ?? DQL.maxCitationsPerSource,
-        maxTotalCitations:           raSet?.maxTotalCitations           ?? DQL.maxTotalCitations,
-        maxChatHistoryExchanges:     raSet?.maxChatHistoryExchanges     ?? DQL.maxChatHistoryExchanges,
-      };
 
       const providerCheck = checkProviderAccess(providerConfig);
       if (!providerCheck.ok) {
@@ -7447,6 +7452,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           providerConfig,
           maxTokens: raSet?.maxTokens ?? null,
           contextLimits: ctxLimits,
+          // When the user explicitly selected specific sources, bypass count caps so
+          // all user-chosen items are always fully included in the LLM prompt.
+          explicitTrendSelection:        !!(reportFilter && reportFilter.length > 0),
+          explicitClientReportSelection: !!(parsed.data.clientReportIds && parsed.data.clientReportIds.length > 0),
+          explicitStudySelection:        !!(parsed.data.libraryStudyIds && parsed.data.libraryStudyIds.length > 0),
         });
 
         // Flexible delimiter regex — handles LLM whitespace/newline variations
@@ -8067,6 +8077,16 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         if (showTokensLeft !== undefined) cascadeData.showTokensLeft = Boolean(showTokensLeft);
         if (showQueriesLeft !== undefined) cascadeData.showQueriesLeft = Boolean(showQueriesLeft);
         if (systemPromptOverride !== undefined) cascadeData.systemPromptOverride = systemPromptOverride || null;
+        // Context limits — cascaded to all companies when global settings are saved
+        const body = req.body as Record<string, unknown>;
+        if (body.maxAggregateChars !== undefined)         cascadeData.maxAggregateChars         = Number(body.maxAggregateChars);
+        if (body.maxClientReportsInContext !== undefined) cascadeData.maxClientReportsInContext  = Number(body.maxClientReportsInContext);
+        if (body.maxStudiesInContext !== undefined)       cascadeData.maxStudiesInContext        = Number(body.maxStudiesInContext);
+        if (body.maxTrendResultsInContext !== undefined)  cascadeData.maxTrendResultsInContext   = Number(body.maxTrendResultsInContext);
+        if (body.maxExtractedTextPerDoc !== undefined)    cascadeData.maxExtractedTextPerDoc     = Number(body.maxExtractedTextPerDoc);
+        if (body.maxCitationsPerSource !== undefined)     cascadeData.maxCitationsPerSource      = Number(body.maxCitationsPerSource);
+        if (body.maxTotalCitations !== undefined)         cascadeData.maxTotalCitations          = Number(body.maxTotalCitations);
+        if (body.maxChatHistoryExchanges !== undefined)   cascadeData.maxChatHistoryExchanges    = Number(body.maxChatHistoryExchanges);
         if (Object.keys(cascadeData).length > 0) {
           await storage.cascadeGlobalToCompanies(cascadeData as any);
         }
@@ -8497,7 +8517,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
                   ...assetResults.filter((s): s is CsvDataSummary => s !== null),
                   ...mainPdfResults.filter((s): s is CsvDataSummary => s !== null),
                 ];
-                const csvDataContext = capAggregateExtractedText(allAssets);
+                const csvDataContext = capAggregateExtractedText(allAssets, threadCtxLimits.maxAggregateChars);
                 return { clientReportContext, csvDataContext };
               } catch {
                 return { clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] };
