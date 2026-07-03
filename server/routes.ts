@@ -9410,13 +9410,14 @@ ${snippet}`;
   // Migration Readiness — status matrix, checklist, company fractions
   app.get("/api/admin/data-manager/readiness", requireAdmin, async (_req, res) => {
     try {
-      const [dmDocs, allReports, allClientReports, allStudies, allMemberDocs, allExtracts] = await Promise.all([
+      const [dmDocs, allReports, allClientReports, allStudies, allMemberDocs, allExtracts, allCompanies] = await Promise.all([
         storage.listDataManagerDocuments(),
         storage.getAllReports(),
         storage.getAllClientReports(),
         storage.getAllStudies(),
         storage.getAllMemberDocuments(),
         storage.listReportExtracts(),
+        storage.getAllCompanies(),
       ]);
       // Build a fast lookup from sourceId → extract record (for reports table)
       const reportExtractMap = new Map<string, any>();
@@ -9446,7 +9447,8 @@ ${snippet}`;
       for (const doc of dmDocs) {
         const st = (doc.extractionStatus ?? "uploaded") as StatusKey;
         if (doc.docType === "trend") {
-          const cat = (doc.reportCategory && VALID_CATS.has(doc.reportCategory)) ? doc.reportCategory : "No Category";
+          // Default missing category to INSIGHTS
+          const cat = (doc.reportCategory && VALID_CATS.has(doc.reportCategory)) ? doc.reportCategory : "INSIGHTS";
           matrix[cat][st]++;
           matrix[cat].total++;
         } else if (doc.docType === "client") {
@@ -9478,7 +9480,8 @@ ${snippet}`;
         } else {
           st = hasBody ? "extracted" : (r.pdfUrl ? "uploaded" : "uploaded");
         }
-        const cat = (r.category && VALID_CATS.has(r.category)) ? r.category : "No Category";
+        // Default missing category to INSIGHTS
+        const cat = (r.category && VALID_CATS.has(r.category)) ? r.category : "INSIGHTS";
         matrix[cat][st]++;
         matrix[cat].total++;
         totalDocs++;
@@ -9538,7 +9541,11 @@ ${snippet}`;
         }))
         .sort((a, b) => a.pct - b.pct);
 
-      const companiesWithNoReady = companyFractions.filter(c => c.pct === 0 && c.total > 0);
+      // Check ALL registered companies (including those with zero DM docs)
+      const companiesWithNoReady = allCompanies.map(c => {
+        const entry = companyMap.get(c.id) ?? { total: 0, aiReady: 0 };
+        return { companyId: c.id, total: entry.total, aiReady: entry.aiReady, pct: entry.total > 0 ? Math.round(entry.aiReady / entry.total * 100) : 0 };
+      }).filter(c => c.aiReady === 0);
 
       res.json({
         matrix,
@@ -9567,8 +9574,13 @@ ${snippet}`;
       const targets = docs.filter(d => {
         if (docType && d.docType !== docType) return false;
         if (category && category !== "ALL") {
-          if (d.docType === "trend" && d.reportCategory !== category) return false;
-          if (d.docType !== "trend") return false;
+          if (d.docType === "trend") {
+            // Missing category defaults to INSIGHTS
+            const effectiveCat = d.reportCategory || "INSIGHTS";
+            if (effectiveCat !== category) return false;
+          } else {
+            if (d.docType !== docType) return false;
+          }
         }
         if (action === "extract") return d.extractionStatus === "uploaded" && !!(d as any).storageKey;
         if (action === "analyse") return (d.extractionStatus === "extracted" || d.extractionStatus === "analysed");

@@ -14,7 +14,7 @@ import {
   RotateCcw, Library, Loader2, Check, X, AlertCircle,
   Building2, TrendingUp, Eye, RefreshCw, BarChart3,
   Clock, Plus, History, FlaskConical, Download, Users, Layers, Search,
-  ShieldCheck, AlertTriangle, ListChecks, ChevronDown, Zap,
+  ShieldCheck, AlertTriangle, ListChecks, ChevronDown, Zap, ArrowRight,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -1401,6 +1401,7 @@ export default function AdminDataManager() {
   const [trendsCategoryFilter, setTrendsCategoryFilter] = useState<string>("ALL");
   const [bulkProcessing, setBulkProcessing] = useState<Record<string, boolean>>({});
   const [bulkQueuedCounts, setBulkQueuedCounts] = useState<Record<string, number>>({});
+  const [allDocsStatusFilter, setAllDocsStatusFilter] = useState<string>("__all__");
   const [showReadiness, setShowReadiness] = useState(false);
   const [reExtractingRowId, setReExtractingRowId] = useState<string | null>(null);
 
@@ -1756,30 +1757,38 @@ export default function AdminDataManager() {
                   ok: checklist.noFailed?.ok,
                   label: "No documents in failed state",
                   detail: checklist.noFailed?.ok ? null : `${checklist.noFailed?.count} document${checklist.noFailed?.count !== 1 ? "s" : ""} failed — re-extract or delete them`,
+                  fixLabel: "View failed docs",
+                  fixAction: checklist.noFailed?.ok ? undefined : () => { setDocTab("all_docs"); setAllDocsStatusFilter("failed"); },
                 },
                 {
                   key: "noStuck",
                   ok: checklist.noStuckAnalysing?.ok,
                   label: "No documents stuck analysing (>10 min)",
-                  detail: checklist.noStuckAnalysing?.ok ? null : `${checklist.noStuckAnalysing?.count} stuck — click Refresh to update`,
+                  detail: checklist.noStuckAnalysing?.ok ? null : `${checklist.noStuckAnalysing?.count} stuck — view analysing docs and re-extract`,
+                  fixLabel: "View stuck docs",
+                  fixAction: checklist.noStuckAnalysing?.ok ? undefined : () => { setDocTab("all_docs"); setAllDocsStatusFilter("analysing"); },
                 },
                 {
                   key: "pushed",
                   ok: checklist.pushedHaveReportId?.ok,
                   label: "All pushed documents have a valid report ID",
-                  detail: checklist.pushedHaveReportId?.ok ? null : `${checklist.pushedHaveReportId?.count} pushed doc${checklist.pushedHaveReportId?.count !== 1 ? "s" : ""} missing report ID`,
+                  detail: checklist.pushedHaveReportId?.ok ? null : `${checklist.pushedHaveReportId?.count} pushed doc${checklist.pushedHaveReportId?.count !== 1 ? "s" : ""} missing report ID — re-push these docs`,
+                  fixLabel: "View all DM docs",
+                  fixAction: checklist.pushedHaveReportId?.ok ? undefined : () => { setDocTab("uploaded"); },
                 },
                 {
                   key: "company",
                   ok: checklist.atLeastOneAiReadyPerCompany?.ok,
                   label: "At least 1 AI-ready document per active company",
                   detail: checklist.atLeastOneAiReadyPerCompany?.ok ? null :
-                    `${checklist.atLeastOneAiReadyPerCompany?.companiesWithNoReady?.length} company/companies with no AI-ready docs`,
+                    `${checklist.atLeastOneAiReadyPerCompany?.companiesWithNoReady?.length} company/companies with no AI-ready docs — upload and process client documents for each`,
+                  fixLabel: "View client docs",
+                  fixAction: checklist.atLeastOneAiReadyPerCompany?.ok ? undefined : () => { setDocTab("all_docs"); setAllDocsSourceFilter("client"); },
                 },
               ] : [];
               const allGreen = checkItems.length > 0 && checkItems.every(c => c.ok);
 
-              const MATRIX_ROWS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE", "No Category", "Client Reports", "Studies", "Member Uploads"];
+              const MATRIX_ROWS = ["IRL", "INSIGHTS", "LAUNCH", "INSIDE", "Client Reports", "Studies", "Member Uploads"];
               const MATRIX_COLS = ["uploaded", "extracted", "analysing", "analysed", "ai_ready", "failed", "scanned_pdf"] as const;
 
               return (
@@ -1873,6 +1882,21 @@ export default function AdminDataManager() {
                         </div>
                       )}
 
+                      {/* Per-category fraction warnings */}
+                      {(["IRL","INSIGHTS","LAUNCH","INSIDE","Client Reports","Studies"] as const)
+                        .filter(cat => { const d = matrix[cat] ?? {}; return (d.total ?? 0) > 0 && Math.round(((d.ai_ready ?? 0) / (d.total ?? 1)) * 100) < 50; })
+                        .map(cat => {
+                          const d = matrix[cat] ?? {};
+                          const pct = Math.round(((d.ai_ready ?? 0) / (d.total ?? 1)) * 100);
+                          return (
+                            <div key={cat} className="flex items-start gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800" data-testid={`fraction-warning-cat-${cat}`}>
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              <span><strong>{cat}:</strong> {d.ai_ready ?? 0}/{d.total ?? 0} AI-ready ({pct}%). More processing required before migration.</span>
+                            </div>
+                          );
+                        })
+                      }
+
                       {/* Pre-migration checklist */}
                       {checkItems.length > 0 && (
                         <div>
@@ -1886,9 +1910,16 @@ export default function AdminDataManager() {
                                   ? <Check className="w-3.5 h-3.5 shrink-0 mt-0.5 text-green-600" />
                                   : <X className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600" />
                                 }
-                                <div>
+                                <div className="flex-1">
                                   <span className="font-medium">{item.label}</span>
                                   {item.detail && <p className="opacity-75 mt-0.5">{item.detail}</p>}
+                                  {!item.ok && item.fixAction && (
+                                    <button type="button" onClick={item.fixAction}
+                                      className="mt-1 inline-flex items-center gap-1 underline underline-offset-2 opacity-90 hover:opacity-100 text-[11px] font-medium"
+                                      data-testid={`link-fix-${item.key}`}>
+                                      <ArrowRight className="w-3 h-3" /> {item.fixLabel}
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             ))}
@@ -1946,7 +1977,7 @@ export default function AdminDataManager() {
                             return (
                               <div className="flex items-center gap-1">
                                 <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-violet-300 text-violet-700"
-                                  disabled={!!bulkProcessing[`ALL:analyse:`]}
+                                  disabled={!!bulkProcessing["ALL:analyse:"]}
                                   onClick={() => handleBulkProcess("ALL", "analyse")}
                                   data-testid="button-bulk-analyse-all">
                                   {bulkProcessing["ALL:analyse:"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
@@ -1954,6 +1985,86 @@ export default function AdminDataManager() {
                                 </Button>
                                 {(bulkQueuedCounts["ALL:analyse:"] ?? 0) > 0 && (
                                   <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:analyse:"]} remaining…</span>
+                                )}
+                              </div>
+                            );
+                          })()}
+
+                          {/* Client Reports bulk actions */}
+                          {(() => {
+                            const cr = matrix["Client Reports"] ?? {};
+                            const crUploaded = cr.uploaded ?? 0;
+                            const crExtracted = cr.extracted ?? 0;
+                            if (crUploaded === 0 && crExtracted === 0) return null;
+                            return (
+                              <div className="flex gap-1 flex-wrap">
+                                {crUploaded > 0 && (
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-blue-300 text-blue-700"
+                                      disabled={!!bulkProcessing["ALL:extract:client"]}
+                                      onClick={() => handleBulkProcess("ALL", "extract", "client")}
+                                      data-testid="button-bulk-extract-client">
+                                      {bulkProcessing["ALL:extract:client"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
+                                      Extract {crUploaded} Client Reports
+                                    </Button>
+                                    {(bulkQueuedCounts["ALL:extract:client"] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:extract:client"]} processing…</span>
+                                    )}
+                                  </div>
+                                )}
+                                {crExtracted > 0 && (
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-blue-300 text-blue-700"
+                                      disabled={!!bulkProcessing["ALL:analyse:client"]}
+                                      onClick={() => handleBulkProcess("ALL", "analyse", "client")}
+                                      data-testid="button-bulk-analyse-client">
+                                      {bulkProcessing["ALL:analyse:client"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                      Analyse {crExtracted} Client Reports
+                                    </Button>
+                                    {(bulkQueuedCounts["ALL:analyse:client"] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:analyse:client"]} processing…</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+
+                          {/* Studies bulk actions */}
+                          {(() => {
+                            const st = matrix["Studies"] ?? {};
+                            const stUploaded = st.uploaded ?? 0;
+                            const stExtracted = st.extracted ?? 0;
+                            if (stUploaded === 0 && stExtracted === 0) return null;
+                            return (
+                              <div className="flex gap-1 flex-wrap">
+                                {stUploaded > 0 && (
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-teal-300 text-teal-700"
+                                      disabled={!!bulkProcessing["ALL:extract:study"]}
+                                      onClick={() => handleBulkProcess("ALL", "extract", "study")}
+                                      data-testid="button-bulk-extract-study">
+                                      {bulkProcessing["ALL:extract:study"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
+                                      Extract {stUploaded} Studies
+                                    </Button>
+                                    {(bulkQueuedCounts["ALL:extract:study"] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:extract:study"]} processing…</span>
+                                    )}
+                                  </div>
+                                )}
+                                {stExtracted > 0 && (
+                                  <div className="flex items-center gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] border-teal-300 text-teal-700"
+                                      disabled={!!bulkProcessing["ALL:analyse:study"]}
+                                      onClick={() => handleBulkProcess("ALL", "analyse", "study")}
+                                      data-testid="button-bulk-analyse-study">
+                                      {bulkProcessing["ALL:analyse:study"] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                      Analyse {stExtracted} Studies
+                                    </Button>
+                                    {(bulkQueuedCounts["ALL:analyse:study"] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts["ALL:analyse:study"]} processing…</span>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             );
@@ -2097,6 +2208,7 @@ export default function AdminDataManager() {
                     if (allDocsCompanyFilter !== "__all__" && (d.companyId ?? "__null__") !== allDocsCompanyFilter) return false;
                     if (allDocsAiFilter === "ready" && !d.isAiReady) return false;
                     if (allDocsAiFilter === "not_ready" && d.isAiReady) return false;
+                    if (allDocsStatusFilter !== "__all__" && (d as any).status !== allDocsStatusFilter && (d as any).extractionStatus !== allDocsStatusFilter) return false;
                     if (allDocsSearch && !d.name.toLowerCase().includes(allDocsSearch.toLowerCase())) return false;
                     return true;
                   });
@@ -2140,6 +2252,21 @@ export default function AdminDataManager() {
                             <SelectItem value="__all__">All Statuses</SelectItem>
                             <SelectItem value="ready">AI Ready</SelectItem>
                             <SelectItem value="not_ready">Not Ready</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Select value={allDocsStatusFilter} onValueChange={setAllDocsStatusFilter}>
+                          <SelectTrigger className="h-7 text-xs w-40" data-testid="select-status-filter">
+                            <SelectValue placeholder="Extract Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">All Extract States</SelectItem>
+                            <SelectItem value="uploaded">Uploaded</SelectItem>
+                            <SelectItem value="extracted">Extracted</SelectItem>
+                            <SelectItem value="analysing">Analysing</SelectItem>
+                            <SelectItem value="analysed">Analysed</SelectItem>
+                            <SelectItem value="ai_ready">AI Ready</SelectItem>
+                            <SelectItem value="failed">Failed</SelectItem>
+                            <SelectItem value="scanned_pdf">Scanned PDF</SelectItem>
                           </SelectContent>
                         </Select>
                         <div className="flex items-center gap-1.5 ml-auto">
