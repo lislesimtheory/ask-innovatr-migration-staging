@@ -7695,10 +7695,31 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       res.end();
     } catch (error: any) {
       console.error("AI query error:", error);
+      const statusCode: number = error?.status ?? error?.statusCode ?? 0;
+      const isOpenAiError = statusCode === 429 || statusCode === 401 || statusCode === 403 || statusCode >= 500 || error?.code === "insufficient_quota";
+      const friendlyMessage = statusCode === 429 || error?.code === "insufficient_quota"
+        ? "The AI service is temporarily over its usage limit. Our team has been alerted and will resolve this shortly. Please try again in a few minutes."
+        : statusCode === 401 || statusCode === 403
+        ? "The AI service credentials need attention. Our team has been notified. Please try again shortly."
+        : statusCode >= 500
+        ? "The AI service is experiencing issues right now. Our team has been notified. Please try again in a moment."
+        : isOpenAiError
+        ? "The AI service returned an unexpected error. Our team has been alerted. Please try again shortly."
+        : (error?.message ?? "Query processing failed");
       try {
-        res.write(`data: ${JSON.stringify({ type: "error", message: error.message ?? "Query processing failed" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ type: "error", message: friendlyMessage })}\n\n`);
       } catch { /* headers already sent */ }
       res.end();
+      if (isOpenAiError) {
+        import("./emails/email-service").then(({ sendOpenAiErrorAlert }) => {
+          sendOpenAiErrorAlert({
+            statusCode,
+            errorMessage: error?.message ?? "Unknown error",
+            source: "ask_innovatr",
+            timestamp: new Date().toISOString(),
+          }).catch((e: any) => console.error("OpenAI error alert email failed:", e));
+        }).catch(() => {});
+      }
     }
   });
 
@@ -8842,8 +8863,29 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
     } catch (err: any) {
       console.error("Research Assistant error:", err);
-      try { res.write(`data: ${JSON.stringify({ type: "error", message: err.message ?? "Failed" })}\n\n`); } catch { /* */ }
+      const statusCode: number = err?.status ?? err?.statusCode ?? 0;
+      const isOpenAiError = statusCode === 429 || statusCode === 401 || statusCode === 403 || statusCode >= 500 || err?.code === "insufficient_quota";
+      const friendlyMessage = statusCode === 429 || err?.code === "insufficient_quota"
+        ? "The AI service is temporarily over its usage limit. Our team has been alerted and will resolve this shortly. Please try again in a few minutes."
+        : statusCode === 401 || statusCode === 403
+        ? "The AI service credentials need attention. Our team has been notified. Please try again shortly."
+        : statusCode >= 500
+        ? "The AI service is experiencing issues right now. Our team has been notified. Please try again in a moment."
+        : isOpenAiError
+        ? "The AI service returned an unexpected error. Our team has been alerted. Please try again shortly."
+        : (err?.message ?? "Failed");
+      try { res.write(`data: ${JSON.stringify({ type: "error", message: friendlyMessage })}\n\n`); } catch { /* */ }
       res.end();
+      if (isOpenAiError) {
+        import("./emails/email-service").then(({ sendOpenAiErrorAlert }) => {
+          sendOpenAiErrorAlert({
+            statusCode,
+            errorMessage: err?.message ?? "Unknown error",
+            source: "research_assistant",
+            timestamp: new Date().toISOString(),
+          }).catch((e: any) => console.error("OpenAI error alert email failed:", e));
+        }).catch(() => {});
+      }
     }
   });
 

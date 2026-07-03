@@ -2335,4 +2335,59 @@ export async function sendRaBudgetAlert(data: {
   });
 }
 
+export async function sendOpenAiErrorAlert(data: {
+  statusCode: number;
+  errorMessage: string;
+  source: "ask_innovatr" | "research_assistant";
+  timestamp: string;
+}) {
+  const resend = await getResendClient();
+  const fromEmail = await getFromEmail();
+  const statusLabel = data.statusCode === 429
+    ? "Quota Exceeded (429)"
+    : data.statusCode === 401 ? "Auth Error (401)"
+    : data.statusCode >= 500 ? `Server Error (${data.statusCode})`
+    : `Error ${data.statusCode || "Unknown"}`;
+  const sourceLabel = data.source === "ask_innovatr" ? "Ask Innovatr" : "Research Assistant";
+  const html = `<!DOCTYPE html><html><body style="font-family:${EMAIL_FONT};background:${BG_COLOR};margin:0;padding:24px;">
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table width="560" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border-radius:12px;padding:32px;">
+<tr><td>
+  <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${CORAL_COLOR};">AI Error Alert</p>
+  <h1 style="margin:0 0 20px;font-size:22px;color:${TEXT_COLOR};">OpenAI ${statusLabel}</h1>
+  <p style="margin:0 0 16px;font-size:15px;color:${TEXT_COLOR};">
+    An OpenAI API error was returned to a user in <strong>${sourceLabel}</strong>. The AI response was blocked and the user saw a friendly error message.
+  </p>
+  <table cellpadding="12" style="width:100%;background:#fff5f5;border-radius:8px;margin-bottom:20px;border:1px solid #fde8e8;">
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};width:130px;">Source</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};font-weight:600;">${sourceLabel}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Status code</td>
+      <td style="font-size:13px;color:${CORAL_COLOR};font-weight:700;">${statusLabel}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};">Time</td>
+      <td style="font-size:13px;color:${TEXT_COLOR};">${data.timestamp}</td>
+    </tr>
+    <tr>
+      <td style="font-size:13px;color:${MUTED_COLOR};vertical-align:top;">Error detail</td>
+      <td style="font-size:12px;color:${TEXT_COLOR};word-break:break-word;">${escapeHtml(data.errorMessage)}</td>
+    </tr>
+  </table>
+  <p style="margin:0;font-size:13px;color:${MUTED_COLOR};">Check the OpenAI billing dashboard to review quota status and usage. If this is a transient error, it should resolve automatically.</p>
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+  await resend.emails.send({
+    from: `Innovatr <${fromEmail}>`,
+    to: ["lisle@simulationtheory.co.za"],
+    subject: `[Innovatr AI] OpenAI ${statusLabel} in ${sourceLabel} — ${data.timestamp}`,
+    html,
+    text: `OpenAI Error Alert\n\nSource: ${sourceLabel}\nStatus: ${statusLabel}\nTime: ${data.timestamp}\n\nError:\n${data.errorMessage}\n\nThe user saw a friendly error message. Check the OpenAI billing dashboard to review quota and usage.`,
+  });
+}
+
 export { FRONTEND_URL };
