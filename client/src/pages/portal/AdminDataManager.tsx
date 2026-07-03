@@ -1912,28 +1912,28 @@ export default function AdminDataManager() {
                                 {uploadedCount > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
-                                      disabled={!!bulkProcessing[`${cat}:extract:`]}
+                                      disabled={!!bulkProcessing[`${cat}:extract:trend`]}
                                       onClick={() => handleBulkProcess(cat, "extract", "trend")}
                                       data-testid={`button-bulk-extract-${cat}`}>
-                                      {bulkProcessing[`${cat}:extract:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
+                                      {bulkProcessing[`${cat}:extract:trend`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Zap className="w-3 h-3 mr-1" />}
                                       Extract {uploadedCount} {cat}
                                     </Button>
-                                    {(bulkQueuedCounts[`${cat}:extract:`] ?? 0) > 0 && (
-                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:extract:`]} processing…</span>
+                                    {(bulkQueuedCounts[`${cat}:extract:trend`] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:extract:trend`]} processing…</span>
                                     )}
                                   </div>
                                 )}
                                 {extractedCount > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
-                                      disabled={!!bulkProcessing[`${cat}:analyse:`]}
+                                      disabled={!!bulkProcessing[`${cat}:analyse:trend`]}
                                       onClick={() => handleBulkProcess(cat, "analyse", "trend")}
                                       data-testid={`button-bulk-analyse-${cat}`}>
-                                      {bulkProcessing[`${cat}:analyse:`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                                      {bulkProcessing[`${cat}:analyse:trend`] ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
                                       Analyse {extractedCount} {cat}
                                     </Button>
-                                    {(bulkQueuedCounts[`${cat}:analyse:`] ?? 0) > 0 && (
-                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:analyse:`]} processing…</span>
+                                    {(bulkQueuedCounts[`${cat}:analyse:trend`] ?? 0) > 0 && (
+                                      <span className="text-[10px] text-amber-600 whitespace-nowrap">{bulkQueuedCounts[`${cat}:analyse:trend`]} processing…</span>
                                     )}
                                   </div>
                                 )}

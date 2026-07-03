@@ -2861,7 +2861,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       (async () => {
         try {
           const { extractDocumentText } = await import("./data-manager-extractor");
-          const fetchRes = await fetch(pdfUrl);
+          const baseUrl = `http://127.0.0.1:${process.env.PORT ?? 5000}`;
+          const absoluteUrl = pdfUrl.startsWith('/') ? `${baseUrl}${pdfUrl}` : pdfUrl;
+          const fetchRes = await fetch(absoluteUrl);
           if (!fetchRes.ok) throw new Error(`HTTP ${fetchRes.status} fetching PDF`);
           const arrayBuf = await fetchRes.arrayBuffer();
           const buf = Buffer.from(arrayBuf);
@@ -9408,13 +9410,21 @@ ${snippet}`;
   // Migration Readiness — status matrix, checklist, company fractions
   app.get("/api/admin/data-manager/readiness", requireAdmin, async (_req, res) => {
     try {
-      const [dmDocs, allReports, allClientReports, allStudies, allMemberDocs] = await Promise.all([
+      const [dmDocs, allReports, allClientReports, allStudies, allMemberDocs, allExtracts] = await Promise.all([
         storage.listDataManagerDocuments(),
         storage.getAllReports(),
         storage.getAllClientReports(),
         storage.getAllStudies(),
         storage.getAllMemberDocuments(),
+        storage.listReportExtracts(),
       ]);
+      // Build a fast lookup from sourceId → extract record (for reports table)
+      const reportExtractMap = new Map<string, any>();
+      for (const ex of allExtracts) {
+        if (ex.sourceType === "report") reportExtractMap.set(ex.sourceId, ex);
+      }
+      // DM docs that were pushed to library — their library report must not be double-counted
+      const pushedReportIds = new Set(dmDocs.filter(d => d.pushedReportId).map(d => d.pushedReportId!));
 
       const now = Date.now();
       const TEN_MIN_MS = 10 * 60 * 1000;
@@ -9451,10 +9461,23 @@ ${snippet}`;
       }
 
       for (const r of allReports.filter(r => !(r as any).isArchived)) {
+        if (pushedReportIds.has(r.id)) continue; // already counted as a DM doc
         const dmAnalysedAt = (r as any).dmAnalysedAt;
-        const hasPdf = !!r.pdfUrl;
         const hasBody = !!(r.body && r.body.length > 0);
-        const st: StatusKey = dmAnalysedAt ? "ai_ready" : (hasBody || hasPdf) ? "extracted" : "uploaded";
+        const extract = reportExtractMap.get(r.id);
+        // Derive status from extract record when available; fall back to body/pdfUrl heuristic
+        let st: StatusKey;
+        if (dmAnalysedAt) {
+          st = "ai_ready";
+        } else if (extract) {
+          const exSt = extract.status as string;
+          if (exSt === "failed") st = "failed";
+          else if (exSt === "scanned_pdf") st = "scanned_pdf";
+          else if (exSt === "extracted" || hasBody) st = "extracted";
+          else st = "uploaded";
+        } else {
+          st = hasBody ? "extracted" : (r.pdfUrl ? "uploaded" : "uploaded");
+        }
         const cat = (r.category && VALID_CATS.has(r.category)) ? r.category : "No Category";
         matrix[cat][st]++;
         matrix[cat].total++;
@@ -9584,7 +9607,7 @@ ${snippet}`;
                   characterCount: result.characterCount, extractionStatus: "extracted",
                   extractionMethod: result.extractionMethod, extractedAt: new Date(), errorMessage: null,
                 } as any);
-                runDataManagerAnalysis(doc.id).catch(console.error);
+                await runDataManagerAnalysis(doc.id);
               } else {
                 const isVis = ["pdf","pptx","ppt"].includes((doc as any).fileType ?? "");
                 await storage.updateDataManagerDocument(doc.id, {
