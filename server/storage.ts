@@ -357,7 +357,7 @@ export interface IStorage {
   getRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
   /** Exact match only — no global fallback. Returns undefined if no row exists for this companyId. */
   getExactRaSettings(companyId: string | null): Promise<RaSettings | undefined>;
-  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden">>): Promise<RaSettings>;
+  upsertRaSettings(companyId: string | null, data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "queriesUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden" | "creditMode" | "monthlyQueryBudget" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "maxAggregateChars" | "maxClientReportsInContext" | "maxStudiesInContext" | "maxTrendResultsInContext" | "maxExtractedTextPerDoc" | "maxCitationsPerSource" | "maxTotalCitations" | "maxChatHistoryExchanges">>): Promise<RaSettings>;
   cascadeGlobalToCompanies(data: Partial<Pick<RaSettings, "isEnabled" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "creditMode" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "systemPromptOverride">>): Promise<void>;
   getAllRaSettings(): Promise<RaSettings[]>;
   incrementRaTokens(companyId: string, tokens: number): Promise<RaSettings | null>;
@@ -2645,7 +2645,7 @@ export class DatabaseStorage implements IStorage {
 
   async upsertRaSettings(
     companyId: string | null,
-    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden">>
+    data: Partial<Pick<RaSettings, "isEnabled" | "monthlyTokenBudget" | "tokensUsed" | "queriesUsed" | "budgetResetAt" | "systemPromptOverride" | "raTier" | "aiProvider" | "aiModel" | "aiApiKey" | "aiBaseUrl" | "maxTokens" | "nonMemberQueryLimit" | "memberQueryLimit" | "queryBudgetOverridden" | "creditMode" | "monthlyQueryBudget" | "enableMyDocs" | "showSpend" | "showTokensLeft" | "showQueriesLeft" | "maxAggregateChars" | "maxClientReportsInContext" | "maxStudiesInContext" | "maxTrendResultsInContext" | "maxExtractedTextPerDoc" | "maxCitationsPerSource" | "maxTotalCitations" | "maxChatHistoryExchanges">>
   ): Promise<RaSettings> {
     const existing = companyId
       ? await db.select().from(raSettings).where(eq(raSettings.companyId, companyId))

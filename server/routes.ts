@@ -7406,6 +7406,19 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         baseUrl:  companyRaSet?.aiBaseUrl  || globalRaSet?.aiBaseUrl  || null,
       } : undefined;
 
+      // ── Context limits — merge active settings row with code defaults ─────────
+      const { DEFAULT_CONTEXT_LIMITS: DQL } = await import("./ai-query-handler");
+      const ctxLimits = {
+        maxAggregateChars:          raSet?.maxAggregateChars          ?? DQL.maxAggregateChars,
+        maxClientReportsInContext:  raSet?.maxClientReportsInContext   ?? DQL.maxClientReportsInContext,
+        maxStudiesInContext:         raSet?.maxStudiesInContext         ?? DQL.maxStudiesInContext,
+        maxTrendResultsInContext:    raSet?.maxTrendResultsInContext    ?? DQL.maxTrendResultsInContext,
+        maxExtractedTextPerDoc:      raSet?.maxExtractedTextPerDoc      ?? DQL.maxExtractedTextPerDoc,
+        maxCitationsPerSource:       raSet?.maxCitationsPerSource       ?? DQL.maxCitationsPerSource,
+        maxTotalCitations:           raSet?.maxTotalCitations           ?? DQL.maxTotalCitations,
+        maxChatHistoryExchanges:     raSet?.maxChatHistoryExchanges     ?? DQL.maxChatHistoryExchanges,
+      };
+
       const providerCheck = checkProviderAccess(providerConfig);
       if (!providerCheck.ok) {
         sendEvent({ type: "error", message: "Contact Innovatr for further access to this AI model." });
@@ -7433,6 +7446,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           deepResearch,
           providerConfig,
           maxTokens: raSet?.maxTokens ?? null,
+          contextLimits: ctxLimits,
         });
 
         // Flexible delimiter regex — handles LLM whitespace/newline variations
@@ -7510,7 +7524,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const findings = extractKeyPointsFromProse(finalSummary);
       const templateRecs = buildRecommendations(query, filteredTrendResults, studies, [], csvDataContext);
       const recommendations = llmRecommendations.length > 0 ? llmRecommendations : templateRecs;
-      const rawCitations = buildCitations(csvDataContext, [], filteredTrendResults, studies);
+      const rawCitations = buildCitations(csvDataContext, [], filteredTrendResults, studies, ctxLimits);
       const citations = rawCitations.map((c: any) => ({
         label: c.title ?? c.label ?? "Source",
         type: c.series ?? c.type ?? "",
@@ -7988,7 +8002,10 @@ Return ONLY the JSON array, no markdown, no explanation.`;
               aiProvider, aiModel, aiApiKey, aiBaseUrl, maxTokens, removeApiKey,
               creditMode, monthlyQueryBudget, queryBudgetOverridden,
               enableMyDocs, showSpend, showTokensLeft, showQueriesLeft,
-              nonMemberQueryLimit, memberQueryLimit } = req.body;
+              nonMemberQueryLimit, memberQueryLimit,
+              maxAggregateChars, maxClientReportsInContext, maxStudiesInContext,
+              maxTrendResultsInContext, maxExtractedTextPerDoc, maxCitationsPerSource,
+              maxTotalCitations, maxChatHistoryExchanges } = req.body;
 
       // Auto-clear stored key when provider is changing and no new key is supplied —
       // a key for provider A will 401 if used against provider B's endpoint
@@ -8024,6 +8041,14 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         ...(showQueriesLeft !== undefined ? { showQueriesLeft: Boolean(showQueriesLeft) } : {}),
         ...(nonMemberQueryLimit !== undefined ? { nonMemberQueryLimit: Number(nonMemberQueryLimit) } : {}),
         ...(memberQueryLimit !== undefined ? { memberQueryLimit: Number(memberQueryLimit) } : {}),
+        ...(maxAggregateChars !== undefined ? { maxAggregateChars: Number(maxAggregateChars) } : {}),
+        ...(maxClientReportsInContext !== undefined ? { maxClientReportsInContext: Number(maxClientReportsInContext) } : {}),
+        ...(maxStudiesInContext !== undefined ? { maxStudiesInContext: Number(maxStudiesInContext) } : {}),
+        ...(maxTrendResultsInContext !== undefined ? { maxTrendResultsInContext: Number(maxTrendResultsInContext) } : {}),
+        ...(maxExtractedTextPerDoc !== undefined ? { maxExtractedTextPerDoc: Number(maxExtractedTextPerDoc) } : {}),
+        ...(maxCitationsPerSource !== undefined ? { maxCitationsPerSource: Number(maxCitationsPerSource) } : {}),
+        ...(maxTotalCitations !== undefined ? { maxTotalCitations: Number(maxTotalCitations) } : {}),
+        ...(maxChatHistoryExchanges !== undefined ? { maxChatHistoryExchanges: Number(maxChatHistoryExchanges) } : {}),
       });
 
       // When saving global defaults, cascade platform-level fields to all existing company rows.
@@ -8338,7 +8363,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Load prior conversation — structured for LLM history, plain string for PDF search
       const priorMessages = await storage.getRaMessagesByThread(threadId);
-      const conversationHistory = priorMessages.slice(-10).map(m => ({
+      const chatHistoryDepth = (raSet?.maxChatHistoryExchanges ?? 10) * 2;
+      const conversationHistory = priorMessages.slice(-chatHistoryDepth).map(m => ({
         role: m.role as "user" | "assistant",
         content: m.content,
       }));
@@ -8504,8 +8530,21 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       // Library extracts are Innovatr-owned shared content — they must NOT be
       // merged into csvDataContext (company data) or the LLM mislabels them as
       // "[CompanyName]'s own document".
-      const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...memberDocsContext]);
-      const libraryExtracts = capAggregateExtractedText(libraryExtractContext2);
+      // ── Context limits for RA thread — derived from raSet (already loaded above) ──
+      const { DEFAULT_CONTEXT_LIMITS: DQL2 } = await import("./ai-query-handler");
+      const threadCtxLimits = {
+        maxAggregateChars:         raSet?.maxAggregateChars         ?? DQL2.maxAggregateChars,
+        maxClientReportsInContext: raSet?.maxClientReportsInContext  ?? DQL2.maxClientReportsInContext,
+        maxStudiesInContext:        raSet?.maxStudiesInContext        ?? DQL2.maxStudiesInContext,
+        maxTrendResultsInContext:   raSet?.maxTrendResultsInContext   ?? DQL2.maxTrendResultsInContext,
+        maxExtractedTextPerDoc:     raSet?.maxExtractedTextPerDoc     ?? DQL2.maxExtractedTextPerDoc,
+        maxCitationsPerSource:      raSet?.maxCitationsPerSource      ?? DQL2.maxCitationsPerSource,
+        maxTotalCitations:          raSet?.maxTotalCitations          ?? DQL2.maxTotalCitations,
+        maxChatHistoryExchanges:    raSet?.maxChatHistoryExchanges    ?? DQL2.maxChatHistoryExchanges,
+      };
+
+      const csvDataContext = capAggregateExtractedText([...clientCsvContext2, ...memberDocsContext], threadCtxLimits.maxAggregateChars);
+      const libraryExtracts = capAggregateExtractedText(libraryExtractContext2, threadCtxLimits.maxAggregateChars);
 
       // ── Resolve provider config: company row → global defaults ──────────────
       // raSet here may already be the global row (if company has no row of its own).
@@ -8532,6 +8571,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         query: message,
         sources,
         companyId: activeCompanyId,
+        contextLimits: threadCtxLimits,
         companyName: company?.name,
         companyIndustry: company?.industry,
         studies,
@@ -8602,7 +8642,7 @@ Return ONLY the JSON array, no markdown, no explanation.`;
 
       // Build structured sidebar data from assembled sources
       const findings = extractKeyPointsFromProse(proseText);
-      const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies);
+      const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies, threadCtxLimits);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 
       const meta = { findings, citations, recommendations: llmRecommendations, reportsAnalysed, deepResearch };

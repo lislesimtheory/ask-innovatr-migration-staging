@@ -1,7 +1,7 @@
 import OpenAI from "openai";
-import type { AISource, ResearchStudy, ClientReportContext, CsvDataSummary } from "./ai-query-handler";
+import type { AISource, ResearchStudy, ClientReportContext, CsvDataSummary, ContextLimits } from "./ai-query-handler";
+import { formatCsvSummariesForContext, DEFAULT_CONTEXT_LIMITS } from "./ai-query-handler";
 import type { SearchResult } from "./pdf-library";
-import { formatCsvSummariesForContext } from "./ai-query-handler";
 
 export type AiProvider = "openai" | "anthropic" | "ollama";
 
@@ -41,6 +41,7 @@ export interface RaLlmOptions {
   systemPromptHint?: string | null;
   providerConfig?: ProviderConfig;
   maxTokens?: number | null;
+  contextLimits?: ContextLimits;
 }
 
 // ── Model capability helpers ──────────────────────────────────────────────────
@@ -361,6 +362,7 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
     csvDataContext,
     libraryExtracts,
   } = opts;
+  const limits = opts.contextLimits ?? DEFAULT_CONTEXT_LIMITS;
 
   // Follow-up turns: pass only the new question — history is in the messages array.
   if (!isFirstTurn) {
@@ -377,7 +379,7 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
   if (trendResults.length > 0 || hasLibraryExtracts) {
     const parts: string[] = [];
     if (trendResults.length > 0) {
-      const excerpts = trendResults.slice(0, 8).map((r, i) =>
+      const excerpts = trendResults.slice(0, limits.maxTrendResultsInContext).map((r, i) =>
         `[${i + 1}] "${r.entry.title}" (${r.entry.series} series)\n${r.excerpt.slice(0, 400)}`
       ).join("\n\n");
       parts.push(excerpts);
@@ -402,7 +404,7 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
     if (hasPrivate) {
       const portfolioItems: string[] = [];
 
-      studies.slice(0, 8).forEach(s => {
+      studies.slice(0, limits.maxStudiesInContext).forEach(s => {
         const scoreStr = s.scores
           ? Object.entries(s.scores).slice(0, 4).map(([k, v]) => `${k}: ${v}%`).join(", ")
           : null;
@@ -411,7 +413,7 @@ function buildUserMessage(opts: RaLlmOptions, isFirstTurn: boolean): string {
         );
       });
 
-      clientReportContext.slice(0, 6).forEach(cr => {
+      clientReportContext.slice(0, limits.maxClientReportsInContext).forEach(cr => {
         const lines = [`• [Report] "${cr.title}"${cr.studyType ? ` (${cr.studyType})` : ""}${cr.industry ? ` — ${cr.industry}` : ""}`];
         if (cr.description) lines.push(`  Description: ${cr.description.slice(0, 200)}`);
         if (cr.topIdeaLabel) lines.push(`  Top concept: "${cr.topIdeaLabel}" — IDEA score ${cr.topIdeaIdeaScore ?? "N/A"}${cr.topIdeaInterest != null ? `, ${cr.topIdeaInterest}% interest` : ""}`);
@@ -516,8 +518,8 @@ export async function streamRaResponse(opts: RaLlmOptions): Promise<{
   const userMessage = buildUserMessage(opts, isFirstTurn);
 
   // Native multi-turn messages array.
-  // History depth is capped at 10 messages (5 exchanges) by the caller; we do
-  // not slice again here so the caller's limit is the single source of truth.
+  // History depth is capped by the caller using maxChatHistoryExchanges from raSet;
+  // we do not slice again here so the caller's limit is the single source of truth.
   const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
     { role: "system", content: systemPrompt },
     ...opts.conversationHistory,

@@ -9,6 +9,28 @@ const { PDFParse: _PDFParse } = _require("pdf-parse") as { PDFParse: new (opts: 
 
 export type AISource = "trends" | "research" | "studies" | "client_reports" | "combined";
 
+export interface ContextLimits {
+  maxAggregateChars: number;
+  maxClientReportsInContext: number;
+  maxStudiesInContext: number;
+  maxTrendResultsInContext: number;
+  maxExtractedTextPerDoc: number;
+  maxCitationsPerSource: number;
+  maxTotalCitations: number;
+  maxChatHistoryExchanges: number;
+}
+
+export const DEFAULT_CONTEXT_LIMITS: ContextLimits = {
+  maxAggregateChars: 300000,
+  maxClientReportsInContext: 20,
+  maxStudiesInContext: 20,
+  maxTrendResultsInContext: 12,
+  maxExtractedTextPerDoc: 8000,
+  maxCitationsPerSource: 5,
+  maxTotalCitations: 10,
+  maxChatHistoryExchanges: 10,
+};
+
 export interface AIFinding {
   text: string;
   sourceTitle: string;
@@ -319,7 +341,7 @@ export const fetchAndSummarizeCsv = fetchAndSummarizeAsset;
  */
 export function capAggregateExtractedText(
   summaries: CsvDataSummary[],
-  maxTotalChars = 300000
+  maxTotalChars = DEFAULT_CONTEXT_LIMITS.maxAggregateChars
 ): CsvDataSummary[] {
   const totalExtracted = summaries.reduce((sum, s) => sum + (s.extractedText?.length ?? 0), 0);
   if (totalExtracted <= maxTotalChars) return summaries;
@@ -438,7 +460,8 @@ export function extractFindings(
   results: SearchResult[],
   studies: ResearchStudy[],
   clientReports: ClientReportContext[],
-  csvSummaries: CsvDataSummary[]
+  csvSummaries: CsvDataSummary[],
+  limits: ContextLimits = DEFAULT_CONTEXT_LIMITS
 ): AIFinding[] {
   const findings: AIFinding[] = [];
 
@@ -493,7 +516,7 @@ export function extractFindings(
   }
 
   // 2. Client PDF report findings
-  for (const cr of clientReports.slice(0, 2)) {
+  for (const cr of clientReports.slice(0, limits.maxCitationsPerSource)) {
     if (cr.topIdeaLabel && cr.topIdeaIdeaScore != null) {
       findings.push({
         text: `${cr.title}: The top-performing concept "${cr.topIdeaLabel}" achieved an IDEA score of ${cr.topIdeaIdeaScore}${cr.topIdeaInterest != null ? ` with ${cr.topIdeaInterest}% consumer interest` : ""} — ${cr.topIdeaIdeaScore >= 70 ? "a strong validation signal" : "a result pointing to refinement opportunities"}.`,
@@ -516,7 +539,7 @@ export function extractFindings(
   }
 
   // 3. Trend library findings
-  for (const result of results.slice(0, 4)) {
+  for (const result of results.slice(0, Math.min(4, limits.maxTrendResultsInContext))) {
     const sentences = result.excerpt
       .split(/(?<=[.!?])\s+/)
       .filter(s => s.length > 40 && s.length < 250);
@@ -532,7 +555,7 @@ export function extractFindings(
   }
 
   // 4. Linked studies
-  for (const study of studies.slice(0, 2)) {
+  for (const study of studies.slice(0, limits.maxCitationsPerSource)) {
     const scores = study.scores ? Object.entries(study.scores) : [];
     if (scores.length > 0) {
       const [metric, value] = scores[0];
@@ -550,7 +573,7 @@ export function extractFindings(
     }
   }
 
-  return findings.slice(0, 6);
+  return findings.slice(0, limits.maxTotalCitations);
 }
 
 export function buildRecommendations(
@@ -619,12 +642,13 @@ export function buildCitations(
   csvDataContext: CsvDataSummary[],
   clientReportContext: ClientReportContext[],
   trendResults: SearchResult[],
-  studies: ResearchStudy[]
+  studies: ResearchStudy[],
+  limits: ContextLimits = DEFAULT_CONTEXT_LIMITS
 ): AICitation[] {
   const citations: AICitation[] = [];
 
   // Layer 1: Data Manager documents (PDFs, PPTXs, CSVs uploaded via the Data Manager)
-  for (const asset of csvDataContext.slice(0, 2)) {
+  for (const asset of csvDataContext.slice(0, limits.maxCitationsPerSource)) {
     // Prefer the AI-generated summary; fall back to assetNote; last resort generic text
     const excerpt = asset.aiSummary
       ? asset.aiSummary.slice(0, 300) + (asset.aiSummary.length > 300 ? "…" : "")
@@ -642,7 +666,7 @@ export function buildCitations(
   }
 
   // Layer 2: Client PDF reports
-  for (const cr of clientReportContext.slice(0, 2)) {
+  for (const cr of clientReportContext.slice(0, limits.maxCitationsPerSource)) {
     const excerpt = cr.description
       ? cr.description.slice(0, 280) + (cr.description.length > 280 ? "…" : "")
       : `${cr.studyType ?? "Research"} report: ${cr.industry ?? "category"} study.`;
@@ -657,7 +681,7 @@ export function buildCitations(
   }
 
   // Layer 3: Trend library results
-  for (const r of trendResults.slice(0, 4)) {
+  for (const r of trendResults.slice(0, Math.min(4, limits.maxCitationsPerSource))) {
     citations.push({
       id: r.entry.id,
       title: r.entry.title,

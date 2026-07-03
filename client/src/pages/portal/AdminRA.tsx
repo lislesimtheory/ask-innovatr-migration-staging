@@ -63,6 +63,14 @@ interface RaSettings {
   nonMemberQueryLimit?: number | null;
   memberQueryLimit?: number | null;
   queryBudgetOverridden?: boolean | null;
+  maxAggregateChars?: number | null;
+  maxClientReportsInContext?: number | null;
+  maxStudiesInContext?: number | null;
+  maxTrendResultsInContext?: number | null;
+  maxExtractedTextPerDoc?: number | null;
+  maxCitationsPerSource?: number | null;
+  maxTotalCitations?: number | null;
+  maxChatHistoryExchanges?: number | null;
   updatedAt?: string;
 }
 
@@ -667,6 +675,16 @@ function EditDrawer({
   const [showTokensLeftVal, setShowTokensLeftVal] = useState<boolean | null>(null);
   const [showQueriesLeftVal, setShowQueriesLeftVal] = useState<boolean | null>(null);
 
+  // Context & quality limits
+  const [maxAggregateCharsVal, setMaxAggregateCharsVal] = useState<string>("");
+  const [maxClientReportsVal, setMaxClientReportsVal] = useState<string>("");
+  const [maxStudiesVal, setMaxStudiesVal] = useState<string>("");
+  const [maxTrendResultsVal, setMaxTrendResultsVal] = useState<string>("");
+  const [maxExtractedTextVal, setMaxExtractedTextVal] = useState<string>("");
+  const [maxCitationsPerSourceVal, setMaxCitationsPerSourceVal] = useState<string>("");
+  const [maxTotalCitationsVal, setMaxTotalCitationsVal] = useState<string>("");
+  const [maxChatHistoryVal, setMaxChatHistoryVal] = useState<string>("");
+
   const effectiveCreditMode = (creditModeVal !== "" ? creditModeVal : (settings?.creditMode ?? "queries")) as CreditMode;
   const effectiveQueryBudget = queryBudgetVal !== "" ? queryBudgetVal : String(settings?.monthlyQueryBudget ?? 100);
   const effectiveQueryBudgetOverridden = queryBudgetOverriddenVal ?? (settings?.queryBudgetOverridden ?? false);
@@ -676,6 +694,16 @@ function EditDrawer({
   const effectiveShowSpend      = showSpendVal      ?? (settings?.showSpend      ?? true);
   const effectiveShowTokensLeft = showTokensLeftVal ?? (settings?.showTokensLeft ?? true);
   const effectiveShowQueriesLeft= showQueriesLeftVal?? (settings?.showQueriesLeft?? true);
+
+  // Context limit effective values — fall back to saved settings, then code defaults
+  const effMaxAggregateChars    = maxAggregateCharsVal    !== "" ? maxAggregateCharsVal    : String(settings?.maxAggregateChars    ?? 300000);
+  const effMaxClientReports     = maxClientReportsVal     !== "" ? maxClientReportsVal     : String(settings?.maxClientReportsInContext ?? 20);
+  const effMaxStudies           = maxStudiesVal           !== "" ? maxStudiesVal           : String(settings?.maxStudiesInContext      ?? 20);
+  const effMaxTrendResults      = maxTrendResultsVal      !== "" ? maxTrendResultsVal      : String(settings?.maxTrendResultsInContext  ?? 12);
+  const effMaxExtractedText     = maxExtractedTextVal     !== "" ? maxExtractedTextVal     : String(settings?.maxExtractedTextPerDoc    ?? 8000);
+  const effMaxCitationsPerSource= maxCitationsPerSourceVal !== "" ? maxCitationsPerSourceVal : String(settings?.maxCitationsPerSource  ?? 5);
+  const effMaxTotalCitations    = maxTotalCitationsVal    !== "" ? maxTotalCitationsVal    : String(settings?.maxTotalCitations         ?? 10);
+  const effMaxChatHistory       = maxChatHistoryVal       !== "" ? maxChatHistoryVal       : String(settings?.maxChatHistoryExchanges   ?? 10);
 
   // Industry — stored on the company record, not ra_settings
   const [industryVal, setIndustryVal] = useState<string | null>(null);
@@ -727,6 +755,15 @@ function EditDrawer({
           nonMemberQueryLimit: parseInt(effectiveNonMemberLimit, 10) || 25,
           memberQueryLimit: parseInt(effectiveMemberLimit, 10) || 25,
         } : {}),
+        // Context & quality limits
+        maxAggregateChars:         parseInt(effMaxAggregateChars, 10)     || 300000,
+        maxClientReportsInContext:  parseInt(effMaxClientReports, 10)      || 20,
+        maxStudiesInContext:        parseInt(effMaxStudies, 10)            || 20,
+        maxTrendResultsInContext:   parseInt(effMaxTrendResults, 10)       || 12,
+        maxExtractedTextPerDoc:    parseInt(effMaxExtractedText, 10)       || 8000,
+        maxCitationsPerSource:     parseInt(effMaxCitationsPerSource, 10)  || 5,
+        maxTotalCitations:         parseInt(effMaxTotalCitations, 10)      || 10,
+        maxChatHistoryExchanges:   parseInt(effMaxChatHistory, 10)         || 10,
       });
     },
     onSuccess: () => {
@@ -1129,6 +1166,163 @@ function EditDrawer({
               </div>
               <div className="text-xs mt-1" style={{ color: N400 }}>
                 Applies to every response. Deep Research defaults to 7,500 when unset; standard defaults to 2,500.
+              </div>
+            </div>
+
+            {/* ── Context & Quality Limits ── */}
+            <div className="rounded-xl p-4 space-y-4" style={{ background: "#F5F8FF", border: `1px solid ${VIO}22` }}>
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full" style={{ background: VIO }} />
+                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: VIO }}>Context &amp; Quality Limits</span>
+              </div>
+              <div className="text-xs mb-3" style={{ color: N500 }}>
+                Control how much data is passed to the AI model and how many citations are surfaced. Higher limits improve response quality but use more tokens.
+              </div>
+
+              {/* Sub-group: Document context */}
+              <div className="space-y-3">
+                <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N500 }}>Document context (LLM prompt)</div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Aggregate text cap</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxAggregateChars}
+                      onChange={e => setMaxAggregateCharsVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={10000} step={10000}
+                      data-testid="ra-input-max-aggregate-chars"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>chars total</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total extracted text across all documents before proportional trimming.</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Max chars per document</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxExtractedText}
+                      onChange={e => setMaxExtractedTextVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1000} step={1000}
+                      data-testid="ra-input-max-extracted-text"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>chars / doc</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Character cap applied per library report or study in the admin test chat.</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Trend results in prompt</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxTrendResults}
+                      onChange={e => setMaxTrendResultsVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={50} step={1}
+                      data-testid="ra-input-max-trend-results"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>results</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>How many trend library excerpts to include in the LLM prompt.</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Client reports in prompt</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxClientReports}
+                      onChange={e => setMaxClientReportsVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={50} step={1}
+                      data-testid="ra-input-max-client-reports"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>reports</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Maximum client PDF reports to include in the LLM context block.</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Studies in prompt</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxStudies}
+                      onChange={e => setMaxStudiesVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={50} step={1}
+                      data-testid="ra-input-max-studies"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>studies</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Maximum research studies included in the LLM context block.</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Chat history depth</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxChatHistory}
+                      onChange={e => setMaxChatHistoryVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={30} step={1}
+                      data-testid="ra-input-max-chat-history"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>exchanges</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Prior conversation turns sent to the LLM (1 exchange = 1 user + 1 AI message).</div>
+                </div>
+              </div>
+
+              {/* Sub-group: Response quality */}
+              <div className="space-y-3 pt-2" style={{ borderTop: `1px solid ${N200}` }}>
+                <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: N500 }}>Response quality (sidebar)</div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Citations per source type</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxCitationsPerSource}
+                      onChange={e => setMaxCitationsPerSourceVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={20} step={1}
+                      data-testid="ra-input-max-citations-per-source"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>per source</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Max citations shown per source category (Data Manager, Client Reports, Trends).</div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: VDK }}>Total key findings</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={effMaxTotalCitations}
+                      onChange={e => setMaxTotalCitationsVal(e.target.value)}
+                      className="flex-1 rounded-lg px-3 py-2 text-sm focus:outline-none"
+                      style={{ border: `1.5px solid ${N200}`, color: VDK }}
+                      min={1} max={30} step={1}
+                      data-testid="ra-input-max-total-citations"
+                    />
+                    <span className="text-xs whitespace-nowrap" style={{ color: N500 }}>findings</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: N400 }}>Total key findings / insights shown in the response sidebar.</div>
+                </div>
               </div>
             </div>
 
