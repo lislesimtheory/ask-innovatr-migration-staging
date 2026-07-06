@@ -1,0 +1,17 @@
+~/workspace$ npx tsc --noEmit 2>&1 | head -50
+client/src/pages/CareersClientServiceSpecialist.tsx(19,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/CareersCloser.tsx(25,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/CareersHub.tsx(19,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/portal/AdminClientReports.tsx(190,33): error TS2304: Cannot find name 'StudySummaryData'.
+client/src/pages/portal/AdminClientReports.tsx(193,48): error TS7006: Parameter 'b' implicitly has an 'any' type.
+client/src/pages/portal/AdminClientReports.tsx(226,15): error TS2304: Cannot find name 'StudySummaryData'.
+client/src/pages/portal/AdminClientReports.tsx(410,44): error TS2339: Property 'studySummaryData' does not exist on type 'ClientReport'.
+client/src/pages/portal/AdminClientReports.tsx(1390,37): error TS2339: Property 'studySummaryJson' does not exist on type '{ title: string; description: string; companyId: string; studyType: string; industry: string; status: string; tags: string; dashboardUrl: string; upsiideUrl: string; topIdeaLabel: string; topIdeaIdeaScore: string; ... 7 more ...; verbatim2: string; }'.
+client/src/pages/portal/AdminClientReports.tsx(1391,65): error TS2353: Object literal may only specify known properties, and 'studySummaryJson' does not exist in type 'SetStateAction<{ title: string; description: string; companyId: string; studyType: string; industry: string; status: string; tags: string; dashboardUrl: string; upsiideUrl: string; topIdeaLabel: string; topIdeaIdeaScore: string; ... 7 more ...; verbatim2: string; }>'.
+client/src/pages/portal/TestPage.tsx(99,16): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(99,46): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(196,25): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(656,20): error TS2339: Property 'role' does not exist on type 'User'.

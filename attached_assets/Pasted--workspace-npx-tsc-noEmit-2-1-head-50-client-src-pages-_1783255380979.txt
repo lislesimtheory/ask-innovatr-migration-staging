@@ -1,0 +1,51 @@
+~/workspace$ npx tsc --noEmit 2>&1 | head -50
+client/src/pages/CareersClientServiceSpecialist.tsx(19,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/CareersCloser.tsx(25,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/CareersHub.tsx(19,10): error TS2345: Argument of type '{ title: string; description: string; }' is not assignable to parameter of type 'SEOProps'.
+  Property 'canonicalUrl' is missing in type '{ title: string; description: string; }' but required in type 'SEOProps'.
+client/src/pages/portal/AdminClientReports.tsx(190,33): error TS2304: Cannot find name 'StudySummaryData'.
+client/src/pages/portal/AdminClientReports.tsx(193,48): error TS7006: Parameter 'b' implicitly has an 'any' type.
+client/src/pages/portal/AdminClientReports.tsx(226,15): error TS2304: Cannot find name 'StudySummaryData'.
+client/src/pages/portal/AdminClientReports.tsx(410,44): error TS2339: Property 'studySummaryData' does not exist on type 'ClientReport'.
+client/src/pages/portal/AdminClientReports.tsx(1390,37): error TS2339: Property 'studySummaryJson' does not exist on type '{ title: string; description: string; companyId: string; studyType: string; industry: string; status: string; tags: string; dashboardUrl: string; upsiideUrl: string; topIdeaLabel: string; topIdeaIdeaScore: string; ... 7 more ...; verbatim2: string; }'.
+client/src/pages/portal/AdminClientReports.tsx(1391,65): error TS2353: Object literal may only specify known properties, and 'studySummaryJson' does not exist in type 'SetStateAction<{ title: string; description: string; companyId: string; studyType: string; industry: string; status: string; tags: string; dashboardUrl: string; upsiideUrl: string; topIdeaLabel: string; topIdeaIdeaScore: string; ... 7 more ...; verbatim2: string; }>'.
+client/src/pages/portal/TestPage.tsx(99,16): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(99,46): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(196,25): error TS2339: Property 'studySummaryData' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+client/src/pages/portal/TestPage.tsx(656,20): error TS2339: Property 'role' does not exist on type 'User'.
+server/data-manager-analysis.ts(23,48): error TS2307: Cannot find module './data-manager-extractor' or its corresponding type declarations.
+server/ra-llm.ts(688,31): error TS2504: Type '(ChatCompletion & { _request_id?: string | null | undefined; }) | (Stream<ChatCompletionChunk> & { _request_id?: string | null | undefined; })' must have a '[Symbol.asyncIterator]()' method that returns an async iterator.
+server/routes.ts(170,60): error TS2345: Argument of type 'DatabaseStorage' is not assignable to parameter of type 'IStorage'.
+  Type 'DatabaseStorage' is missing the following properties from type 'IStorage': archiveAllRaThreadsByCompany, getRaDeclinedThreadsByCompany, getRaThreadStats, getRaAnalytics, and 9 more.
+server/routes.ts(3690,37): error TS2339: Property 'submittedByEmail' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+server/routes.ts(3691,36): error TS2339: Property 'submittedByName' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+server/routes.ts(3693,37): error TS2339: Property 'companyName' does not exist on type '{ id: string; title: string; description: string | null; status: string | null; studyType: string | null; industry: string | null; upsiideUrl: string | null; topIdeaLabel: string | null; ... 23 more ...; uploadedAt: Date; }'.
+server/routes.ts(3930,50): error TS2345: Argument of type 'DatabaseStorage' is not assignable to parameter of type 'IStorage'.
+  Type 'DatabaseStorage' is missing the following properties from type 'IStorage': archiveAllRaThreadsByCompany, getRaDeclinedThreadsByCompany, getRaThreadStats, getRaAnalytics, and 9 more.
+server/routes.ts(5053,11): error TS2322: Type '{ concepts: { name: string; description?: string | undefined; fileCount?: number | undefined; }[]; companyId: string | null; paymentMethod: "credits" | "online" | "invoice"; paymentStatus: string | null; ... 23 more ...; amountToPayFor?: number | undefined; }' is not assignable to type '{ status: "completed" | "new" | "in_progress" | "on_hold" | "cancelled"; studyType: string; files: { id: string; url: string; uploadedAt: string; fileName: string; fileSize: number; mimeType: string; }[]; ... 22 more ...; paymentIntentId?: string | ... 1 more ... | undefined; }'.
+  Types of property 'status' are incompatible.
+    Type 'string' is not assignable to type '"completed" | "new" | "in_progress" | "on_hold" | "cancelled"'.
+server/routes.ts(5054,11): error TS2322: Type '{ briefId: string | undefined; companyId: string | undefined; companyName: string; title: string; description: string; studyType: "basic" | "pro"; status: string; isTest24: boolean; tags: string[]; submittedByEmail: string; submittedByName: string | undefined; }' is not assignable to type '{ title: string; status: "NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"; studyType: "basic" | "pro"; companyName: string; submittedByEmail: string; description?: string | null | undefined; ... 7 more ...; clientReportId?: string | ... 1 more ... | undefined; }'.
+  Types of property 'status' are incompatible.
+    Type 'string' is not assignable to type '"NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"'.
+server/routes.ts(5076,13): error TS2322: Type '{ concepts: { name: string; description?: string | undefined; fileCount?: number | undefined; }[]; companyId: string | null; paymentMethod: "credits" | "online" | "invoice"; paymentStatus: string | null; ... 23 more ...; amountToPayFor?: number | undefined; }' is not assignable to type '{ status: "completed" | "new" | "in_progress" | "on_hold" | "cancelled"; studyType: string; files: { id: string; url: string; uploadedAt: string; fileName: string; fileSize: number; mimeType: string; }[]; ... 22 more ...; paymentIntentId?: string | ... 1 more ... | undefined; }'.
+  Types of property 'status' are incompatible.
+    Type 'string' is not assignable to type '"completed" | "new" | "in_progress" | "on_hold" | "cancelled"'.
+server/routes.ts(5077,13): error TS2322: Type '{ briefId: string | undefined; companyId: string | undefined; companyName: string; title: string; description: string; studyType: "basic" | "pro"; status: string; isTest24: boolean; tags: string[]; submittedByEmail: string; submittedByName: string | undefined; }' is not assignable to type '{ title: string; status: "NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"; studyType: "basic" | "pro"; companyName: string; submittedByEmail: string; description?: string | null | undefined; ... 7 more ...; clientReportId?: string | ... 1 more ... | undefined; }'.
+  Types of property 'status' are incompatible.
+    Type 'string' is not assignable to type '"NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"'.
+server/storage.ts(252,11): error TS2552: Cannot find name 'InsertClientReportAdditionalFile'. Did you mean 'InsertClientReportDataFile'?
+server/storage.ts(253,14): error TS2552: Cannot find name 'ClientReportAdditionalFile'. Did you mean 'ClientReportDataFile'?
+server/storage.ts(256,14): error TS2552: Cannot find name 'ClientReportAdditionalFile'. Did you mean 'ClientReportDataFile'?
+server/storage.ts(457,19): error TS2304: Cannot find name 'InsertRaSettings'.
+server/storage.ts(469,33): error TS2552: Cannot find name 'InsertRaNotificationLog'. Did you mean 'RaNotificationLog'?
+server/storage.ts(3154,11): error TS2552: Cannot find name 'InsertClientReportAdditionalFile'. Did you mean 'InsertClientReportDataFile'?
+server/storage.ts(3155,14): error TS2552: Cannot find name 'ClientReportAdditionalFile'. Did you mean 'ClientReportDataFile'?
+server/storage.ts(3158,15): error TS2304: Cannot find name 'clientReportAdditionalFiles'.
+server/storage.ts(3174,14): error TS2552: Cannot find name 'ClientReportAdditionalFile'. Did you mean 'ClientReportDataFile'?
+server/storage.ts(3177,13): error TS2304: Cannot find name 'clientReportAdditionalFiles'.
+server/storage.ts(3178,17): error TS2304: Cannot find name 'clientReportAdditionalFiles'.
+server/storage.ts(3179,21): error TS2304: Cannot find name 'clientReportAdditionalFiles'.
+server/storage.ts(3184,15): error TS2304: Cannot find name 'clientReportAdditionalFiles'.

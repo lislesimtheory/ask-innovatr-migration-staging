@@ -1,0 +1,50 @@
+~/workspace$ npm run db:push
+
+> rest-express@1.0.0 db:push
+> drizzle-kit push
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file '/home/runner/workspace/drizzle.config.ts'
+Using 'pg' driver for database querying
+ReferenceError: uniqueIndex is not defined
+    at <anonymous> (/home/runner/workspace/shared/schema.ts:1542:54)
+    at getTableConfig (/home/runner/workspace/node_modules/src/pg-core/utils.ts:34:23)
+    at generatePgSnapshot (/home/runner/workspace/node_modules/drizzle-kit/bin.cjs:16943:48)
+    at serializePg (/home/runner/workspace/node_modules/drizzle-kit/bin.cjs:19687:14)
+    at async pgPush (/home/runner/workspace/node_modules/drizzle-kit/bin.cjs:82705:26)
+    at async Object.handler (/home/runner/workspace/node_modules/drizzle-kit/bin.cjs:92226:9)
+    at async run (/home/runner/workspace/node_modules/drizzle-kit/bin.cjs:91472:7)
+~/workspace$ npm run db:push
+
+> rest-express@1.0.0 db:push
+> drizzle-kit push
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file '/home/runner/workspace/drizzle.config.ts'
+Using 'pg' driver for database querying
+[✓] Pulling schema from database...
++ data_manager_documents table will be created
++ document_links table will be created
++ member_documents table will be created
++ ra_messages table will be created
++ ra_notification_log table will be created
++ ra_prompt_templates table will be created
++ ra_settings table will be created
++ ra_threads table will be created
++ report_extracts table will be created
+--- all table conflicts resolved ---
+
+· You're about to add consult_offer_templates_slug_unique unique constraint to the table, which contains 3 items. If this statement fails, you will receive an error from the database. Do you want to truncate consult_offer_templates table?
+
+ Warning  Found data-loss statements:
+· You're about to delete ask_innovatr_messages table with 4 items
+· You're about to delete ask_innovatr_sessions table with 4 items
+· You're about to delete projects table with 52 items
+· You're about to delete project_id column in client_reports table with 60 items
+· You're about to delete study_summary_data column in client_reports table with 60 items
+
+THIS ACTION WILL CAUSE DATA LOSS AND CANNOT BE REVERTED
+
+Do you still want to push changes?
+[x] All changes were aborted
+~/workspace$ 

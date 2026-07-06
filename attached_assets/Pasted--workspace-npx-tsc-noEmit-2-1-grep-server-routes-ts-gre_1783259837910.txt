@@ -1,0 +1,62 @@
+~/workspace$ npx tsc --noEmit 2>&1 | grep "server/routes.ts" | grep -v "routes.ts:369\|routes.ts:505"
+server/routes.ts(4878,39): error TS2339: Property 'submittedByEmail' does not exist on type '{ id: string; companyId: string; status: string | null; createdAt: Date; updatedAt: Date; industry: string | null; description: string | null; title: string; pdfUrl: string | null; ... 22 more ...; uploadedAt: Date; }'.
+server/routes.ts(4879,38): error TS2339: Property 'submittedByName' does not exist on type '{ id: string; companyId: string; status: string | null; createdAt: Date; updatedAt: Date; industry: string | null; description: string | null; title: string; pdfUrl: string | null; ... 22 more ...; uploadedAt: Date; }'.
+server/routes.ts(4881,39): error TS2339: Property 'companyName' does not exist on type '{ id: string; companyId: string; status: string | null; createdAt: Date; updatedAt: Date; industry: string | null; description: string | null; title: string; pdfUrl: string | null; ... 22 more ...; uploadedAt: Date; }'.
+server/routes.ts(6615,13): error TS2322: Type '{ concepts: { name: string; description?: string | undefined; fileCount?: number | undefined; }[]; companyId: string | null; paymentMethod: "online" | "invoice" | "credits"; paymentStatus: string | null; ... 23 more ...; amountToPayFor?: number | undefined; }' is not assignable to type '{ status: "new" | "in_progress" | "completed" | "on_hold" | "cancelled"; basicCreditsUsed: number; proCreditsUsed: number; studyType: string; submittedByName: string; submittedByEmail: string; ... 19 more ...; paymentIntentId?: string | ... 1 more ... | undefined; }'.
+server/routes.ts(6616,13): error TS2322: Type '{ briefId: string | undefined; companyId: string | undefined; companyName: string; title: string; description: string; studyType: "basic" | "pro"; status: string; isTest24: boolean; tags: string[]; submittedByEmail: string; submittedByName: string | undefined; }' is not assignable to type '{ status: "NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"; title: string; studyType: "basic" | "pro"; submittedByEmail: string; companyName: string; companyId?: string | null | undefined; ... 7 more ...; deliveryDate?: Date | ... 1 more ... | undefined; }'.
+server/routes.ts(6643,15): error TS2322: Type '{ concepts: { name: string; description?: string | undefined; fileCount?: number | undefined; }[]; companyId: string | null; paymentMethod: "online" | "invoice" | "credits"; paymentStatus: string | null; ... 23 more ...; amountToPayFor?: number | undefined; }' is not assignable to type '{ status: "new" | "in_progress" | "completed" | "on_hold" | "cancelled"; basicCreditsUsed: number; proCreditsUsed: number; studyType: string; submittedByName: string; submittedByEmail: string; ... 19 more ...; paymentIntentId?: string | ... 1 more ... | undefined; }'.
+server/routes.ts(6644,15): error TS2322: Type '{ briefId: string | undefined; companyId: string | undefined; companyName: string; title: string; description: string; studyType: "basic" | "pro"; status: string; isTest24: boolean; tags: string[]; submittedByEmail: string; submittedByName: string | undefined; }' is not assignable to type '{ status: "NEW" | "AUDIENCE_LIVE" | "ANALYSING_DATA" | "COMPLETED"; title: string; studyType: "basic" | "pro"; submittedByEmail: string; companyName: string; companyId?: string | null | undefined; ... 7 more ...; deliveryDate?: Date | ... 1 more ... | undefined; }'.
+server/routes.ts(8228,12): error TS2393: Duplicate function implementation.
+server/routes.ts(8523,5): error TS2304: Cannot find name 'optionalAuth'.
+server/routes.ts(8539,11): error TS2339: Property 'reportFilter' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8540,11): error TS2339: Property 'skipTrends' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8541,11): error TS2339: Property 'dataManagerDocIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8542,11): error TS2339: Property 'libraryReportIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8543,11): error TS2339: Property 'libraryStudyIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8544,11): error TS2339: Property 'history' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8545,11): error TS2339: Property 'phase' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8546,11): error TS2339: Property 'deepResearch' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8547,11): error TS2339: Property 'skipKnowledgeBase' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8548,11): error TS2339: Property 'memberDocIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(8583,15): error TS2367: This comparison appears to be unintentional because the types '"combined" | "trends"' and '"studies"' have no overlap.
+server/routes.ts(8967,59): error TS7006: Parameter 'id' implicitly has an 'any' type.
+server/routes.ts(8999,13): error TS2367: This comparison appears to be unintentional because the types '"combined" | "trends"' and '"client_reports"' have no overlap.
+server/routes.ts(9006,55): error TS2339: Property 'clientReportIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(9068,20): error TS7006: Parameter 'f' implicitly has an 'any' type.
+server/routes.ts(9128,55): error TS7006: Parameter 'm' implicitly has an 'any' type.
+server/routes.ts(9143,27): error TS2339: Property 'clientReportIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(9144,27): error TS2339: Property 'clientReportIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(9147,27): error TS2339: Property 'libraryStudyIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(9148,27): error TS2339: Property 'libraryStudyIds' does not exist on type '{ query: string; sources: "combined" | "trends" | "research"; }'.
+server/routes.ts(9332,22): error TS2532: Object is possibly 'undefined'.
+server/routes.ts(9419,22): error TS2339: Property 'sendOpenAiErrorAlert' does not exist on type 'typeof import("/home/runner/workspace/server/emails/email-service")'.
+server/routes.ts(10139,15): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ FREE: string; STARTER: string; GROWTH: string; SCALE: string; }'.
+server/routes.ts(10163,24): error TS2304: Cannot find name 'AISource'.
+server/routes.ts(10173,14): error TS2304: Cannot find name 'AISource'.
+server/routes.ts(10453,15): error TS2322: Type 'Promise<CsvDataSummary[] | { series: string; title: string; text: string; characterCount: number; }[]>' is not assignable to type 'Promise<CsvDataSummary[]>'.
+server/routes.ts(10693,23): error TS2339: Property 'sendRaBudgetAlert' does not exist on type 'typeof import("/home/runner/workspace/server/emails/email-service")'.
+server/routes.ts(10704,51): error TS7006: Parameter 'e' implicitly has an 'any' type.
+server/routes.ts(10759,22): error TS2339: Property 'sendOpenAiErrorAlert' does not exist on type 'typeof import("/home/runner/workspace/server/emails/email-service")'.
+server/routes.ts(10779,12): error TS2393: Duplicate function implementation.
+server/routes.ts(10987,5): error TS2304: Cannot find name 'dataManagerUpload'.
+server/routes.ts(10993,17): error TS2451: Cannot redeclare block-scoped variable 'extractDocumentText'.
+server/routes.ts(10993,38): error TS2451: Cannot redeclare block-scoped variable 'mimeToFileType'.
+server/routes.ts(11001,17): error TS2451: Cannot redeclare block-scoped variable 'extractDocumentText'.
+server/routes.ts(11001,38): error TS2451: Cannot redeclare block-scoped variable 'mimeToFileType'.
+server/routes.ts(11062,13): error TS2304: Cannot find name 'runDataManagerAnalysis'.
+server/routes.ts(11062,51): error TS7006: Parameter 'err' implicitly has an 'any' type.
+server/routes.ts(11095,17): error TS2551: Property 'listAllClientReportDataFiles' does not exist on type 'DatabaseStorage'. Did you mean 'getClientReportDataFile'?
+server/routes.ts(11100,25): error TS7006: Parameter 'd' implicitly has an 'any' type.
+server/routes.ts(11105,34): error TS2304: Cannot find name 'getStorageLocation'.
+server/routes.ts(11181,38): error TS7006: Parameter 'f' implicitly has an 'any' type.
+server/routes.ts(11947,15): error TS2451: Cannot redeclare block-scoped variable 'libraryExtractTargets'.
+server/routes.ts(11948,15): error TS2451: Cannot redeclare block-scoped variable 'libraryExtractTargets'.
+server/routes.ts(12144,23): error TS2304: Cannot find name 'runDataManagerAnalysis'.
+server/routes.ts(12153,21): error TS2304: Cannot find name 'extractAndStore'.
+server/routes.ts(12164,21): error TS2304: Cannot find name 'extractAndStore'.
+server/routes.ts(12240,34): error TS2304: Cannot find name 'getStorageLocation'.
+server/routes.ts(12478,17): error TS2304: Cannot find name 'runDataManagerAnalysis'.
+server/routes.ts(12714,43): error TS2551: Property 'updateClientReportDataFile' does not exist on type 'DatabaseStorage'. Did you mean 'createClientReportDataFile'?
+server/routes.ts(12782,11): error TS2304: Cannot find name 'runDataManagerAnalysis'.
+server/routes.ts(12782,56): error TS7006: Parameter 'err' implicitly has an 'any' type.
+~/workspace$ 

@@ -1,0 +1,20 @@
+~/workspace$ mkdir -p server/integrations
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/ra-llm.ts server/ra-llm.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/ai-query-handler.ts server/ai-query-handler.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-extractor.ts server/pdf-extractor.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-vision-extractor.ts server/pdf-vision-extractor.ts 
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-library.ts server/pdf-library.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-generator.ts server/pdf-generator.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/data-manager-analysis.ts server/data-manager-analysis.ts
+cp /home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/integrations/dig-etl.ts server/integrations/dig-etl.ts
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/ra-llm.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/ai-query-handler.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-extractor.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-vision-extractor.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-library.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/pdf-generator.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/data-manager-analysis.ts': No such file or directory
+cp: cannot stat '/home/runner/workspace/../Innovatr-AI-RA-Test-Clone-Do-Not-Deploy/migration-export/server/integrations/dig-etl.ts': No such file or directory
+~/workspace$ ls /home/runner/workspace/..
+workspace
+~/workspace$ 
