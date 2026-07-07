@@ -9280,6 +9280,8 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           const bodyCharCount = r.body?.length ?? 0;
           const charCount = extractCharCount || bodyCharCount;
 
+          const rptAccessLevel = (r as any).accessLevel ?? "public";
+          const rptClientCompanyIds: string[] = (r as any).clientCompanyIds ?? [];
           return {
             id: r.id,
             originalName: r.title,
@@ -9298,16 +9300,16 @@ Return ONLY the JSON array, no markdown, no explanation.`;
             errorMessage: extract?.errorMessage ?? null,
             fileUrl: r.pdfUrl ?? null,
             storageKey: null,
-            docType: "trend" as const,
+            docType: (rptAccessLevel === "companyOnly" ? "client" : "trend") as "trend" | "client" | "study",
             reportCategory: r.category ?? null,
-            companyId: null,
+            companyId: rptClientCompanyIds[0] ?? null,
             pushedToLibrary: true,
             pushedReportId: r.id,
             uploadedAt: r.date ? new Date(r.date).toISOString() : new Date().toISOString(),
             extractedAt: extract?.extractedAt?.toISOString() ?? null,
             analysedAt: dmAnalysedAt ? dmAnalysedAt.toISOString() : null,
             source: "report" as const,
-            accessLevel: (r as any).accessLevel ?? null,
+            accessLevel: rptAccessLevel,
           };
         });
 
@@ -9972,6 +9974,8 @@ ${snippet}`;
           extractionStatus = "uploaded";
         }
         const charCount = extract?.extractedText?.length ?? report.body?.length ?? 0;
+        const rptGetAccessLevel = (report as any).accessLevel ?? "public";
+        const rptGetClientCompanyIds: string[] = (report as any).clientCompanyIds ?? [];
         return res.json({
           id: report.id,
           originalName: report.title,
@@ -9990,9 +9994,9 @@ ${snippet}`;
           errorMessage: extract?.errorMessage ?? null,
           fileUrl: report.pdfUrl ?? null,
           storageKey: null,
-          docType: "trend",
+          docType: rptGetAccessLevel === "companyOnly" ? "client" : "trend",
           reportCategory: report.category ?? null,
-          companyId: null,
+          companyId: rptGetClientCompanyIds[0] ?? null,
           pushedToLibrary: true,
           pushedReportId: report.id,
           uploadedAt: report.date ? new Date(report.date).toISOString() : new Date().toISOString(),
@@ -10087,13 +10091,23 @@ ${snippet}`;
         const updated = await storage.updateDataManagerDocument(req.params.id, updates);
         return res.json(updated);
       }
-      // Fallback: handle reports table (update dm AI metadata)
+      // Fallback: handle reports table (update dm AI metadata + company/type assignment)
       const report = await storage.getReport(req.params.id);
       if (report) {
         const allowedRpt = { metaTags: "dmMetaTags", aiSummary: "dmAiSummary", detectedIndustry: "dmAiIndustry" } as Record<string, string>;
         const updates: Record<string, any> = {};
         for (const [key, col] of Object.entries(allowedRpt)) {
           if (key in req.body) updates[col] = req.body[key];
+        }
+        // Allow updating company association — stored as clientCompanyIds array
+        if ("companyId" in req.body) {
+          const cid = req.body.companyId;
+          updates.clientCompanyIds = cid ? [cid] : [];
+        }
+        // Allow updating docType → maps to accessLevel
+        if ("docType" in req.body) {
+          if (req.body.docType === "client") updates.accessLevel = "companyOnly";
+          else if (req.body.docType === "trend") { updates.accessLevel = "public"; updates.clientCompanyIds = []; }
         }
         if (Object.keys(updates).length > 0) await storage.updateReport(req.params.id, updates as any);
         return res.json({ ok: true });

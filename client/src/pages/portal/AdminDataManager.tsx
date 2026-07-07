@@ -1101,7 +1101,7 @@ function DocDetailPanel({
           <p className="text-[11px] text-muted-foreground mt-1">Display name shown in the UI and RA sources. Leave blank to use the filename.</p>
         </div>
         )}
-        {!isLibraryReport && (<>
+        {(doc.source !== "member" && doc.source !== "study") && (<>
           <div>
             <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Document Type</label>
             <div className="flex gap-2 mt-1 flex-wrap">
@@ -1119,13 +1119,15 @@ function DocDetailPanel({
               >
                 <Building2 className="w-3.5 h-3.5" /> Client (specific company)
               </button>
-              <button
-                onClick={() => setLocalDocType("study")}
-                data-testid="button-type-study"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "study" ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
-              >
-                <FlaskConical className="w-3.5 h-3.5" /> My Studies (specific company)
-              </button>
+              {!isLibraryReport && (
+                <button
+                  onClick={() => setLocalDocType("study")}
+                  data-testid="button-type-study"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm border transition-colors ${localDocType === "study" ? "bg-blue-50 border-blue-400 text-blue-800" : "bg-white border-gray-200 text-gray-600 hover-elevate"}`}
+                >
+                  <FlaskConical className="w-3.5 h-3.5" /> My Studies (specific company)
+                </button>
+              )}
             </div>
           </div>
 
