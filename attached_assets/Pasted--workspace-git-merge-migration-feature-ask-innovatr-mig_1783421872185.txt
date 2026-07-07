@@ -1,0 +1,50 @@
+~/workspace$ git merge migration/feature/ask-innovatr-migration --no-ff -m "Merge Ask Innovatr features"
+Auto-merging .agents/agent_assets_metadata.toml
+CONFLICT (content): Merge conflict in .agents/agent_assets_metadata.toml
+Auto-merging .agents/memory/MEMORY.md
+CONFLICT (add/add): Merge conflict in .agents/memory/MEMORY.md
+Auto-merging .replit
+Auto-merging attached_assets/The_Innovatr_Way_Value_Prop_Flow_1780046308643.html
+CONFLICT (add/add): Merge conflict in attached_assets/The_Innovatr_Way_Value_Prop_Flow_1780046308643.html
+Auto-merging client/src/App.tsx
+Auto-merging client/src/components/portal/PhaseInsightsPanel.tsx
+CONFLICT (add/add): Merge conflict in client/src/components/portal/PhaseInsightsPanel.tsx
+Auto-merging client/src/lib/downloadAiPdf.ts
+CONFLICT (add/add): Merge conflict in client/src/lib/downloadAiPdf.ts
+Auto-merging client/src/pages/CareersClientServiceSpecialist.tsx
+Auto-merging client/src/pages/InnovatrHome.tsx
+CONFLICT (content): Merge conflict in client/src/pages/InnovatrHome.tsx
+Auto-merging client/src/pages/portal/ActPage.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/ActPage.tsx
+Auto-merging client/src/pages/portal/AdminClientReports.tsx
+Auto-merging client/src/pages/portal/AdminCompanies.tsx
+Auto-merging client/src/pages/portal/AdminCompanyDetail.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/AdminCompanyDetail.tsx
+Auto-merging client/src/pages/portal/AdminOverview.tsx
+Auto-merging client/src/pages/portal/AdminReports.tsx
+Auto-merging client/src/pages/portal/AdminUsers.tsx
+Auto-merging client/src/pages/portal/Dashboard.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/Dashboard.tsx
+Auto-merging client/src/pages/portal/ExplorePage.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/ExplorePage.tsx
+Auto-merging client/src/pages/portal/HealthPage.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/HealthPage.tsx
+Auto-merging client/src/pages/portal/PortalLayout.tsx
+CONFLICT (content): Merge conflict in client/src/pages/portal/PortalLayout.tsx
+Auto-merging package-lock.json
+CONFLICT (content): Merge conflict in package-lock.json
+Auto-merging package.json
+CONFLICT (content): Merge conflict in package.json
+Auto-merging server/db.ts
+CONFLICT (content): Merge conflict in server/db.ts
+Auto-merging server/emails/email-service.ts
+Auto-merging server/middleware.ts
+CONFLICT (content): Merge conflict in server/middleware.ts
+Auto-merging server/routes.ts
+CONFLICT (content): Merge conflict in server/routes.ts
+Auto-merging server/storage.ts
+CONFLICT (content): Merge conflict in server/storage.ts
+Auto-merging shared/schema.ts
+CONFLICT (content): Merge conflict in shared/schema.ts
+Automatic merge failed; fix conflicts and then commit the result.
+~/workspace$ 
