@@ -11,6 +11,25 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useAuth } from "@/contexts/AuthContext";
 import innovatrLogo from "@assets/Innovatr_logo-01_for_light_1774947393282.png";
 
+// ── Friendly error message helper ────────────────────────────────────────────
+function friendlyAskError(raw: string): string {
+  const r = raw.toLowerCase();
+  if (r.includes("does not exist") || r.includes("404") || r.includes("no such model") || r.includes("model_not_found"))
+    return "The AI model isn't currently available. Please contact your Innovatr administrator — they can update the model settings.";
+  if (r.includes("insufficient_quota") || r.includes("rate limit") || r.includes("429") || r.includes("usage limit"))
+    return "The AI service is temporarily over its usage limit. Please try again in a few minutes.";
+  if (r.includes("401") || r.includes("403") || r.includes("credentials") || r.includes("api key"))
+    return "The AI service credentials need attention. Please contact your Innovatr administrator.";
+  if (r.includes("contact innovatr"))
+    return "This AI model isn't accessible right now. Please contact your Innovatr administrator.";
+  if (r.includes("connection lost") || r.includes("load failed") || r.includes("failed to fetch"))
+    return "Connection lost. Please check your internet and try again.";
+  // Already-friendly server messages — return as-is
+  if (r.includes("our team") || r.includes("please try again") || r.includes("temporarily"))
+    return raw;
+  return "Something went wrong with the AI response. Please contact your administrator if this keeps happening.";
+}
+
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const VDK   = "#1E1B3A";
 const VIO   = "#5566EE";
@@ -2428,22 +2447,8 @@ export function AskInnovatrBar({
                 ) : (
                   <div className="flex-1 min-w-0">
                     {msg.error ? (
-                      <div className="text-xs px-3 py-2.5 rounded-lg flex flex-col gap-1" style={{ background: "#FDECEA", color: CORAL, border: "1px solid #FBBEBE" }}>
-                        <span>{msg.error.length > 200 ? msg.error.slice(0, 197) + "…" : msg.error}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const lastUserMsg = [...messages].reverse().find(m => m.role === "user");
-                            if (!lastUserMsg || isPending) return;
-                            setMessages(prev => prev.slice(0, -2));
-                            void handleSend(lastUserMsg.content);
-                          }}
-                          className="text-[10px] font-semibold self-start"
-                          style={{ color: CORAL, textDecoration: "underline" }}
-                          data-testid="ask-retry-button"
-                        >
-                          Try again
-                        </button>
+                      <div className="text-xs px-3 py-2.5 rounded-lg" style={{ background: "#FDECEA", color: CORAL, border: "1px solid #FBBEBE" }}>
+                        {friendlyAskError(msg.error)}
                       </div>
                     ) : (
                       <>

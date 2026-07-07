@@ -27,6 +27,25 @@ import { getPortalFeedData } from "./portal-feed";
 import { applyTenantContextToUser, resolveTenantContext } from "./tenant-context";
 import { PROVIDER_MODELS } from "./ra-llm";
 
+// ── Ask Innovatr in-memory error log (last 100 errors) ───────────────────────
+interface RaErrorEntry {
+  id: string;
+  timestamp: string;
+  source: "ask_innovatr" | "research_assistant";
+  companyId: string | null;
+  userId: string | null;
+  query: string;
+  statusCode: number;
+  rawMessage: string;
+  provider: string | null;
+  model: string | null;
+}
+const raErrorLog: RaErrorEntry[] = [];
+function pushRaError(entry: Omit<RaErrorEntry, "id" | "timestamp">) {
+  raErrorLog.unshift({ id: crypto.randomUUID(), timestamp: new Date().toISOString(), ...entry });
+  if (raErrorLog.length > 100) raErrorLog.pop();
+}
+
 // ── Page-count cache ──────────────────────────────────────────────────────────
 // Keyed by reportId. Invalidated explicitly on PDF upload/generate; TTL of 1h
 // as a safety net so stale entries are never served indefinitely.
@@ -7719,6 +7738,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         res.write(`data: ${JSON.stringify({ type: "error", message: friendlyMessage })}\n\n`);
       } catch { /* headers already sent */ }
       res.end();
+      // Log to in-memory error store
+      pushRaError({
+        source: "ask_innovatr",
+        companyId: (req as any).user?.companyId ?? null,
+        userId: (req as any).user?.id ?? null,
+        query: "",
+        statusCode,
+        rawMessage: error?.message ?? "Unknown error",
+        provider: null,
+        model: null,
+      });
       if (isOpenAiError) {
         import("./emails/email-service").then(({ sendOpenAiErrorAlert }) => {
           sendOpenAiErrorAlert({
@@ -8282,6 +8312,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
+  });
+
+  // In-memory ASK error log
+  app.get("/api/admin/ra/errors", requireAdmin, (_req, res) => {
+    res.json(raErrorLog);
   });
 
   // Notification log (last 20 budget alerts sent)
@@ -8908,6 +8943,17 @@ Return ONLY the JSON array, no markdown, no explanation.`;
         : (err?.message ?? "Failed");
       try { res.write(`data: ${JSON.stringify({ type: "error", message: friendlyMessage })}\n\n`); } catch { /* */ }
       res.end();
+      // Log to in-memory error store
+      pushRaError({
+        source: "research_assistant",
+        companyId: (req as any).user?.companyId ?? null,
+        userId: (req as any).user?.id ?? null,
+        query: "",
+        statusCode,
+        rawMessage: err?.message ?? "Unknown error",
+        provider: null,
+        model: null,
+      });
       if (isOpenAiError) {
         import("./emails/email-service").then(({ sendOpenAiErrorAlert }) => {
           sendOpenAiErrorAlert({

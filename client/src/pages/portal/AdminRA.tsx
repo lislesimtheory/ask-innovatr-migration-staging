@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search, Microscope, FileSearch, Clock } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search, Microscope, FileSearch, Clock, AlertTriangle } from "lucide-react";
 import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -83,6 +83,19 @@ interface RaNotificationLog {
   monthlyTokenBudget: number;
   raTier?: string | null;
   sentAt: string;
+}
+
+interface RaErrorEntry {
+  id: string;
+  timestamp: string;
+  source: "ask_innovatr" | "research_assistant";
+  companyId: string | null;
+  userId: string | null;
+  query: string;
+  statusCode: number;
+  rawMessage: string;
+  provider: string | null;
+  model: string | null;
 }
 
 const RA_TIERS = ["STARTER", "GROWTH", "SCALE", "ENTERPRISE"] as const;
@@ -2289,7 +2302,7 @@ export default function AdminRA() {
                         <div className="text-[10px] mt-0.5 font-medium" style={{ color: VIO }}>
                           {globalSettings?.aiProvider
                             ? `${PROV_DISPLAY[globalSettings.aiProvider] ?? globalSettings.aiProvider}${globalSettings.aiModel ? ` · ${globalSettings.aiModel}` : ""}`
-                            : "Using env defaults — configure above"}
+                            : "Using env defaults — click Edit to set Claude / OpenAI"}
                           {globalSettings?.hasApiKey && <span style={{ color: N400 }}> · custom key</span>}
                         </div>
                       ) : s?.aiProvider ? (
@@ -2451,6 +2464,9 @@ export default function AdminRA() {
 
       {/* Prompt template editor */}
       <PromptTemplateEditor />
+
+      {/* Error log */}
+      <ErrorLog />
 
       {/* Notification log */}
       <NotificationLog />
@@ -2820,6 +2836,125 @@ function AnalyticsPanel({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── ASK error log ───────────────────────────────────────────── */
+function ErrorLog() {
+  const { data: errors = [], isLoading, refetch, isFetching } = useQuery<RaErrorEntry[]>({
+    queryKey: ["/api/admin/ra/errors"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/ra/errors", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load");
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const SOURCE_LABEL: Record<string, string> = {
+    ask_innovatr: "Ask Innovatr",
+    research_assistant: "Research Assistant",
+  };
+
+  function severityColor(statusCode: number) {
+    if (statusCode === 404) return "#B45309"; // amber
+    if (statusCode === 401 || statusCode === 403) return "#DC2626"; // red
+    if (statusCode === 429) return AMBER_DK;
+    if (statusCode >= 500) return CORAL;
+    return N500;
+  }
+
+  return (
+    <div className="portal-card overflow-hidden">
+      <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${N200}` }}>
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4" style={{ color: CORAL }} />
+          <div>
+            <div className="text-sm font-semibold" style={{ color: VDK }}>Error Log</div>
+            <div className="text-xs" style={{ color: N500 }}>Last 100 ASK errors (in-memory, cleared on server restart).</div>
+          </div>
+          {errors.length > 0 && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full ml-1" style={{ background: "#FEE2E2", color: "#DC2626" }}>
+              {errors.length}
+            </span>
+          )}
+        </div>
+        <button
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+          style={{ background: VIO_LT, color: VIO, border: `1px solid ${VIO}22` }}
+          data-testid="ra-error-log-refresh"
+        >
+          <RotateCcw className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
+      </div>
+      {isLoading ? (
+        <div className="p-6 space-y-3">
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full" />)}
+        </div>
+      ) : errors.length === 0 ? (
+        <div className="px-6 py-8 text-center">
+          <div className="text-sm" style={{ color: N400 }}>No errors recorded yet.</div>
+          <div className="text-xs mt-1" style={{ color: N400 }}>Errors appear here automatically when the AI fails to respond.</div>
+        </div>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr style={{ borderBottom: `1px solid ${N200}`, background: "#FAFAFA" }}>
+              <th className="px-6 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>When</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Source</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Company</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Status</th>
+              <th className="px-4 py-3 text-left text-[10px] font-bold tracking-widest uppercase" style={{ color: N400 }}>Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {errors.map((entry, i) => (
+              <tr
+                key={entry.id}
+                style={i < errors.length - 1 ? { borderBottom: `1px solid ${N200}` } : {}}
+                data-testid={`ra-error-row-${i}`}
+              >
+                <td className="px-6 py-3 whitespace-nowrap">
+                  <div className="text-xs" style={{ color: VDK }}>
+                    {new Date(entry.timestamp).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                  </div>
+                  <div className="text-[10px]" style={{ color: N400 }}>
+                    {new Date(entry.timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: VIO_LT, color: VIO }}>
+                    {SOURCE_LABEL[entry.source] ?? entry.source}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <span className="text-xs" style={{ color: entry.companyId ? VDK : N400 }}>
+                    {entry.companyId ?? "—"}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  {entry.statusCode > 0 ? (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: "#FEE2E2", color: severityColor(entry.statusCode) }}>
+                      {entry.statusCode}
+                    </span>
+                  ) : (
+                    <span className="text-xs" style={{ color: N400 }}>—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 max-w-xs">
+                  <span className="text-xs leading-relaxed" style={{ color: N500 }}>
+                    {entry.rawMessage.length > 120 ? entry.rawMessage.slice(0, 117) + "…" : entry.rawMessage}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
