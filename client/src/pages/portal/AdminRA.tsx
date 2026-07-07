@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search } from "lucide-react";
+import { Brain, Edit2, RotateCcw, ChevronDown, ChevronUp, Check, X, Bell, ArrowLeft, MessageSquare, DollarSign, Trash2, Archive, ArchiveRestore, ShieldOff, Sparkles, Loader2, BarChart2, Users, Zap, TrendingUp, User, Search, Microscope, FileSearch, Clock } from "lucide-react";
 import { INDUSTRY_TAGS } from "@shared/tagConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -202,6 +202,7 @@ interface AdminRaMessage {
   role: string;
   content: string;
   tokenCount: number | null;
+  meta: string | null;
   createdAt: string;
 }
 
@@ -277,6 +278,16 @@ function ConversationPanel({
     },
     enabled: !!selectedThreadId,
     staleTime: 30_000,
+  });
+
+  const { data: convSettings } = useQuery<RaSettings>({
+    queryKey: ["/api/admin/ra/settings", companyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/ra/settings/${companyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 60_000,
   });
 
   const archiveThread = useMutation({
@@ -598,36 +609,117 @@ function ConversationPanel({
                 <p className="text-sm" style={{ color: N400 }}>No messages in this thread.</p>
               </div>
             ) : (() => {
-              const queryCount = messages.filter(m => m.role === "user").length;
-              const totalTokens = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
-              const totalSpend = totalTokens * SPEND_RATE;
+              const queryCount    = messages.filter(m => m.role === "user").length;
+              const totalTokens   = messages.reduce((s, m) => s + (m.tokenCount ?? 0), 0);
+              const totalSpend    = totalTokens * SPEND_RATE;
+              const creditMode    = convSettings?.creditMode ?? "tokens";
+              const tokenBudget   = convSettings?.monthlyTokenBudget ?? 0;
+              const tokensUsed    = convSettings?.tokensUsed ?? 0;
+              const tokensLeft    = Math.max(0, tokenBudget - tokensUsed);
+              const tokenPct      = tokenBudget > 0 ? Math.round((tokensUsed / tokenBudget) * 100) : 0;
+              const queryBudget   = convSettings?.monthlyQueryBudget ?? 0;
+              const queriesUsed   = convSettings?.queriesUsed ?? 0;
+              const queriesLeft   = Math.max(0, queryBudget - queriesUsed);
+              const deepCount     = messages.filter(m => {
+                try { return m.meta ? (JSON.parse(m.meta) as any).deepResearch === true : false; } catch { return false; }
+              }).length;
+
               return (
                 <>
-                  {/* Thread stats bar */}
+                  {/* Per-conversation stats bar */}
                   <div
-                    className="flex items-center gap-4 px-5 py-2.5 flex-shrink-0 flex-wrap"
+                    className="flex flex-col gap-0 flex-shrink-0"
                     style={{ borderBottom: `1px solid ${N200}`, background: `${VIO}06` }}
                   >
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries</span>
-                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{queryCount}</span>
+                    {/* Row 1: thread-level usage */}
+                    <div className="flex items-center gap-3 px-5 py-2 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold" style={{ color: N500 }}>Queries this thread</span>
+                        <span className="text-[10px] font-bold" style={{ color: VDK }}>{queryCount}</span>
+                      </div>
+                      <div className="w-px h-3" style={{ background: N200 }} />
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
+                        <span className="text-[10px] font-bold" style={{ color: VDK }}>{totalTokens.toLocaleString()}</span>
+                      </div>
+                      <div className="w-px h-3" style={{ background: N200 }} />
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
+                        <span className="text-[10px] font-bold" style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
+                          ${totalSpend.toFixed(4)}
+                        </span>
+                      </div>
+                      {deepCount > 0 && (
+                        <>
+                          <div className="w-px h-3" style={{ background: N200 }} />
+                          <div className="flex items-center gap-1">
+                            <Microscope className="w-2.5 h-2.5" style={{ color: "#5566EE" }} />
+                            <span className="text-[10px] font-semibold" style={{ color: "#5566EE" }}>
+                              {deepCount} deep research
+                            </span>
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <div className="w-px h-3" style={{ background: N200 }} />
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Tokens</span>
-                      <span className="text-[10px] font-bold" style={{ color: VDK }}>{totalTokens.toLocaleString()}</span>
-                    </div>
-                    <div className="w-px h-3" style={{ background: N200 }} />
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. spend</span>
-                      <span className="text-[10px] font-bold" style={{ color: totalSpend > 0.01 ? CORAL : SUCCESS }}>
-                        ${totalSpend.toFixed(4)}
-                      </span>
-                    </div>
+                    {/* Row 2: company-level budget */}
+                    {convSettings && (
+                      <div
+                        className="flex items-center gap-3 px-5 py-1.5 flex-wrap"
+                        style={{ borderTop: `1px solid ${N200}30`, background: `${VIO}04` }}
+                      >
+                        <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: N400 }}>Company budget</span>
+                        {creditMode === "queries" ? (
+                          <>
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-semibold" style={{ color: N500 }}>Used</span>
+                              <span className="text-[10px] font-bold" style={{ color: VDK }}>{queriesUsed.toLocaleString()}</span>
+                              <span className="text-[10px]" style={{ color: N400 }}>/ {queryBudget.toLocaleString()}</span>
+                            </div>
+                            <div className="w-px h-3" style={{ background: N200 }} />
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-semibold" style={{ color: N500 }}>Remaining</span>
+                              <span className="text-[10px] font-bold" style={{ color: usageColor(100 - Math.round((queriesLeft / Math.max(queryBudget, 1)) * 100)) }}>
+                                {queriesLeft.toLocaleString()} queries
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-semibold" style={{ color: N500 }}>Used</span>
+                              <span className="text-[10px] font-bold" style={{ color: VDK }}>{tokensUsed.toLocaleString()}</span>
+                              <span className="text-[10px]" style={{ color: N400 }}>/ {tokenBudget.toLocaleString()}</span>
+                              <span className="text-[10px] font-semibold ml-0.5" style={{ color: usageColor(tokenPct) }}>({tokenPct}%)</span>
+                            </div>
+                            <div className="w-px h-3" style={{ background: N200 }} />
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-semibold" style={{ color: N500 }}>Remaining</span>
+                              <span className="text-[10px] font-bold" style={{ color: usageColor(tokenPct) }}>
+                                {tokensLeft.toLocaleString()} tokens
+                              </span>
+                            </div>
+                            <div className="w-px h-3" style={{ background: N200 }} />
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-semibold" style={{ color: N500 }}>Est. total spend</span>
+                              <span className="text-[10px] font-bold" style={{ color: tokensUsed * SPEND_RATE > 0.5 ? CORAL : N500 }}>
+                                ${(tokensUsed * SPEND_RATE).toFixed(4)}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Messages */}
                   <div className="px-4 py-4 space-y-3">
                     {messages.map(msg => {
                       const msgSpend = (msg.tokenCount ?? 0) * SPEND_RATE;
+                      let parsedMeta: { deepResearch?: boolean; reportsAnalysed?: number } | null = null;
+                      try { parsedMeta = msg.meta ? JSON.parse(msg.meta) : null; } catch { /* skip */ }
+                      const msgTime = new Date(msg.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                      const msgDate = new Date(msg.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+
                       return (
                         <div
                           key={msg.id}
@@ -638,20 +730,47 @@ function ConversationPanel({
                               <Brain className="w-3.5 h-3.5 text-white" />
                             </div>
                           )}
-                          <div
-                            className="max-w-[85%] px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
-                            style={
-                              msg.role === "user"
-                                ? { background: VIO, color: "#fff" }
-                                : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
-                            }
-                          >
-                            {msg.content}
-                            {msg.tokenCount != null && msg.tokenCount > 0 && (
-                              <div className="mt-1.5 flex items-center gap-2 text-[9px] opacity-60">
-                                <span>{msg.tokenCount.toLocaleString()} tokens</span>
-                                <span>·</span>
-                                <span>${msgSpend.toFixed(5)}</span>
+                          <div className="max-w-[85%] flex flex-col gap-1">
+                            {/* Timestamp above message */}
+                            <div className={`flex items-center gap-1 text-[9px] ${msg.role === "user" ? "justify-end" : ""}`} style={{ color: N400 }}>
+                              <Clock className="w-2.5 h-2.5" />
+                              <span>{msgDate} {msgTime}</span>
+                            </div>
+                            <div
+                              className="px-3 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap"
+                              style={
+                                msg.role === "user"
+                                  ? { background: VIO, color: "#fff" }
+                                  : { background: "#F5F5F5", border: `1px solid ${N200}`, color: VDK }
+                              }
+                            >
+                              {msg.content}
+                            </div>
+                            {/* Per-message usage (assistant only) */}
+                            {msg.role !== "user" && (msg.tokenCount != null && msg.tokenCount > 0 || parsedMeta) && (
+                              <div className="flex items-center gap-2 flex-wrap px-0.5">
+                                {msg.tokenCount != null && msg.tokenCount > 0 && (
+                                  <>
+                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${VIO}10`, color: VIO }}>
+                                      {msg.tokenCount.toLocaleString()} tokens
+                                    </span>
+                                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: `${CORAL}10`, color: CORAL }}>
+                                      ${msgSpend.toFixed(5)}
+                                    </span>
+                                  </>
+                                )}
+                                {parsedMeta?.reportsAnalysed != null && parsedMeta.reportsAnalysed > 0 && (
+                                  <span className="flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "#F5F5F5", color: N500, border: `1px solid ${N200}` }}>
+                                    <FileSearch className="w-2.5 h-2.5" />
+                                    {parsedMeta.reportsAnalysed} sources
+                                  </span>
+                                )}
+                                {parsedMeta?.deepResearch && (
+                                  <span className="flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(85,102,238,0.07)", color: "#5566EE", border: "1px solid rgba(85,102,238,0.16)" }}>
+                                    <Microscope className="w-2.5 h-2.5" />
+                                    Deep Research
+                                  </span>
+                                )}
                               </div>
                             )}
                           </div>
