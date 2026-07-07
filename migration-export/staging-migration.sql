@@ -200,6 +200,13 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS company_size   TEXT;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS pulse_industry TEXT;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS deal_details   JSONB;
 
+-- client_reports: extracted text for AI context (flagged by staging audit)
+ALTER TABLE client_reports ADD COLUMN IF NOT EXISTS extracted_text TEXT;
+
+-- client_report_data_files: extraction fields (already in schema, safe if already present)
+ALTER TABLE client_report_data_files ADD COLUMN IF NOT EXISTS extracted_text TEXT;
+ALTER TABLE client_report_data_files ADD COLUMN IF NOT EXISTS page_count     INTEGER;
+
 
 -- ── 3. dm_meta_tags COLUMN + TYPE MIGRATION ──────────────────
 -- Adds column if missing, then migrates text[] → jsonb.
