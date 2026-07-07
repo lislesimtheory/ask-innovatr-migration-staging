@@ -1,0 +1,68 @@
+/workspace$ npm run dev
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Database already seeded, skipping...
+Re-optimizing dependencies because lockfile has changed
+12:00:24 PM [express] Industry mailer scheduler started (09:30 SAST daily, next: 7/8/2026, 7:30:00 AM)
+12:00:24 PM [express] Report scheduler started (runs at 5am and 5pm, next: 7/7/2026, 5:00:00 PM)
+12:00:24 PM [express] Daily digest scheduler started (4pm weekdays, next: 7/7/2026, 4:00:00 PM)
+12:00:24 PM [express] Expired session cleanup scheduled (runs daily at 4pm alongside digest).
+12:00:24 PM [express] serving on port 5000
+Error:   Failed to scan for dependencies from entries:
+  /home/runner/workspace/client/index.html
+/home/runner/workspace/client/public/innovatr-budget-calculator.html
+/home/runner/workspace/client/public/simulators/revlon-female-pack-price-simulator.html
+/home/runner/workspace/client/public/simulators/revlon-male-pack-price-simulator.html
+
+  ✘ [ERROR] The symbol "MemberDocuments" has already been declared
+
+    client/src/App.tsx:54:6:
+      54 │ const MemberDocuments = lazy(() => import("@/pages/portal/MemberDo...
+         ╵       ~~~~~~~~~~~~~~~
+
+  The symbol "MemberDocuments" was originally declared here:
+
+    client/src/App.tsx:48:6:
+      48 │ const MemberDocuments = lazy(() => import("@/pages/portal/MemberDo...
+         ╵       ~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] The symbol "AskPage" has already been declared
+
+    client/src/App.tsx:61:6:
+      61 │ const AskPage = lazy(() => import("@/pages/portal/AskPage"));
+         ╵       ~~~~~~~
+
+  The symbol "AskPage" was originally declared here:
+
+    client/src/App.tsx:52:6:
+      52 │ const AskPage = lazy(() => import("@/pages/portal/AskPage"));
+         ╵       ~~~~~~~
+
+
+✘ [ERROR] The symbol "ConversationsPage" has already been declared
+
+    client/src/App.tsx:62:6:
+      62 │ const ConversationsPage = lazy(() => import("@/pages/portal/Conver...
+         ╵       ~~~~~~~~~~~~~~~~~
+
+  The symbol "ConversationsPage" was originally declared here:
+
+    client/src/App.tsx:53:6:
+      53 │ const ConversationsPage = lazy(() => import("@/pages/portal/Conver...
+         ╵       ~~~~~~~~~~~~~~~~~
+
+
+    at failureErrorWithLog (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:1472:15)
+    at /home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:945:25
+    at runOnEndCallbacks (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:1315:45)
+    at buildResponseToResult (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:943:7)
+    at /home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:955:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:954:54)
+    at handleRequest (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:647:17)
+    at handleIncomingPacket (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:672:7)
+    at Socket.readFromStdout (/home/runner/workspace/node_modules/vite/node_modules/esbuild/lib/main.js:600:7)
+~/workspace$ 
