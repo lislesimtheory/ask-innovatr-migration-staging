@@ -8738,8 +8738,11 @@ Return ONLY the JSON array, no markdown, no explanation.`;
           : Promise.resolve({ clientReportContext: [] as ClientReportContext[], csvDataContext: [] as CsvDataSummary[] });
 
       // Await ALL data before calling LLM — eliminates contradictory partial responses
+      // Enforce company-level enableMyDocs setting server-side — client flag alone is not enough
+      const memberDocsAllowed = includeMemberDocs && (raSet?.enableMyDocs !== false);
+
       const memberDocsPromise: Promise<CsvDataSummary[]> =
-        (includeMemberDocs && activeCompanyId)
+        (memberDocsAllowed && activeCompanyId)
           ? storage.listAiReadyMemberDocuments(activeCompanyId).then(docs =>
               docs
                 .filter(d => d.extractedText && d.extractedText.length > 0)
