@@ -1,0 +1,422 @@
+~/workspace$ npm run dev
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Database already seeded, skipping...
+12:10:14 PM [express] Industry mailer scheduler started (09:30 SAST daily, next: 7/8/2026, 7:30:00 AM)
+12:10:14 PM [express] Report scheduler started (runs at 5am and 5pm, next: 7/7/2026, 5:00:00 PM)
+12:10:14 PM [express] Daily digest scheduler started (4pm weekdays, next: 7/7/2026, 4:00:00 PM)
+12:10:14 PM [express] Expired session cleanup scheduled (runs daily at 4pm alongside digest).
+12:10:14 PM [express] serving on port 5000
+12:10:20 PM [express] [readiness-sweep] All Data Manager documents are AI-ready.
+12:10:20 PM [express] [readiness-sweep] Found 34 library report(s) needing PDF extraction.
+[app-storage] Object Storage unavailable — using local disk fallback (server/uploads/)
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/innovatr-launch-beauty.pdf
+12:10:20 PM [express] GET /api/files/reports/innovatr-launch-beauty.pdf 500 in 5ms :: {"error":"Faile…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/innovatr-launch-beauty.pdf
+[pdf-extractor] Failed to extract Clicks didn't upgrade beauty. (report:2ba4521e-99d3-4cfc-898e-8ca20c670cc2): File not found or could not be fetched
+12:10:20 PM [express] [readiness-sweep] Extracted text from library report "Clicks didn't upgrade beauty."
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/banking-monogamy-is-dead.pdf
+12:10:21 PM [express] GET /api/files/reports/banking-monogamy-is-dead.pdf 500 in 3ms :: {"error":"Fai…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/banking-monogamy-is-dead.pdf
+[pdf-extractor] Failed to extract Banking Monogamy Is Dead (report:fb8ecf6b-2d78-4491-af94-d6d26ee9b8bb): File not found or could not be fetched
+12:10:21 PM [express] [readiness-sweep] Extracted text from library report "Banking Monogamy Is Dead"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/cash-is-king-again.pdf
+12:10:21 PM [express] GET /api/files//reports/cash-is-king-again.pdf 403 in 1ms :: {"error":"Access d…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/cash-is-king-again.pdf
+[pdf-extractor] Failed to extract The "Cash Is King Again" Comeback (report:a6772c11-9bdf-4714-9b2d-2fa74c027e2c): File not found or could not be fetched
+12:10:21 PM [express] [readiness-sweep] Extracted text from library report "The "Cash Is King Again" Comeback"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/fairness-is-the-new-flex.pdf
+12:10:22 PM [express] GET /api/files/reports/fairness-is-the-new-flex.pdf 500 in 2ms :: {"error":"Fai…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/fairness-is-the-new-flex.pdf
+[pdf-extractor] Failed to extract Fairness Is the New Flex (report:14927304-9cc8-43ff-87da-169c821da817): File not found or could not be fetched
+12:10:22 PM [express] [readiness-sweep] Extracted text from library report "Fairness Is the New Flex"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Innovatr-Insights-From-Vegan-to-Vital.pdf
+12:10:22 PM [express] GET /api/files/reports/Innovatr-Insights-From-Vegan-to-Vital.pdf 500 in 2ms :: …
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Innovatr-Insights-From-Vegan-to-Vital.pdf
+[pdf-extractor] Failed to extract From Vegan to Vital (report:147afefe-1b93-4221-8f46-b80e924ad81a): File not found or could not be fetched
+12:10:22 PM [express] [readiness-sweep] Extracted text from library report "From Vegan to Vital"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/simplicity-has-status.pdf
+12:10:23 PM [express] GET /api/files/reports/simplicity-has-status.pdf 500 in 2ms :: {"error":"Failed…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/simplicity-has-status.pdf
+[pdf-extractor] Failed to extract Simplicity Has Status (report:00deb296-3366-4a12-bfa5-5d5f544117bf): File not found or could not be fetched
+12:10:23 PM [express] [readiness-sweep] Extracted text from library report "Simplicity Has Status"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Valentines-Didnt-Stress.pdf
+12:10:23 PM [express] GET /api/files/reports/Valentines-Didnt-Stress.pdf 500 in 2ms :: {"error":"Fail…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Valentines-Didnt-Stress.pdf
+[pdf-extractor] Failed to extract Valentine's Didn't Stress (report:66971c70-8e14-46a3-96c1-78cb4f68bed6): File not found or could not be fetched
+12:10:23 PM [express] [readiness-sweep] Extracted text from library report "Valentine's Didn't Stress"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/innovatr-launch-health.pdf
+12:10:24 PM [express] GET /api/files/reports/innovatr-launch-health.pdf 500 in 1ms :: {"error":"Faile…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/innovatr-launch-health.pdf
+[pdf-extractor] Failed to extract Dis-Chem didn't make health better. (report:6473f18c-61a3-4478-ab64-a3d4d1b5c0d3): File not found or could not be fetched
+12:10:24 PM [express] [readiness-sweep] Extracted text from library report "Dis-Chem didn't make health better."
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-oat-based-breakfast-revolution.pdf
+12:10:25 PM [express] GET /api/files/reports/the-oat-based-breakfast-revolution.pdf 500 in 1ms :: {"e…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-oat-based-breakfast-revolution.pdf
+[pdf-extractor] Failed to extract The Oat-Based Breakfast Revolution (report:20a215a3-f1f1-418b-9f89-7dbed6e11fcc): File not found or could not be fetched
+12:10:25 PM [express] [readiness-sweep] Extracted text from library report "The Oat-Based Breakfast Revolution"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/cutting-back-but-not-on-snacks.pdf
+12:10:25 PM [express] GET /api/files/reports/cutting-back-but-not-on-snacks.pdf 500 in 1ms :: {"error…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/cutting-back-but-not-on-snacks.pdf
+[pdf-extractor] Failed to extract The New Non-Negotiable Treat (report:eff2d412-6ed8-476d-a648-3744124c069a): File not found or could not be fetched
+12:10:25 PM [express] [readiness-sweep] Extracted text from library report "The New Non-Negotiable Treat"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/cadbury-pocket-sized-joy.pdf
+12:10:26 PM [express] GET /api/files/reports/cadbury-pocket-sized-joy.pdf 500 in 2ms :: {"error":"Fai…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/cadbury-pocket-sized-joy.pdf
+[pdf-extractor] Failed to extract Cadbury Pocket-Sized Joy (report:49957923-deaf-401a-8a41-67ebf505a03b): File not found or could not be fetched
+12:10:26 PM [express] [readiness-sweep] Extracted text from library report "Cadbury Pocket-Sized Joy"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/believability-is-the-new-branding.pdf
+12:10:26 PM [express] GET /api/files/reports/believability-is-the-new-branding.pdf 500 in 1ms :: {"er…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/believability-is-the-new-branding.pdf
+[pdf-extractor] Failed to extract Believability Is the New Branding (report:7f83333d-4a97-4892-aa56-07dd06d7dd2b): File not found or could not be fetched
+12:10:26 PM [express] [readiness-sweep] Extracted text from library report "Believability Is the New Branding"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Valentines-Went-Home.pdf
+12:10:27 PM [express] GET /api/files/reports/Valentines-Went-Home.pdf 500 in 2ms :: {"error":"Failed …
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Valentines-Went-Home.pdf
+[pdf-extractor] Failed to extract Valentine's Went Home (report:adcaeaf2-a568-4b68-9983-68fef5b206d8): File not found or could not be fetched
+12:10:27 PM [express] [readiness-sweep] Extracted text from library report "Valentine's Went Home"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/home-is-the-new-bar.pdf
+12:10:27 PM [express] GET /api/files//reports/home-is-the-new-bar.pdf 403 in 2ms :: {"error":"Access …
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/home-is-the-new-bar.pdf
+[pdf-extractor] Failed to extract Home Is the New Bar (Again, But Smarter) (report:61b4d2f2-41d9-431c-9ad0-e8bd8c480fc0): File not found or could not be fetched
+12:10:27 PM [express] [readiness-sweep] Extracted text from library report "Home Is the New Bar (Again, But Smarter)"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/township-beauty-economy.pdf
+12:10:28 PM [express] GET /api/files//reports/township-beauty-economy.pdf 403 in 3ms :: {"error":"Acc…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/township-beauty-economy.pdf
+[pdf-extractor] Failed to extract The Township Beauty Economy Is Formalising (report:de762979-e80c-4b28-8074-e11dd4004fca): File not found or could not be fetched
+12:10:28 PM [express] [readiness-sweep] Extracted text from library report "The Township Beauty Economy Is Formalising"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Innovatr-Insights-Quiet-Luxury-Of-Calm.pdf
+12:10:28 PM [express] GET /api/files/reports/Innovatr-Insights-Quiet-Luxury-Of-Calm.pdf 500 in 2ms ::…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Innovatr-Insights-Quiet-Luxury-Of-Calm.pdf
+[pdf-extractor] Failed to extract The Quiet Luxury of Calm (report:9c449099-69a1-412a-a395-4e17884bcb46): File not found or could not be fetched
+12:10:28 PM [express] [readiness-sweep] Extracted text from library report "The Quiet Luxury of Calm"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-human-subscription.pdf
+12:10:29 PM [express] GET /api/files/reports/the-human-subscription.pdf 500 in 1ms :: {"error":"Faile…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-human-subscription.pdf
+[pdf-extractor] Failed to extract The Human Subscription (report:4612933e-8596-4579-b31c-77ad0fffdd15): File not found or could not be fetched
+12:10:29 PM [express] [readiness-sweep] Extracted text from library report "The Human Subscription"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-return-of-local-logic.pdf
+12:10:29 PM [express] GET /api/files/reports/the-return-of-local-logic.pdf 500 in 2ms :: {"error":"Fa…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-return-of-local-logic.pdf
+[pdf-extractor] Failed to extract The Return of Local Logic (report:6f38ec0d-d284-4d15-8b4f-5fdd20384ddf): File not found or could not be fetched
+12:10:29 PM [express] [readiness-sweep] Extracted text from library report "The Return of Local Logic"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Innovatr-Insights-Moderation-Movement.pdf
+12:10:30 PM [express] GET /api/files/reports/Innovatr-Insights-Moderation-Movement.pdf 500 in 2ms :: …
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Innovatr-Insights-Moderation-Movement.pdf
+[pdf-extractor] Failed to extract The Moderation Movement (report:423ba576-d679-42a9-b2ba-1be379ba937c): File not found or could not be fetched
+12:10:30 PM [express] [readiness-sweep] Extracted text from library report "The Moderation Movement"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Valentines-Food-Didnt-Try-to-Impress.pdf
+12:10:30 PM [express] GET /api/files/reports/Valentines-Food-Didnt-Try-to-Impress.pdf 500 in 1ms :: {…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Valentines-Food-Didnt-Try-to-Impress.pdf
+[pdf-extractor] Failed to extract Valentine's Food Didn't Try to Impress (report:cc4ce98e-52fa-4a52-81f6-e46e3bff9009): File not found or could not be fetched
+12:10:30 PM [express] [readiness-sweep] Extracted text from library report "Valentine's Food Didn't Try to Impress"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Valentines-Beauty-Didnt-Try-So-Hard.pdf
+12:10:31 PM [express] GET /api/files/reports/Valentines-Beauty-Didnt-Try-So-Hard.pdf 500 in 1ms :: {"…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Valentines-Beauty-Didnt-Try-So-Hard.pdf
+[pdf-extractor] Failed to extract Valentine's Beauty Didn't Try So Hard (report:251a97b5-6997-4c2e-9e56-8956e6da2e7c): File not found or could not be fetched
+12:10:31 PM [express] [readiness-sweep] Extracted text from library report "Valentine's Beauty Didn't Try So Hard"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/clinic-vs-clicks-vs-creator.pdf
+12:10:31 PM [express] GET /api/files//reports/clinic-vs-clicks-vs-creator.pdf 403 in 1ms :: {"error":…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/clinic-vs-clicks-vs-creator.pdf
+[pdf-extractor] Failed to extract Clinic vs Clicks vs Creator (report:f0824ea1-ccd3-4145-9562-ba8e02492c4d): File not found or could not be fetched
+12:10:31 PM [express] [readiness-sweep] Extracted text from library report "Clinic vs Clicks vs Creator"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Valentines-Woke-Up-Fine.pdf
+12:10:32 PM [express] GET /api/files/reports/Valentines-Woke-Up-Fine.pdf 500 in 2ms :: {"error":"Fail…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Valentines-Woke-Up-Fine.pdf
+[pdf-extractor] Failed to extract Valentine's Woke Up Fine (report:a8a009d8-b5d1-4709-b9b9-72e5e3583678): File not found or could not be fetched
+12:10:32 PM [express] [readiness-sweep] Extracted text from library report "Valentine's Woke Up Fine"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-return-of-the-third-place.pdf
+12:10:32 PM [express] GET /api/files/reports/the-return-of-the-third-place.pdf 500 in 1ms :: {"error"…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-return-of-the-third-place.pdf
+[pdf-extractor] Failed to extract The Return of the Third Place (report:ca6863ec-8cf4-4e17-a4f5-72db5e42414c): File not found or could not be fetched
+12:10:32 PM [express] [readiness-sweep] Extracted text from library report "The Return of the Third Place"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Innovatr-Insights-Affordable-Indulgence.pdf
+12:10:33 PM [express] GET /api/files/reports/Innovatr-Insights-Affordable-Indulgence.pdf 500 in 2ms :…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Innovatr-Insights-Affordable-Indulgence.pdf
+[pdf-extractor] Failed to extract Affordable Indulgence (report:58fafa39-a9bb-4dd5-bca4-67221953c74b): File not found or could not be fetched
+12:10:33 PM [express] [readiness-sweep] Extracted text from library report "Affordable Indulgence"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-age-of-effortless.pdf
+12:10:33 PM [express] GET /api/files/reports/the-age-of-effortless.pdf 500 in 1ms :: {"error":"Failed…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-age-of-effortless.pdf
+[pdf-extractor] Failed to extract The Age of Effortless (report:e7b7fa32-13f1-4760-9643-28c92fa007e3): File not found or could not be fetched
+12:10:33 PM [express] [readiness-sweep] Extracted text from library report "The Age of Effortless"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/from-meal-kits-to-snack-boxes.pdf
+12:10:34 PM [express] GET /api/files/reports/from-meal-kits-to-snack-boxes.pdf 500 in 2ms :: {"error"…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/from-meal-kits-to-snack-boxes.pdf
+[pdf-extractor] Failed to extract Meal Prep Without The Prep (report:7d0c91f5-a964-4969-963b-49e7a79fccdf): File not found or could not be fetched
+12:10:34 PM [express] [readiness-sweep] Extracted text from library report "Meal Prep Without The Prep"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/the-race-for-instant-gratification.pdf
+12:10:34 PM [express] GET /api/files/reports/the-race-for-instant-gratification.pdf 500 in 2ms :: {"e…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/the-race-for-instant-gratification.pdf
+[pdf-extractor] Failed to extract The Race for Instant Gratification (report:997bb184-0bcc-46c0-8c1a-554031102153): File not found or could not be fetched
+12:10:34 PM [express] [readiness-sweep] Extracted text from library report "The Race for Instant Gratification"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/indulgence-without-guilt.pdf
+12:10:35 PM [express] GET /api/files/reports/indulgence-without-guilt.pdf 500 in 2ms :: {"error":"Fai…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/indulgence-without-guilt.pdf
+[pdf-extractor] Failed to extract Indulgence Without Guilt (report:486e45cc-c8e4-483a-8a09-7a1b36d368d1): File not found or could not be fetched
+12:10:35 PM [express] [readiness-sweep] Extracted text from library report "Indulgence Without Guilt"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/price-memory-is-brutal.pdf
+12:10:36 PM [express] GET /api/files//reports/price-memory-is-brutal.pdf 403 in 2ms :: {"error":"Acce…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/price-memory-is-brutal.pdf
+[pdf-extractor] Failed to extract Price Memory Is Becoming Brutal (report:1400406c-ebcc-4ea1-ae77-3217213b0345): File not found or could not be fetched
+12:10:36 PM [express] [readiness-sweep] Extracted text from library report "Price Memory Is Becoming Brutal"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Local_Humour_as_Currency_1771460482603_1771460573722.pdf
+12:10:36 PM [express] GET /api/files/reports/Local_Humour_as_Currency_1771460482603_1771460573722.pdf…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Local_Humour_as_Currency_1771460482603_1771460573722.pdf
+[pdf-extractor] Failed to extract Local Humour as Currency (report:4e5ee68c-3eec-4c4b-8dcf-32dc2cf2cbeb): File not found or could not be fetched
+12:10:36 PM [express] [readiness-sweep] Extracted text from library report "Local Humour as Currency"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/innovatr-launch-functional-beverages.pdf
+12:10:37 PM [express] GET /api/files/reports/innovatr-launch-functional-beverages.pdf 500 in 2ms :: {…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/innovatr-launch-functional-beverages.pdf
+[pdf-extractor] Failed to extract 'Better for You' Is Background Noise (report:a73aaaf4-2a1e-4ca7-b502-b01d2874d372): File not found or could not be fetched
+12:10:37 PM [express] [readiness-sweep] Extracted text from library report "'Better for You' Is Background Noise"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Gen_Z_Drinks_Less_But_Demands_More_Report_1771460521154_1771460578916.pdf
+12:10:37 PM [express] GET /api/files/reports/Gen_Z_Drinks_Less_But_Demands_More_Report_1771460521154_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Gen_Z_Drinks_Less_But_Demands_More_Report_1771460521154_1771460578916.pdf
+[pdf-extractor] Failed to extract Gen Z Drinks Less But Demands More (report:70e3d878-e58e-4bd9-974d-5def070c1fbe): File not found or could not be fetched
+12:10:37 PM [express] [readiness-sweep] Extracted text from library report "Gen Z Drinks Less But Demands More"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/Innovatr-Insights-Volume-Is-Out-Value-Is-In.pdf
+12:10:38 PM [express] GET /api/files/reports/Innovatr-Insights-Volume-Is-Out-Value-Is-In.pdf 500 in 2…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/Innovatr-Insights-Volume-Is-Out-Value-Is-In.pdf
+[pdf-extractor] Failed to extract Volume Is Out. Value Is In. (report:3b47b1de-dea3-41d9-a2e2-28e27caded36): File not found or could not be fetched
+12:10:38 PM [express] [readiness-sweep] Extracted text from library report "Volume Is Out. Value Is In."
+12:10:38 PM [express] [readiness-sweep] All library reports with text are already AI-analysed.
+12:10:38 PM [express] [readiness-sweep] Found 47 client report(s) needing PDF extraction.
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/45760c33-7952-43e3-8410-c3f5aaba5440_1772783893811_Chillers_Lager_Test24.pdf
+12:10:38 PM [express] GET /api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/45760c33-795…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/6d0aea30-264d-4d47-b98e-63301b301069/45760c33-7952-43e3-8410-c3f5aaba5440_1772783893811_Chillers_Lager_Test24.pdf
+[pdf-extractor] Failed to extract Chillers Lager: T24 Concept Test (client_report:45760c33-7952-43e3-8410-c3f5aaba5440): File not found or could not be fetched
+12:10:38 PM [express] [readiness-sweep] Extracted text from client report "Chillers Lager: T24 Concept Test"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/c2b358e2-84e8-44cb-b643-d2315f1a0375_1779453972056_Simonsig.pdf
+12:10:39 PM [express] GET /api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/c2b358e2-84e…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/c2b358e2-84e8-44cb-b643-d2315f1a0375_1779453972056_Simonsig.pdf
+[pdf-extractor] Failed to extract Simonsig Brand Health & Category Audit  (client_report:c2b358e2-84e8-44cb-b643-d2315f1a0375): File not found or could not be fetched
+12:10:39 PM [express] [readiness-sweep] Extracted text from client report "Simonsig Brand Health & Category Audit "
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/cc2e84ee-67f2-455a-8e6c-abbf29c6db6b_1773343477196_Bata_Positioning.pdf
+12:10:39 PM [express] GET /api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/cc2e84ee-67f…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/cc2e84ee-67f2-455a-8e6c-abbf29c6db6b_1773343477196_Bata_Positioning.pdf
+[pdf-extractor] Failed to extract Bata: Positioining Assess (client_report:cc2e84ee-67f2-455a-8e6c-abbf29c6db6b): File not found or could not be fetched
+12:10:39 PM [express] [readiness-sweep] Extracted text from client report "Bata: Positioining Assess"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/cccbfb2a-b40e-448f-b5ce-b47397343db0_1765533349770_Sela_X_Innovatr_Packaging_assess.pdf
+12:10:40 PM [express] GET /api/files/client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/cccbfb2a-b40…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/cccbfb2a-b40e-448f-b5ce-b47397343db0_1765533349770_Sela_X_Innovatr_Packaging_assess.pdf
+[pdf-extractor] Failed to extract Sela: Claim & Pack Asses (client_report:cccbfb2a-b40e-448f-b5ce-b47397343db0): File not found or could not be fetched
+12:10:40 PM [express] [readiness-sweep] Extracted text from client report "Sela: Claim & Pack Asses"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/9023e3fe-c6fa-46c2-b15e-f59fa3b27a7e_1773663194496_Revlon_Positioning_StoryTeller.pdf
+12:10:40 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/9023e3fe-c6f…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/9023e3fe-c6fa-46c2-b15e-f59fa3b27a7e_1773663194496_Revlon_Positioning_StoryTeller.pdf
+[pdf-extractor] Failed to extract Revlon: Positioning Assessment (client_report:9023e3fe-c6fa-46c2-b15e-f59fa3b27a7e): File not found or could not be fetched
+12:10:40 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Positioning Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/5a5cd32e-c67f-4f3d-bcaa-7ffbbe161e7a_1768849945327_Innovatr_X_DGB_Concepts_Round_2__1768849727406.pdf
+12:10:41 PM [express] GET /api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/5a5cd32e-c67…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/5a5cd32e-c67f-4f3d-bcaa-7ffbbe161e7a_1768849945327_Innovatr_X_DGB_Concepts_Round_2__1768849727406.pdf
+[pdf-extractor] Failed to extract DGB: Final Concept Screening (client_report:5a5cd32e-c67f-4f3d-bcaa-7ffbbe161e7a): File not found or could not be fetched
+12:10:41 PM [express] [readiness-sweep] Extracted text from client report "DGB: Final Concept Screening"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/ac7920bd-ea88-4893-ad0b-a5db6b6b1809_1779461840139_Bestie_X_Satin_Cider_Concept_T24.pdf
+12:10:41 PM [express] GET /api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/ac7920bd-ea8…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/6d0aea30-264d-4d47-b98e-63301b301069/ac7920bd-ea88-4893-ad0b-a5db6b6b1809_1779461840139_Bestie_X_Satin_Cider_Concept_T24.pdf
+[pdf-extractor] Failed to extract Satin X Bestie Cider: Concept T24 Basic (client_report:ac7920bd-ea88-4893-ad0b-a5db6b6b1809): File not found or could not be fetched
+12:10:41 PM [express] [readiness-sweep] Extracted text from client report "Satin X Bestie Cider: Concept T24 Basic"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/f0e03859-ab48-47ff-8a22-58652b191841_1765917296791_DGB_Qual_Research_.pdf
+12:10:42 PM [express] GET /api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/f0e03859-ab4…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/f0e03859-ab48-47ff-8a22-58652b191841_1765917296791_DGB_Qual_Research_.pdf
+[pdf-extractor] Failed to extract DGB: Qual (client_report:f0e03859-ab48-47ff-8a22-58652b191841): File not found or could not be fetched
+12:10:42 PM [express] [readiness-sweep] Extracted text from client report "DGB: Qual"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/punch_Chillers_Punch_Brand_Health_Audit.pdf
+12:10:42 PM [express] GET /api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/punch_Chille…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/6d0aea30-264d-4d47-b98e-63301b301069/punch_Chillers_Punch_Brand_Health_Audit.pdf
+[pdf-extractor] Failed to extract Chillers Punch: Category Audit & Brand Health (client_report:07203d9c-1515-4443-be68-8e44cb92a343): File not found or could not be fetched
+12:10:42 PM [express] [readiness-sweep] Extracted text from client report "Chillers Punch: Category Audit & Brand Health"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/exploration_Chiller_Lager_Exploration_Report.pdf
+12:10:43 PM [express] GET /api/files/client_reports/6d0aea30-264d-4d47-b98e-63301b301069/exploration_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/6d0aea30-264d-4d47-b98e-63301b301069/exploration_Chiller_Lager_Exploration_Report.pdf
+[pdf-extractor] Failed to extract Chillers Lager: Creative Exploration (client_report:81662ca3-ac29-44ff-a16f-2e78569af8b7): File not found or could not be fetched
+12:10:43 PM [express] [readiness-sweep] Extracted text from client report "Chillers Lager: Creative Exploration"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/93c76eba-3876-4c9d-af5b-01b5aa97b115/kp_t24_brand_assessment.pdf
+12:10:43 PM [express] GET /api/files/client_reports/93c76eba-3876-4c9d-af5b-01b5aa97b115/kp_t24_brand…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/93c76eba-3876-4c9d-af5b-01b5aa97b115/kp_t24_brand_assessment.pdf
+[pdf-extractor] Failed to extract King Price: T24 Brand Assessment (client_report:0ce15d5a-7019-4480-ad92-af1cf03a8ad6): File not found or could not be fetched
+12:10:43 PM [express] [readiness-sweep] Extracted text from client report "King Price: T24 Brand Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/abaa9dd4-da26-4ff0-9f4c-7e901e8b276d/outsurance_car_insurance_category_audit.pdf
+12:10:44 PM [express] GET /api/files/client_reports/abaa9dd4-da26-4ff0-9f4c-7e901e8b276d/outsurance_c…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/abaa9dd4-da26-4ff0-9f4c-7e901e8b276d/outsurance_car_insurance_category_audit.pdf
+[pdf-extractor] Failed to extract OUTsurance: Car Insurance Category Audit (client_report:32335326-9a4f-4cf8-bece-94a4d0672cc2): File not found or could not be fetched
+12:10:44 PM [express] [readiness-sweep] Extracted text from client report "OUTsurance: Car Insurance Category Audit"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Woodlands_Protein_RTD_Claim_Pack_Assess.pdf
+12:10:45 PM [express] GET /api/files/client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Woodlands_Pr…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Woodlands_Protein_RTD_Claim_Pack_Assess.pdf
+[pdf-extractor] Failed to extract Woodlands Dairy: Protein RTD Claim & Pack Assessment (client_report:044242bb-c10a-4059-a0cc-05613162baf5): File not found or could not be fetched
+12:10:45 PM [express] [readiness-sweep] Extracted text from client report "Woodlands Dairy: Protein RTD Claim & Pack Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Kefir_Category_Audit_Brand_Health.pdf
+12:10:45 PM [express] GET /api/files/client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Kefir_Catego…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/f17de407-c391-4ebb-b186-cf14e5e90096/Kefir_Category_Audit_Brand_Health.pdf
+[pdf-extractor] Failed to extract Kefir: The Gut Revolution South Africa Needs (client_report:bb9930b4-72b0-45ab-9394-068df709d52c): File not found or could not be fetched
+12:10:45 PM [express] [readiness-sweep] Extracted text from client report "Kefir: The Gut Revolution South Africa Needs"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/ee95a50d-63ba-4f62-9d71-d948ea2d5192_1764967835007_DGB_Concept_Screen_Test24_Basic.pdf
+12:10:46 PM [express] GET /api/files/client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/ee95a50d-63b…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/a2b4f849-cb0d-4551-a256-f6a82db09e75/ee95a50d-63ba-4f62-9d71-d948ea2d5192_1764967835007_DGB_Concept_Screen_Test24_Basic.pdf
+[pdf-extractor] Failed to extract DGB: 1st Round Concept Screen (client_report:ee95a50d-63ba-4f62-9d71-d948ea2d5192): File not found or could not be fetched
+12:10:46 PM [express] [readiness-sweep] Extracted text from client report "DGB: 1st Round Concept Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/ebc1f8fb-989a-4aca-922b-ef25d6af1222/a965012e-50e4-4905-a6f3-462c68081bef_1765539989315_Greenway_X_Innovatr_Claims_assess.pdf
+12:10:46 PM [express] GET /api/files/client_reports/ebc1f8fb-989a-4aca-922b-ef25d6af1222/a965012e-50e…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/ebc1f8fb-989a-4aca-922b-ef25d6af1222/a965012e-50e4-4905-a6f3-462c68081bef_1765539989315_Greenway_X_Innovatr_Claims_assess.pdf
+[pdf-extractor] Failed to extract Greenway Farms: Claims Assess (client_report:a965012e-50e4-4905-a6f3-462c68081bef): File not found or could not be fetched
+12:10:46 PM [express] [readiness-sweep] Extracted text from client report "Greenway Farms: Claims Assess"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/reports/nandos/Innovatr_X_Nandos_Test24_Basic.pptx
+12:10:47 PM [express] GET /api/files/reports/nandos/Innovatr_X_Nandos_Test24_Basic.pptx 500 in 1ms ::…
+[pdf-extractor] Internal HTTP fetch failed (500) for: reports/nandos/Innovatr_X_Nandos_Test24_Basic.pptx
+[pdf-extractor] Failed to extract Nando's: Wrap Menu Item's (client_report:1ac0552f-d55b-47d7-8229-94f5ed8cf9a8): File not found or could not be fetched
+12:10:47 PM [express] [readiness-sweep] Extracted text from client report "Nando's: Wrap Menu Item's"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Flavour_Study.pdf
+12:10:47 PM [express] GET /api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Flavo…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Flavour_Study.pdf
+[pdf-extractor] Failed to extract Rugani: Flavour Study (client_report:f2cdb93e-729a-40ea-b9ae-e4a30d2ab189): File not found or could not be fetched
+12:10:47 PM [express] [readiness-sweep] Extracted text from client report "Rugani: Flavour Study"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Clicks_Test24.pdf
+12:10:48 PM [express] GET /api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Click…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Clicks_Test24.pdf
+[pdf-extractor] Failed to extract Rugani: Test24 Basic Clicks (client_report:7b46d563-6833-47ef-a7fe-0f45105c5145): File not found or could not be fetched
+12:10:48 PM [express] [readiness-sweep] Extracted text from client report "Rugani: Test24 Basic Clicks"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Female_Pack_Price_Assess_Report.pptx
+12:10:48 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Femal…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Female_Pack_Price_Assess_Report.pptx
+[pdf-extractor] Failed to extract Revlon SA: Female Pack Price Assessment (client_report:765a1130-ea81-41b0-b2d6-eac4ddd2ebdb): File not found or could not be fetched
+12:10:48 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Female Pack Price Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/6d242050-c174-4658-be7b-3d4fecd36b22_1774437187739_Everyday_Essentials_Revlon-compressed.pdf
+12:10:49 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/6d242050-c17…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/6d242050-c174-4658-be7b-3d4fecd36b22_1774437187739_Everyday_Essentials_Revlon-compressed.pdf
+[pdf-extractor] Failed to extract Revlon: EE Concept Screen (client_report:6d242050-c174-4658-be7b-3d4fecd36b22): File not found or could not be fetched
+12:10:49 PM [express] [readiness-sweep] Extracted text from client report "Revlon: EE Concept Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/5b834090-b47d-444c-b074-5ad622a4f8d5_1772456581751_BATA_Category_Audit___Brand_Health.pdf
+12:10:49 PM [express] GET /api/files/client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/5b834090-b47…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/95be5bdd-521d-465c-acc6-1ec790abbb07/5b834090-b47d-444c-b074-5ad622a4f8d5_1772456581751_BATA_Category_Audit___Brand_Health.pdf
+[pdf-extractor] Failed to extract Bata: Category Audit & Brand Health (client_report:5b834090-b47d-444c-b074-5ad622a4f8d5): File not found or could not be fetched
+12:10:49 PM [express] [readiness-sweep] Extracted text from client report "Bata: Category Audit & Brand Health"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/a7698045-1e27-4f4d-b0c4-d92f9b493fcd_1773663831066_Discovery-_Meta_Ad_Creative_Assess__-__Read-Only.pdf
+12:10:50 PM [express] GET /api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/a7698045-1e2…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/a7698045-1e27-4f4d-b0c4-d92f9b493fcd_1773663831066_Discovery-_Meta_Ad_Creative_Assess__-__Read-Only.pdf
+[pdf-extractor] Failed to extract Discovery: Meta Ad Assess (client_report:a7698045-1e27-4f4d-b0c4-d92f9b493fcd): File not found or could not be fetched
+12:10:50 PM [express] [readiness-sweep] Extracted text from client report "Discovery: Meta Ad Assess"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/fa3b1e84-b9c4-46c6-a949-05cd923796af_1774866151072_Discovery_X_Innovatr_Project_Aurum_.pdf
+12:10:50 PM [express] GET /api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/fa3b1e84-b9c…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/fa3b1e84-b9c4-46c6-a949-05cd923796af_1774866151072_Discovery_X_Innovatr_Project_Aurum_.pdf
+[pdf-extractor] Failed to extract Discovery: Project Aurum (client_report:fa3b1e84-b9c4-46c6-a949-05cd923796af): File not found or could not be fetched
+12:10:50 PM [express] [readiness-sweep] Extracted text from client report "Discovery: Project Aurum"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/06aa497d-9c63-459a-b821-8f65261cfa5f_1773662554591_Revlon_Demand_Space_Mapping_Final.pdf
+12:10:51 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/06aa497d-9c6…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/06aa497d-9c63-459a-b821-8f65261cfa5f_1773662554591_Revlon_Demand_Space_Mapping_Final.pdf
+[pdf-extractor] Failed to extract Revlon: Everyday Essentials Demand Space Mapping (client_report:06aa497d-9c63-459a-b821-8f65261cfa5f): File not found or could not be fetched
+12:10:51 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Everyday Essentials Demand Space Mapping"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/69d6e479-b8a2-4c2b-a1e2-2a4d37a026ad_1773662592284_Revlon_Demand_Space_Mapping_Final.pdf
+12:10:51 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/69d6e479-b8a…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/69d6e479-b8a2-4c2b-a1e2-2a4d37a026ad_1773662592284_Revlon_Demand_Space_Mapping_Final.pdf
+[pdf-extractor] Failed to extract Revlon: Routine Simplicity Demand Space Mapping (client_report:69d6e479-b8a2-4c2b-a1e2-2a4d37a026ad): File not found or could not be fetched
+12:10:51 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Routine Simplicity Demand Space Mapping"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Test24_Ad_Campaign.pdf
+12:10:52 PM [express] GET /api/files/client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Test2…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/9fe63778-bd30-4cc6-80df-94d1a581903a/Rugani_Test24_Ad_Campaign.pdf
+[pdf-extractor] Failed to extract Rugani: Test24 Basic Creative Ad (client_report:8a592e45-8816-46cb-bd73-30f1c51c5f4e): File not found or could not be fetched
+12:10:52 PM [express] [readiness-sweep] Extracted text from client report "Rugani: Test24 Basic Creative Ad"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/c726952f-384f-45b3-89dd-5d044591df6f_1770282073671_NutriPure_Claims___Pack_Screen_Research.pdf
+12:10:52 PM [express] GET /api/files/client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/c726952f-384…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/e093835d-a7d0-47ef-b309-e53fc779fe86/c726952f-384f-45b3-89dd-5d044591df6f_1770282073671_NutriPure_Claims___Pack_Screen_Research.pdf
+[pdf-extractor] Failed to extract NutriPure: Claims & Pack Asses (client_report:c726952f-384f-45b3-89dd-5d044591df6f): File not found or could not be fetched
+12:10:52 PM [express] [readiness-sweep] Extracted text from client report "NutriPure: Claims & Pack Asses"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Demand_Space_Mapping_Final.pdf
+12:10:53 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Deman…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Demand_Space_Mapping_Final.pdf
+[pdf-extractor] Failed to extract Revlon SA: Everyday Essentials Demand Space (client_report:2d2a6d51-28e9-4689-91d9-f36087612ff7): File not found or could not be fetched
+12:10:53 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Everyday Essentials Demand Space"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Positioning_Assess_Report.pptx
+12:10:53 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Posit…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Positioning_Assess_Report.pptx
+[pdf-extractor] Failed to extract Revlon SA: Positioning Assessment (client_report:7d2cf0f8-aa86-4f49-89bf-693576e3e7cd): File not found or could not be fetched
+12:10:53 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Positioning Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Male_Pack_Price_Assess_Report.pptx
+12:10:54 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Male_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_Male_Pack_Price_Assess_Report.pptx
+[pdf-extractor] Failed to extract Revlon SA: Male Pack Price Assessment (client_report:ae86ec79-b48d-4034-b4d0-282f0ccff958): File not found or could not be fetched
+12:10:54 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Male Pack Price Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_CB_Demand_Space_Mapping.pdf
+12:10:54 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_CB_De…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_CB_Demand_Space_Mapping.pdf
+[pdf-extractor] Failed to extract Revlon SA: Confidence Booster Demand Space (client_report:50c1aa38-4422-446c-b1b3-69c9b3b13fd7): File not found or could not be fetched
+12:10:54 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Confidence Booster Demand Space"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//docs/revlon-ideation-report.pdf
+12:10:55 PM [express] GET /api/files//docs/revlon-ideation-report.pdf 403 in 1ms :: {"error":"Access …
+[pdf-extractor] Internal HTTP fetch failed (403) for: /docs/revlon-ideation-report.pdf
+[pdf-extractor] Failed to extract Revlon: Brand Ideation Workshop (client_report:9784a24e-a48d-4f29-be0d-332e6d03d202): File not found or could not be fetched
+12:10:55 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Brand Ideation Workshop"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/5788b311-b061-429c-9788-0fd3a62ed149_1773662572363_Revlon_Demand_Space_Mapping_Final.pdf
+12:10:55 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/5788b311-b06…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/5788b311-b061-429c-9788-0fd3a62ed149_1773662572363_Revlon_Demand_Space_Mapping_Final.pdf
+[pdf-extractor] Failed to extract Revlon: Confidence Booster Demand Space Mapping (client_report:5788b311-b061-429c-9788-0fd3a62ed149): File not found or could not be fetched
+12:10:56 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Confidence Booster Demand Space Mapping"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_RS_Demand_Space_Mapping.pdf
+12:10:56 PM [express] GET /api/files/client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_RS_De…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4cc72a3f-38c4-446e-b58e-50e96822b585/Revlon_RS_Demand_Space_Mapping.pdf
+[pdf-extractor] Failed to extract Revlon SA: Routine Simplicity Demand Space (client_report:cd985e8c-7846-4474-bdf1-14d7fbc4d6d6): File not found or could not be fetched
+12:10:56 PM [express] [readiness-sweep] Extracted text from client report "Revlon SA: Routine Simplicity Demand Space"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_Screen_Concepts.pdf
+12:10:57 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_Screen_Concepts.pdf
+[pdf-extractor] Failed to extract Revlon: Men Pack Screen (client_report:cd4b7865-c52f-4471-ba14-02404865a693): File not found or could not be fetched
+12:10:57 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Men Pack Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Male_Pack_Price_Assessment.pdf
+12:10:57 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Male_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Male_Pack_Price_Assessment.pdf
+[pdf-extractor] Failed to extract Revlon: Male Pack Price Assessment (client_report:d2990bf7-bcf6-4665-a15d-fa6a7d949882): File not found or could not be fetched
+12:10:57 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Male Pack Price Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Female_Pack_Price_Assessment.pdf
+12:10:58 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Femal…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Female_Pack_Price_Assessment.pdf
+[pdf-extractor] Failed to extract Revlon: Female Pack Price Assessment (client_report:9c38ec14-0c81-4921-84ec-6cd512a36863): File not found or could not be fetched
+12:10:58 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Female Pack Price Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/952e9913-017c-4465-9877-449946c85667_1774437028384_Routine_Simplicity_Revlon-compressed.pdf
+12:10:58 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/952e9913-017…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/952e9913-017c-4465-9877-449946c85667_1774437028384_Routine_Simplicity_Revlon-compressed.pdf
+[pdf-extractor] Failed to extract Revlon: RS Concept Screen (client_report:952e9913-017c-4465-9877-449946c85667): File not found or could not be fetched
+12:10:58 PM [express] [readiness-sweep] Extracted text from client report "Revlon: RS Concept Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_Screen_Concepts.pdf
+12:10:59 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/Revlon_Pack_Screen_Concepts.pdf
+[pdf-extractor] Failed to extract Revlon: Female Pack Screen (client_report:bed33677-ad30-4386-98d0-a773ec4de55a): File not found or could not be fetched
+12:10:59 PM [express] [readiness-sweep] Extracted text from client report "Revlon: Female Pack Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/b8bfe926-e8c5-41b9-aca0-5a4adb6514ed_1774436853884_Confidence_Booster_Revlon-compressed.pdf
+12:10:59 PM [express] GET /api/files/client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/b8bfe926-e8c…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/63c0cdb3-539c-4404-8803-386dfa06c38d/b8bfe926-e8c5-41b9-aca0-5a4adb6514ed_1774436853884_Confidence_Booster_Revlon-compressed.pdf
+[pdf-extractor] Failed to extract Revlon: CB Concept Screen (client_report:b8bfe926-e8c5-41b9-aca0-5a4adb6514ed): File not found or could not be fetched
+12:10:59 PM [express] [readiness-sweep] Extracted text from client report "Revlon: CB Concept Screen"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon_Needs_Assess_v2.pdf
+12:11:00 PM [express] GET /api/files/client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon_Needs_Assess_v2.pdf
+[pdf-extractor] Failed to extract Eagle Canyon: Needs Assessment (client_report:38fbd6d0-6050-4d24-9d2e-cfc7a41dd513): File not found or could not be fetched
+12:11:00 PM [express] [readiness-sweep] Extracted text from client report "Eagle Canyon: Needs Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon_Clubhouse_Assess_v2.pdf
+12:11:00 PM [express] GET /api/files/client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/9a8a4c61-ae42-4c29-9d0d-7b23483642a7/Eagle_Canyon_Clubhouse_Assess_v2.pdf
+[pdf-extractor] Failed to extract Eagle Canyon: Clubhouse Assessment (client_report:afd4a970-3b76-4f4d-b664-ed2aff5d74bb): File not found or could not be fetched
+12:11:00 PM [express] [readiness-sweep] Extracted text from client report "Eagle Canyon: Clubhouse Assessment"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/88e06bb2-c92e-4740-9c1b-773ac8a0ec5d/Zooty_Fruit_Category_Audit_Brand_Health.pdf
+12:11:01 PM [express] GET /api/files/client_reports/88e06bb2-c92e-4740-9c1b-773ac8a0ec5d/Zooty_Fruit_…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/88e06bb2-c92e-4740-9c1b-773ac8a0ec5d/Zooty_Fruit_Category_Audit_Brand_Health.pdf
+[pdf-extractor] Failed to extract Zooty Fruit: Category Audit & Brand Health Study (client_report:93c383cd-2131-4174-a75d-2de2b0f1a444): File not found or could not be fetched
+12:11:01 PM [express] [readiness-sweep] Extracted text from client report "Zooty Fruit: Category Audit & Brand Health Study"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/8d994855-478b-4b85-929b-438b6ede8a14_1773661877062_Innovatr_Discovery_Low_No_Report_Final.pdf
+12:11:01 PM [express] GET /api/files/client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/8d994855-478…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/e2e60b8d-a6e0-44dc-9245-ab1f9b31dd5e/8d994855-478b-4b85-929b-438b6ede8a14_1773661877062_Innovatr_Discovery_Low_No_Report_Final.pdf
+[pdf-extractor] Failed to extract Discovery: No / Low  (client_report:8d994855-478b-4b85-929b-438b6ede8a14): File not found or could not be fetched
+12:11:01 PM [express] [readiness-sweep] Extracted text from client report "Discovery: No / Low "
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/62b386b7-004b-4723-9db1-b702b1f42fe9/341afd51-41d6-4164-b673-4529c912e9df_1772009796653_Dr_Oetker_Name_Study_.pdf
+12:11:02 PM [express] GET /api/files/client_reports/62b386b7-004b-4723-9db1-b702b1f42fe9/341afd51-41d…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/62b386b7-004b-4723-9db1-b702b1f42fe9/341afd51-41d6-4164-b673-4529c912e9df_1772009796653_Dr_Oetker_Name_Study_.pdf
+[pdf-extractor] Failed to extract Dr Oetker Name Assess (client_report:341afd51-41d6-4164-b673-4529c912e9df): File not found or could not be fetched
+12:11:02 PM [express] [readiness-sweep] Extracted text from client report "Dr Oetker Name Assess"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files/client_reports/4e90d056-5b62-4754-9e05-55d2f34ccb16/b0a717dc-220b-4fa9-bb16-63cf0e4439ae_1768557220926_Innovatr_X_Tafel___Point_of_Difference.pdf
+12:11:02 PM [express] GET /api/files/client_reports/4e90d056-5b62-4754-9e05-55d2f34ccb16/b0a717dc-220…
+[pdf-extractor] Internal HTTP fetch failed (500) for: client_reports/4e90d056-5b62-4754-9e05-55d2f34ccb16/b0a717dc-220b-4fa9-bb16-63cf0e4439ae_1768557220926_Innovatr_X_Tafel___Point_of_Difference.pdf
+[pdf-extractor] Failed to extract NBL: Tafel Point of Difference (client_report:b0a717dc-220b-4fa9-bb16-63cf0e4439ae): File not found or could not be fetched
+12:11:02 PM [express] [readiness-sweep] Extracted text from client report "NBL: Tafel Point of Difference"
+12:11:03 PM [express] [readiness-sweep] Startup sweep failed: column "extracted_text" does not exist
