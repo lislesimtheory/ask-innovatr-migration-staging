@@ -2145,21 +2145,6 @@ export function AskInnovatrBar({
                 Deep Research
               </div>
             )}
-            {msg.usage && (
-              <div
-                className="flex items-center gap-2 self-start px-1.5 py-0.5 rounded text-[10px]"
-                style={{ color: N400, background: N200 + "50", border: `1px solid ${N200}` }}
-                data-testid="ask-token-cost-badge"
-              >
-                <span>{msg.usage.totalTokens.toLocaleString()} tokens</span>
-                {msg.usage.estimatedCostUsd !== null && (
-                  <>
-                    <span style={{ color: N200 }}>·</span>
-                    <span>${msg.usage.estimatedCostUsd.toFixed(4)}</span>
-                  </>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>
