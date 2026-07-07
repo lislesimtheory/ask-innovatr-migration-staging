@@ -479,7 +479,7 @@ export const reports = pgTable("reports", {
   dmAnalysedAt: timestamp("dm_analysed_at"),
   dmAiSummary: text("dm_ai_summary"),
   dmAiIndustry: text("dm_ai_industry"),
-  dmMetaTags: text("dm_meta_tags").array().default([]),
+  dmMetaTags: jsonb("dm_meta_tags").$type<string[]>().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -908,7 +908,7 @@ export const studies = pgTable("studies", {
   dmAnalysedAt: timestamp("dm_analysed_at"),
   dmAiSummary: text("dm_ai_summary"),
   dmAiIndustry: text("dm_ai_industry"),
-  dmMetaTags: text("dm_meta_tags").array().default([]),
+  dmMetaTags: jsonb("dm_meta_tags").$type<string[]>().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
