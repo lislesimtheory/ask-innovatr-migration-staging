@@ -7816,14 +7816,35 @@ Return ONLY the JSON array, no markdown, no explanation.`;
   app.get("/api/member/ask/threads/all", requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const companyId = req.user!.companyId ?? null;
+      let threads: any[];
       if (!companyId) {
-        // No company: return user's own threads only
         const userId = req.user!.id;
         const all = await storage.getRaThreadsForMember(userId, null);
-        return res.json(all.filter(t => t.sources.startsWith("ask_")).slice(0, 100));
+        threads = all.filter(t => t.sources.startsWith("ask_")).slice(0, 100);
+      } else {
+        const all = await storage.getRaThreadsForCompany(companyId);
+        threads = all.filter(t => t.sources.startsWith("ask_"));
       }
-      const threads = await storage.getRaThreadsForCompany(companyId);
-      res.json(threads.filter(t => t.sources.startsWith("ask_")));
+
+      // Compute hasDeepResearch: check if any assistant message in the thread has deepResearch in meta
+      if (threads.length > 0) {
+        try {
+          const { sql } = await import("drizzle-orm");
+          const threadIds = threads.map(t => t.id);
+          const rows = await db.execute(
+            sql`SELECT DISTINCT thread_id FROM ra_messages
+                WHERE thread_id = ANY(${threadIds}::text[])
+                  AND role = 'assistant'
+                  AND meta::jsonb->>'deepResearch' = 'true'`
+          );
+          const deepSet = new Set<string>((rows.rows ?? rows as any[]).map((r: any) => r.thread_id));
+          threads = threads.map(t => ({ ...t, hasDeepResearch: deepSet.has(t.id) }));
+        } catch {
+          // If the check fails (e.g. meta not JSONB), return threads without the flag
+        }
+      }
+
+      res.json(threads);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -8796,7 +8817,9 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       }
 
       // Build structured sidebar data from assembled sources
-      const findings = extractKeyPointsFromProse(proseText);
+      // Key findings only extracted in deep research mode — in standard mode they would
+      // just duplicate the prose response, so we pass an empty array instead.
+      const findings = deepResearch ? extractKeyPointsFromProse(proseText) : [];
       const citations = buildCitations(csvDataContext, clientReportContext, trendResults, studies, threadCtxLimits);
       const reportsAnalysed = trendResults.length + studies.length + clientReportContext.length + csvDataContext.length;
 

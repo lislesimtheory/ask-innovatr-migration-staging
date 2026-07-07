@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { MessageSquare, ArrowUpRight, Trash2 } from "lucide-react";
+import { MessageSquare, ArrowUpRight, Trash2, Microscope } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -153,6 +153,16 @@ export default function ConversationsPage() {
                         >
                           {areaLabel}
                         </span>
+                        {thread.hasDeepResearch && (
+                          <span
+                            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-medium flex-shrink-0"
+                            style={{ background: "rgba(85,102,238,0.07)", color: "#5566EE", border: "1px solid rgba(85,102,238,0.16)" }}
+                            data-testid={`conversation-deep-research-${thread.id}`}
+                          >
+                            <Microscope className="w-2.5 h-2.5" />
+                            Deep Research
+                          </span>
+                        )}
                         {thread.userName && (
                           <span className="text-[11px]" style={{ color: N500 }}>{thread.userName}</span>
                         )}

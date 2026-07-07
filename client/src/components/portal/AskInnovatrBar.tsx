@@ -81,6 +81,12 @@ interface ChatMessage {
   streaming?: boolean;
   error?:     string;
   meta?:      MetaPayload;
+  usage?: {
+    totalTokens:      number;
+    promptTokens?:    number;
+    completionTokens?: number;
+    estimatedCostUsd: number | null;
+  } | null;
 }
 
 // ── Phase config ──────────────────────────────────────────────────────────────
@@ -440,14 +446,15 @@ export function getAreaPath(sources: string): string {
 
 // ── Ask thread (DB-backed conversation history) ───────────────────────────────
 export interface AskThread {
-  id:        string;
-  userId:    string;
-  title:     string | null;
-  preview:   string | null;
-  sources:   string;
-  createdAt: string;
-  updatedAt: string;
-  userName?: string | null;
+  id:               string;
+  userId:           string;
+  title:            string | null;
+  preview:          string | null;
+  sources:          string;
+  createdAt:        string;
+  updatedAt:        string;
+  userName?:        string | null;
+  hasDeepResearch?: boolean;
 }
 
 // ── PDF download button (per completed AI message) ────────────────────────────
@@ -994,10 +1001,11 @@ export function AskInnovatrBar({
               return copy;
             });
           } else if (event.type === "done") {
+            const usagePayload = event.usage ?? null;
             setMessages(prev => {
               const copy = [...prev];
               const last = copy[copy.length - 1];
-              if (last?.role === "ai") copy[copy.length - 1] = { ...last, streaming: false };
+              if (last?.role === "ai") copy[copy.length - 1] = { ...last, streaming: false, usage: usagePayload };
               return copy;
             });
           }
@@ -2135,6 +2143,21 @@ export function AskInnovatrBar({
               >
                 <Microscope className="w-2.5 h-2.5 flex-shrink-0" />
                 Deep Research
+              </div>
+            )}
+            {msg.usage && (
+              <div
+                className="flex items-center gap-2 self-start px-1.5 py-0.5 rounded text-[10px]"
+                style={{ color: N400, background: N200 + "50", border: `1px solid ${N200}` }}
+                data-testid="ask-token-cost-badge"
+              >
+                <span>{msg.usage.totalTokens.toLocaleString()} tokens</span>
+                {msg.usage.estimatedCostUsd !== null && (
+                  <>
+                    <span style={{ color: N200 }}>·</span>
+                    <span>${msg.usage.estimatedCostUsd.toFixed(4)}</span>
+                  </>
+                )}
               </div>
             )}
           </div>
