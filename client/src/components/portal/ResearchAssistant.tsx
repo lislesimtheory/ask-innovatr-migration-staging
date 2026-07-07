@@ -138,6 +138,7 @@ interface RaStatus {
   queriesRemaining: number;
   queryPctUsed: number;
   raTier: string | null;
+  enableMyDocs?: boolean;
 }
 
 /* ── Starter questions (generated from studies context) ─────── */
@@ -168,19 +169,22 @@ interface SourcePillsProps {
   studiesOn: boolean; setStudiesOn: (v: boolean) => void; studiesCount: number;
   clientReportsOn: boolean; setClientReportsOn: (v: boolean) => void; clientReportsCount: number;
   memberDocsOn: boolean; setMemberDocsOn: (v: boolean) => void; memberDocsCount: number;
+  showMemberDocs?: boolean;
 }
 function RaSourcePills({
   trendsOn, setTrendsOn, trendsCount,
   studiesOn, setStudiesOn, studiesCount,
   clientReportsOn, setClientReportsOn, clientReportsCount,
   memberDocsOn, setMemberDocsOn, memberDocsCount,
+  showMemberDocs = true,
 }: SourcePillsProps) {
-  const pills = [
+  const allPills = [
     { key: "trends",         label: "Trend Library",  Icon: BookOpen,     on: trendsOn,        toggle: () => setTrendsOn(!trendsOn),               count: trendsCount },
     { key: "studies",        label: "My Studies",     Icon: FlaskConical, on: studiesOn,       toggle: () => setStudiesOn(!studiesOn),             count: studiesCount },
     { key: "client_reports", label: "Client Reports", Icon: FileText,     on: clientReportsOn, toggle: () => setClientReportsOn(!clientReportsOn), count: clientReportsCount },
     { key: "member_docs",    label: "My Documents",   Icon: FileText,     on: memberDocsOn,    toggle: () => setMemberDocsOn(!memberDocsOn),       count: memberDocsCount },
   ] as const;
+  const pills = allPills.filter(p => p.key !== "member_docs" || showMemberDocs);
   return (
     <div className="flex items-center gap-1">
       {pills.map(({ key, label, Icon, on, toggle, count }) => (
@@ -717,7 +721,7 @@ export default function ResearchAssistant({
   const [trendsOn, setTrendsOn] = useState(defaultSource === "combined" || defaultSource === "trends");
   const [studiesOn, setStudiesOn] = useState(defaultSource === "combined" || defaultSource === "studies");
   const [clientReportsOn, setClientReportsOn] = useState(defaultSource === "combined" || defaultSource === "client_reports");
-  const [memberDocsOn, setMemberDocsOn] = useState(true);
+  const [memberDocsOn, setMemberDocsOn] = useState(false);
   const source: Source = deriveRaSource(trendsOn, studiesOn, clientReportsOn);
   const [deepOn, setDeepOn] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -769,6 +773,11 @@ export default function ResearchAssistant({
     setMessages(mapped);
     setShowStarters(mapped.length === 0);
   }, [savedMessages, activeThreadId]);
+
+  /* Sync memberDocsOn with company enableMyDocs setting */
+  useEffect(() => {
+    if (raStatus) setMemberDocsOn(raStatus.enableMyDocs !== false);
+  }, [raStatus?.enableMyDocs]);
 
   /* Auto-scroll */
   useEffect(() => {
@@ -1163,6 +1172,7 @@ export default function ResearchAssistant({
               studiesOn={studiesOn}         setStudiesOn={setStudiesOn}         studiesCount={studies.length}
               clientReportsOn={clientReportsOn} setClientReportsOn={setClientReportsOn} clientReportsCount={clientReports.length}
               memberDocsOn={memberDocsOn}   setMemberDocsOn={setMemberDocsOn}   memberDocsCount={aiReadyMemberDocs.length}
+              showMemberDocs={raStatus?.enableMyDocs !== false}
             />
             {isStreaming && (
               <button
