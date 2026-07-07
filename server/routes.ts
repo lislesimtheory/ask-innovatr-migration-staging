@@ -8092,10 +8092,15 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const creditMode   = (settings as any)?.creditMode ?? "queries";
       // For users without their own settings row, queriesUsed is 0 (no queries yet)
       const queriesUsed  = hasOwnSettings ? ((settings as any)?.queriesUsed ?? 0) : 0;
-      // Resolve query budget: explicit company override > tier-based from global limits
-      // Use req.user.companyId (not hasOwnSettings) to distinguish company vs solo users —
-      // a FREE company user without their own row should still get memberQueryLimit.
-      const monthlyQueryBudget = resolveTierQueryLimit(tier, globalRow, companyId !== null ? (hasOwnSettings ? settings : {}) : null);
+      // Resolve query budget:
+      // 1. If the company has its own row with a stored budget, use it directly (admin-set value wins).
+      // 2. Otherwise fall back to tier-based limits from the global row.
+      // This prevents the ASK bar from showing the tier default (e.g. 20) instead of the
+      // admin-configured value (e.g. 100) when queryBudgetOverridden was not explicitly set to true.
+      const storedBudget = hasOwnSettings ? ((settings as any)?.monthlyQueryBudget ?? null) : null;
+      const monthlyQueryBudget = storedBudget !== null
+        ? storedBudget
+        : resolveTierQueryLimit(tier, globalRow, companyId !== null ? {} : null);
       const queriesRemaining   = Math.max(0, monthlyQueryBudget - queriesUsed);
       const queryPctUsed = monthlyQueryBudget > 0
         ? Math.min(100, Math.round((queriesUsed / monthlyQueryBudget) * 100))
@@ -8516,11 +8521,16 @@ Return ONLY the JSON array, no markdown, no explanation.`;
       const raCreditMode = (raSet as any)?.creditMode ?? "queries";
       if (raCreditMode === "queries" && raSet) {
         const queriesUsed = (raSet as any).queriesUsed ?? 0;
-        // Resolve the effective limit dynamically using global row tier limits
+        // Resolve the effective limit:
+        // 1. If the company has their own row with a stored budget, use it directly.
+        // 2. Otherwise calculate from tier defaults in the global row.
         const isCompanyUser = !!activeCompanyId;
+        const storedBudget = hasOwnRaSettings ? ((raSet as any)?.monthlyQueryBudget ?? null) : null;
         const gRow = hasOwnRaSettings ? await storage.getExactRaSettings(null) : raSet;
         const tier = (req.user as any).membershipTier ?? "FREE";
-        const monthlyQueryBudget = resolveTierQueryLimit(tier, gRow, isCompanyUser ? raSet : null);
+        const monthlyQueryBudget = storedBudget !== null
+          ? storedBudget
+          : resolveTierQueryLimit(tier, gRow, isCompanyUser ? {} : null);
         if (queriesUsed >= monthlyQueryBudget) {
           const tierLabel = { FREE: "Non-Member", STARTER: "Starter", GROWTH: "Growth", SCALE: "Scale" }[tier] ?? tier;
           return res.status(429).json({

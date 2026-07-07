@@ -2710,7 +2710,20 @@ export class DatabaseStorage implements IStorage {
 
   async incrementRaQueries(companyId: string): Promise<RaSettings | null> {
     const [companyRow] = await db.select().from(raSettings).where(eq(raSettings.companyId, companyId));
-    if (!companyRow) return null;
+    if (!companyRow) {
+      // Auto-create on first query (mirrors incrementRaTokens) so the counter never silently drops
+      const [globalRow] = await db.select().from(raSettings).where(isNull(raSettings.companyId));
+      const nextReset = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+      return this.upsertRaSettings(companyId, {
+        isEnabled: globalRow?.isEnabled ?? true,
+        monthlyTokenBudget: globalRow?.monthlyTokenBudget ?? 100000,
+        creditMode: (globalRow as any)?.creditMode ?? "queries",
+        monthlyQueryBudget: (globalRow as any)?.monthlyQueryBudget ?? 100,
+        queriesUsed: 1,
+        tokensUsed: 0,
+        budgetResetAt: nextReset,
+      });
+    }
     const [updated] = await db.update(raSettings)
       .set({ queriesUsed: sql`${raSettings.queriesUsed} + 1`, updatedAt: new Date() })
       .where(eq(raSettings.id, companyRow.id))
