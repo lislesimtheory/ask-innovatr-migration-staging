@@ -5,7 +5,7 @@
 -- the new code. It is fully idempotent — safe to re-run.
 --
 -- IMPORTANT NOTES:
---   • Staging uses "research_studies" not "studies"
+--   • MAIN uses "studies" (staging used "research_studies" — corrected in this script)
 --   • Do NOT run `npm run db:push` on staging — it would drop
 --     the projects, ask_innovatr_messages, ask_innovatr_sessions
 --     tables and 5 client_reports columns.
@@ -187,12 +187,12 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS dm_ai_summary    TEXT;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS dm_ai_industry   TEXT;
 -- dm_meta_tags added as text[] below then migrated to jsonb
 
--- research_studies: Data Manager AI enrichment columns
--- (staging uses "research_studies", not "studies")
-ALTER TABLE research_studies ADD COLUMN IF NOT EXISTS dm_available    BOOLEAN NOT NULL DEFAULT true;
-ALTER TABLE research_studies ADD COLUMN IF NOT EXISTS dm_analysed_at  TIMESTAMP;
-ALTER TABLE research_studies ADD COLUMN IF NOT EXISTS dm_ai_summary   TEXT;
-ALTER TABLE research_studies ADD COLUMN IF NOT EXISTS dm_ai_industry  TEXT;
+-- studies: Data Manager AI enrichment columns
+-- (MAIN uses "studies")
+ALTER TABLE studies ADD COLUMN IF NOT EXISTS dm_available    BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE studies ADD COLUMN IF NOT EXISTS dm_analysed_at  TIMESTAMP;
+ALTER TABLE studies ADD COLUMN IF NOT EXISTS dm_ai_summary   TEXT;
+ALTER TABLE studies ADD COLUMN IF NOT EXISTS dm_ai_industry  TEXT;
 -- dm_meta_tags added as text[] below then migrated to jsonb
 
 -- companies: columns added in v1.1
@@ -233,20 +233,20 @@ END $$;
 
 DO $$
 BEGIN
-  -- research_studies.dm_meta_tags
+  -- studies.dm_meta_tags (MAIN uses "studies", not "research_studies")
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
-    WHERE table_name = 'research_studies' AND column_name = 'dm_meta_tags'
+    WHERE table_name = 'studies' AND column_name = 'dm_meta_tags'
   ) THEN
-    ALTER TABLE research_studies ADD COLUMN dm_meta_tags TEXT[] DEFAULT '{}';
+    ALTER TABLE studies ADD COLUMN dm_meta_tags TEXT[] DEFAULT '{}';
   END IF;
 
   IF (SELECT data_type FROM information_schema.columns
-      WHERE table_name = 'research_studies' AND column_name = 'dm_meta_tags') = 'ARRAY' THEN
-    ALTER TABLE research_studies ALTER COLUMN dm_meta_tags DROP DEFAULT;
-    ALTER TABLE research_studies ALTER COLUMN dm_meta_tags
+      WHERE table_name = 'studies' AND column_name = 'dm_meta_tags') = 'ARRAY' THEN
+    ALTER TABLE studies ALTER COLUMN dm_meta_tags DROP DEFAULT;
+    ALTER TABLE studies ALTER COLUMN dm_meta_tags
       TYPE JSONB USING COALESCE(array_to_json(dm_meta_tags)::jsonb, '[]'::jsonb);
-    ALTER TABLE research_studies ALTER COLUMN dm_meta_tags SET DEFAULT '[]'::jsonb;
+    ALTER TABLE studies ALTER COLUMN dm_meta_tags SET DEFAULT '[]'::jsonb;
   END IF;
 END $$;
 
