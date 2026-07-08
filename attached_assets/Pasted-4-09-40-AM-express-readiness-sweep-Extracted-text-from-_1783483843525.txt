@@ -1,0 +1,29 @@
+4:09:40 AM [express] [readiness-sweep] Extracted text from library report "The Oat-Based Breakfast Revolution"
+[pdf-extractor] Failed to extract The New Non-Negotiable Treat (report:eff2d412-6ed8-476d-a648-3744124c069a): Unsupported file type for text extraction: 
+4:09:41 AM [express] [readiness-sweep] Extracted text from library report "The New Non-Negotiable Treat"
+[pdf-extractor] Failed to extract Cadbury Pocket-Sized Joy (report:49957923-deaf-401a-8a41-67ebf505a03b): Unsupported file type for text extraction: 
+4:09:42 AM [express] [readiness-sweep] Extracted text from library report "Cadbury Pocket-Sized Joy"
+[pdf-extractor] Failed to extract Believability Is the New Branding (report:7f83333d-4a97-4892-aa56-07dd06d7dd2b): Unsupported file type for text extraction: 
+4:09:43 AM [express] [readiness-sweep] Extracted text from library report "Believability Is the New Branding"
+[pdf-extractor] Failed to extract Valentine's Went Home (report:adcaeaf2-a568-4b68-9983-68fef5b206d8): Unsupported file type for text extraction: 
+4:09:44 AM [express] [readiness-sweep] Extracted text from library report "Valentine's Went Home"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/home-is-the-new-bar.pdf
+4:09:45 AM [express] GET /api/files//reports/home-is-the-new-bar.pdf 403 in 4ms :: {"error":"Access …
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/home-is-the-new-bar.pdf
+[pdf-extractor] Failed to extract Home Is the New Bar (Again, But Smarter) (report:61b4d2f2-41d9-431c-9ad0-e8bd8c480fc0): File not found or could not be fetched
+4:09:45 AM [express] [readiness-sweep] Extracted text from library report "Home Is the New Bar (Again, But Smarter)"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/township-beauty-economy.pdf
+4:09:45 AM [express] GET /api/files//reports/township-beauty-economy.pdf 403 in 1ms :: {"error":"Acc…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/township-beauty-economy.pdf
+[pdf-extractor] Failed to extract The Township Beauty Economy Is Formalising (report:de762979-e80c-4b28-8074-e11dd4004fca): File not found or could not be fetched
+4:09:46 AM [express] [readiness-sweep] Extracted text from library report "The Township Beauty Economy Is Formalising"
+[pdf-extractor] Failed to extract The Quiet Luxury of Calm (report:9c449099-69a1-412a-a395-4e17884bcb46): Unsupported file type for text extraction: 
+4:09:46 AM [express] [readiness-sweep] Extracted text from library report "The Quiet Luxury of Calm"
+[pdf-extractor] Failed to extract The Human Subscription (report:4612933e-8596-4579-b31c-77ad0fffdd15): Unsupported file type for text extraction: 
+4:09:47 AM [express] [readiness-sweep] Extracted text from library report "The Human Subscription"
+[pdf-extractor] Failed to extract The Return of Local Logic (report:6f38ec0d-d284-4d15-8b4f-5fdd20384ddf): Unsupported file type for text extraction: 
+4:09:48 AM [express] [readiness-sweep] Extracted text from library report "The Return of Local Logic"
+[pdf-extractor] Failed to extract The Moderation Movement (report:423ba576-d679-42a9-b2ba-1be379ba937c): Unsupported file type for text extraction: 
+4:09:49 AM [express] [readiness-sweep] Extracted text from library report "The Moderation Movement"
+[pdf-extractor] Failed to extract Valentine's Food Didn't Try to Impress (report:cc4ce98e-52fa-4a52-81f6-e46e3bff9009): Unsupported file type for text extraction: 
+~/workspace$ 

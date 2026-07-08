@@ -1,0 +1,33 @@
+~/workspace$ npm run dev 2>&1 | head -60
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Database already seeded, skipping...
+4:09:26 AM [express] Industry mailer scheduler started (09:30 SAST daily, next: 7/8/2026, 7:30:00 AM)
+4:09:26 AM [express] Report scheduler started (runs at 5am and 5pm, next: 7/8/2026, 5:00:00 AM)
+4:09:26 AM [express] Daily digest scheduler started (4pm weekdays, next: 7/8/2026, 4:00:00 PM)
+4:09:26 AM [express] Expired session cleanup scheduled (runs daily at 4pm alongside digest).
+4:09:26 AM [express] serving on port 5000
+4:09:32 AM [express] [readiness-sweep] All Data Manager documents are AI-ready.
+4:09:32 AM [express] [readiness-sweep] Found 34 library report(s) needing PDF extraction.
+[pdf-extractor] Failed to extract Clicks didn't upgrade beauty. (report:2ba4521e-99d3-4cfc-898e-8ca20c670cc2): Unsupported file type for text extraction: 
+4:09:33 AM [express] [readiness-sweep] Extracted text from library report "Clicks didn't upgrade beauty."
+[pdf-extractor] Failed to extract Banking Monogamy Is Dead (report:fb8ecf6b-2d78-4491-af94-d6d26ee9b8bb): Unsupported file type for text extraction: 
+4:09:34 AM [express] [readiness-sweep] Extracted text from library report "Banking Monogamy Is Dead"
+[pdf-extractor] Object Storage returned null, trying internal HTTP: http://127.0.0.1:5000/api/files//reports/cash-is-king-again.pdf
+4:09:34 AM [express] GET /api/files//reports/cash-is-king-again.pdf 403 in 5ms :: {"error":"Access d…
+[pdf-extractor] Internal HTTP fetch failed (403) for: /reports/cash-is-king-again.pdf
+[pdf-extractor] Failed to extract The "Cash Is King Again" Comeback (report:a6772c11-9bdf-4714-9b2d-2fa74c027e2c): File not found or could not be fetched
+4:09:34 AM [express] [readiness-sweep] Extracted text from library report "The "Cash Is King Again" Comeback"
+[pdf-extractor] Failed to extract Fairness Is the New Flex (report:14927304-9cc8-43ff-87da-169c821da817): Unsupported file type for text extraction: 
+4:09:35 AM [express] [readiness-sweep] Extracted text from library report "Fairness Is the New Flex"
+[pdf-extractor] Failed to extract From Vegan to Vital (report:147afefe-1b93-4221-8f46-b80e924ad81a): Unsupported file type for text extraction: 
+4:09:36 AM [express] [readiness-sweep] Extracted text from library report "From Vegan to Vital"
+[pdf-extractor] Failed to extract Simplicity Has Status (report:00deb296-3366-4a12-bfa5-5d5f544117bf): Unsupported file type for text extraction: 
+4:09:37 AM [express] [readiness-sweep] Extracted text from library report "Simplicity Has Status"
+[pdf-extractor] Failed to extract Valentine's Didn't Stress (report:66971c70-8e14-46a3-96c1-78cb4f68bed6): Unsupported file type for text extraction: 
+4:09:38 AM [express] [readiness-sweep] Extracted text from library report "Valentine's Didn't Stress"
+[pdf-extractor] Failed to extract Dis-Chem didn't make health better. (report:6473f18c-61a3-4478-ab64-a3d4d1b5c0d3): Unsupported file type for text extraction: 
+4:09:39 AM [express] [readiness-sweep] Extracted text from library report "Dis-Chem didn't make health better."
+[pdf-extractor] Failed to extract The Oat-Based Breakfast Revolution (report:20a215a3-f1f1-418b-9f89-7dbed6e11fcc): Unsupported file type for text extraction: 
