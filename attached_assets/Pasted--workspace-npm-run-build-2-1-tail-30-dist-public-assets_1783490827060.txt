@@ -1,0 +1,32 @@
+~/workspace$ npm run build 2>&1 | tail -30
+../dist/public/assets/TrendsInsights-BDoanGAP.js                                                                    35.90 kB │ gzip:  10.96 kB
+../dist/public/assets/Settings-BKpdWo0N.js                                                                          36.89 kB │ gzip:   9.73 kB
+../dist/public/assets/ScrollTrigger-88WqrurJ.js                                                                     43.98 kB │ gzip:  18.20 kB
+../dist/public/assets/AskInnovatrBar-goHJ7kih.js                                                                    62.64 kB │ gzip:  15.59 kB
+../dist/public/assets/AdminCompanyDetail-DKNYd-fk.js                                                                62.97 kB │ gzip:  14.73 kB
+../dist/public/assets/index-a9woYdh8.js                                                                             70.83 kB │ gzip:  27.88 kB
+../dist/public/assets/LaunchBrief-BKJlgukh.js                                                                       71.97 kB │ gzip:  19.13 kB
+../dist/public/assets/ToolsPage-5ny3eN4M.js                                                                         77.47 kB │ gzip:  14.49 kB
+../dist/public/assets/index-kD-xksHn.js                                                                             97.40 kB │ gzip:  31.02 kB
+../dist/public/assets/vendor-motion-gSmgn7tD.js                                                                    111.15 kB │ gzip:  36.35 kB
+../dist/public/assets/InnovatrHome-X_3swK89.js                                                                     132.22 kB │ gzip:  25.25 kB
+../dist/public/assets/CouponSignup-D8AdWy1e.js                                                                     139.66 kB │ gzip:  34.94 kB
+../dist/public/assets/vendor-ui-G8zRU2Dn.js                                                                        153.96 kB │ gzip:  48.37 kB
+../dist/public/assets/vendor-react-C32UifzT.js                                                                     191.04 kB │ gzip:  61.14 kB
+../dist/public/assets/InnovatrWay-2Y8Wp1mk.js                                                                      237.89 kB │ gzip:  39.19 kB
+../dist/public/assets/lottie-Deptnx8R.js                                                                           307.39 kB │ gzip:  78.64 kB
+../dist/public/assets/vendor-charts-Cr9JM-hR.js                                                                    398.41 kB │ gzip: 107.50 kB
+../dist/public/assets/ConsultPage-Ca9iGNJq.js                                                                      461.86 kB │ gzip:  53.15 kB
+../dist/public/assets/AdminPortal-DoDpBMNf.js                                                                      526.93 kB │ gzip: 120.04 kB
+../dist/public/assets/react-pdf.browser-CGgXDzG3.js                                                              1,460.39 kB │ gzip: 489.47 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 24.13s
+
+  dist/index.js  895.6kb
+
+⚡ Done in 66ms
+~/workspace$ 
