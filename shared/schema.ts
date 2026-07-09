@@ -673,6 +673,11 @@ export const clientReports = pgTable("client_reports", {
   uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  // Data Manager AI analysis fields
+  dmAiSummary: text("dm_ai_summary"),
+  dmAiIndustry: varchar("dm_ai_industry", { length: 200 }),
+  dmMetaTags: jsonb("dm_meta_tags").$type<string[]>().default([]),
+  dmAnalysedAt: timestamp("dm_analysed_at"),
 });
 
 export const insertClientReportSchema = createInsertSchema(clientReports)
